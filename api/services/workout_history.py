@@ -1,4 +1,5 @@
 from __future__ import annotations
+from api.services.exercise_tracking.writes import apply_tracking_payload, PROJECTIONS
 
 from datetime import datetime, timezone
 from copy import deepcopy
@@ -84,7 +85,7 @@ class WorkoutHistoryIdempotencyConflict(WorkoutHistoryError):
 
 _OPTIONAL_SET_METADATA = ("warmup_snapshot", "load_mode", "gym_profile_id", "setup_id", "load_snapshot",
     "analytics_load_snapshot", "anomaly_review", "is_max_reps", "is_anomalous",
-    "shown_target_snapshot", "superset_round")
+    "shown_target_snapshot", "superset_round", "performance_snapshot", "expected_performance_revision")
 _OPTIONAL_EXERCISE_METADATA = ("warmup_group", "analytics_load_defaults")
 
 
@@ -141,6 +142,7 @@ def _history_set_state(item: WorkoutHistorySetDraft) -> tuple[object, ...]:
         item.load_mode, item.gym_profile_id, item.setup_id, item.load_snapshot,
         json_value(item.analytics_load_snapshot), review_input_state(item.anomaly_review),
         item.is_max_reps, item.shown_target_snapshot, item.superset_round,
+        json_value(item.performance_snapshot),
     )
 
 
@@ -287,18 +289,22 @@ def _apply_set_fields(
     target.client_uuid = source.client_uuid
     target.set_number = source.set_number
     target.set_type = source.set_type
-    target.weight = source.weight
-    target.reps = source.reps
-    target.effort_level = source.effort_level
+    if target.performance_snapshot is None:
+        target.weight = source.weight
+    if target.performance_snapshot is None:
+        target.reps = source.reps
+    if target.performance_snapshot is None:
+        target.effort_level = source.effort_level
     target.notes = source.notes
-    target.is_completed = source.is_completed
+    if target.performance_snapshot is None:
+        target.is_completed = source.is_completed
     if "warmup_snapshot" in source.model_fields_set:
         target.warmup_snapshot = snapshot_json(source.warmup_snapshot)
     for field in ("load_mode", "gym_profile_id", "setup_id", "load_snapshot"):
-        if field in source.model_fields_set:
+        if field in source.model_fields_set and (target.performance_snapshot is None or field not in PROJECTIONS):
             setattr(target, field, getattr(source, field))
     for field in ('is_max_reps', 'shown_target_snapshot', 'superset_round'):
-        if field in source.model_fields_set:
+        if field in source.model_fields_set and (target.performance_snapshot is None or field not in PROJECTIONS):
             setattr(target, field, json_value(getattr(source, field)))
 
 
@@ -447,7 +453,9 @@ async def _replace_exercises(
             elif target_set.client_uuid is None:
                 target_set.client_uuid = source_set.client_uuid
             previous_review = deepcopy(target_set.anomaly_review)
-            apply_set_context(target_set, source_set, target_exercise, is_new=target_set.id is None)
+            await apply_tracking_payload(db, target_set, source_set, target_exercise, workout.app_user_id)
+            if target_set.performance_snapshot is None:
+                apply_set_context(target_set, source_set, target_exercise, is_new=target_set.id is None)
             _apply_set_fields(target_set, source_set)
             await review_set(db, workout, target_exercise, target_set, previous_review=previous_review)
             if "warmup_snapshot" in source_set.model_fields_set:
@@ -650,9 +658,9 @@ def _draft_sets_from_exercise(
             "gym_profile_id": workout_set.gym_profile_id,
             "setup_id": workout_set.setup_id,
             "load_snapshot": workout_set.load_snapshot,
-            **{field: getattr(workout_set, field) for field in (
+            **{field: getattr(workout_set, "performance_revision" if field == "expected_performance_revision" else field) for field in (
                 'analytics_load_snapshot', 'anomaly_review', 'is_max_reps', 'is_anomalous',
-                'shown_target_snapshot', 'superset_round')},
+                'shown_target_snapshot', 'superset_round', 'performance_snapshot', 'expected_performance_revision')},
         }
         for workout_set in exercise.sets
     ]

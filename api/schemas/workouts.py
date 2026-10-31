@@ -1,4 +1,5 @@
 from __future__ import annotations
+from api.schemas.exercise_tracking import TrackingSetSnapshot
 
 import uuid
 from api.schemas.actual_numbers import ActualReps, ActualWeight
@@ -9,7 +10,7 @@ from typing import Literal, Optional, Dict, Union, List
 from api.schemas.supersets import WorkoutStructureResponse
 from api.services.muscle_keys import to_system_key
 from api.schemas.warmups import WarmupGroupSnapshot, WarmupRowSnapshot
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator, field_validator
 from api.schemas.gym_profiles import LoadMode
 
 
@@ -94,6 +95,8 @@ class AutoprogressionResponse(BaseModel):
 
 
 class WorkoutSessionSetResponse(BaseModel):
+    performance_snapshot: TrackingSetSnapshot | None = None
+    performance_revision: int = 0
     analytics_load_snapshot: SetLoadSnapshot | None = None
     anomaly_review: AnomalyReview | None = None
     model_config = ConfigDict(from_attributes=True)
@@ -220,7 +223,21 @@ class AddWorkoutExerciseRequest(BaseModel):
     readiness_checkin_uuid: str | None = None
 
 
-class AddWorkoutSetRequest(BaseModel):
+class TrackingWriteRequest(BaseModel):
+    performance_snapshot: TrackingSetSnapshot | None = None
+    expected_performance_revision: int | None = Field(default=None, ge=0, strict=True)
+
+    @field_validator('performance_snapshot', mode='wrap')
+    @classmethod
+    def validate_tracking(cls, value, handler):
+        from api.schemas.exercise_tracking import TrackingValidationError
+        try:
+            return handler(value)
+        except TrackingValidationError as error:
+            raise ValueError(f'{error.code}: {error.path}') from error
+
+
+class AddWorkoutSetRequest(TrackingWriteRequest):
     analytics_load_snapshot: SetLoadSnapshot | None = None
     anomaly_review: AnomalyReview | None = None
     set_type: WorkoutSetType = "normal"
@@ -245,6 +262,8 @@ class AddWorkoutSetRequest(BaseModel):
 
 
 class AddWorkoutSetResponse(BaseModel):
+    performance_snapshot: TrackingSetSnapshot | None = None
+    performance_revision: int = 0
     analytics_load_snapshot: SetLoadSnapshot | None = None
     anomaly_review: AnomalyReview | None = None
     client_uuid: str | None = None
@@ -272,7 +291,7 @@ class AddWorkoutSetResponse(BaseModel):
     updated_at: datetime
 
 
-class UpdateWorkoutSetRequest(BaseModel):
+class UpdateWorkoutSetRequest(TrackingWriteRequest):
     analytics_load_snapshot: SetLoadSnapshot | None = None
     anomaly_review: AnomalyReview | None = None
     set_type: WorkoutSetType | None = None

@@ -1,3 +1,5 @@
+from __future__ import annotations
+from api.schemas.exercise_tracking import TrackingSetSnapshot
 from datetime import datetime, date
 from typing import Optional, List, Literal
 
@@ -71,6 +73,8 @@ class ExerciseHistoryItemResponse(BaseModel):
 
 
 class ExerciseHistoryWorkoutSetResponse(BaseModel):
+    performance_snapshot: TrackingSetSnapshot | None = None
+    performance_revision: int = 0
     id: int
     workout_session_exercise_id: int | None = None
     client_uuid: str | None = None

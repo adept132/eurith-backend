@@ -11,7 +11,7 @@ from api.schemas.analytics_context import WorkoutAnalyticsSnapshot, SetLoadSnaps
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 from api.schemas.workouts import (
-    WorkoutEffortLevel,
+    WorkoutEffortLevel, TrackingWriteRequest,
     WorkoutSessionDetailResponse,
     WorkoutSetType,
     WorkoutSource,
@@ -34,7 +34,7 @@ class StrictHistoryModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class WorkoutHistorySetDraft(StrictHistoryModel):
+class WorkoutHistorySetDraft(StrictHistoryModel, TrackingWriteRequest):
     client_uuid: ClientUuid
     parent_client_uuid: ClientUuid | None = None
     set_number: int = Field(ge=1)

@@ -148,6 +148,8 @@ class WorkoutSupersetService:
     @staticmethod
     def _serialize_set(set_item: WorkoutSessionSet) -> dict:
         return {
+            "performance_snapshot": deepcopy(set_item.performance_snapshot),
+            "performance_revision": set_item.performance_revision,
             "analytics_load_snapshot": deepcopy(set_item.analytics_load_snapshot),
             "anomaly_review": deepcopy(set_item.anomaly_review),
             "id": set_item.id,

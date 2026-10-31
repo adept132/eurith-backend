@@ -32,6 +32,12 @@ from api.schemas.exercises import (
 
 router = APIRouter(tags=["exercises"])
 
+@router.get("/exercises/tracking-capabilities")
+async def tracking_capabilities(current_user=Depends(get_current_app_user)):
+    from api.services.exercise_tracking.config import capabilities
+    return capabilities()
+
+
 
 def _thumb_url(request: Request, image_urls, image_approx) -> tuple[Optional[str], bool]:
     """Первое фото техники -> абсолютный URL миниатюры + флаг «примерная».
@@ -273,6 +279,7 @@ def _history_set_response(row: WorkoutSessionSet, workout: WorkoutSession) -> Ex
     gym_name = (snapshot or {}).get("gym_name") or (session_gym or {}).get("name")
     return ExerciseHistoryWorkoutSetResponse(
         id=row.id, set_number=row.set_number, set_type=row.set_type,
+        performance_snapshot=row.performance_snapshot, performance_revision=row.performance_revision,
         workout_session_exercise_id=row.workout_session_exercise_id,
         client_uuid=row.client_uuid, warmup_snapshot=row.warmup_snapshot,
         weight=float(row.weight) if row.weight is not None else None,

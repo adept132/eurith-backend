@@ -26,6 +26,10 @@ def apply_field(target, payload, name):
 
 
 def apply_set_context(target, payload, exercise, *, is_new=False):
+    from api.services.exercise_tracking.writes import guard_legacy_update
+    guard_legacy_update(target, payload)
+    if getattr(target, "performance_snapshot", None) is not None:
+        return
     current = target.analytics_load_snapshot
     if (not is_new and current and current.get('input_basis') == 'body_components'
             and 'weight' in payload.model_fields_set and payload.weight != target.weight

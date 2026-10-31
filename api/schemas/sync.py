@@ -13,14 +13,14 @@ from pydantic import BaseModel, Field
 from api.schemas.readiness import CheckinRequest
 from api.schemas.gym_profiles import LoadMode
 from api.schemas.workouts import (
-    WorkoutSessionDetailResponse,
+    WorkoutSessionDetailResponse, TrackingWriteRequest,
     WorkoutSource,
     WorkoutStatus,
     WorkoutSetType,
 )
 
 
-class SyncSetSnapshot(BaseModel):
+class SyncSetSnapshot(TrackingWriteRequest):
     analytics_load_snapshot: SetLoadSnapshot | None = None
     anomaly_review: AnomalyReview | None = None
     """Снимок одного подхода из локального стора клиента."""

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from api.services.exercise_tracking.writes import apply_tracking_payload, apply_tracking_update, pending_copy, PROJECTIONS
 
 from uuid import uuid4
 from api.services.analytics.writes import apply_field, apply_set_context, fingerprint, json_value
@@ -419,9 +420,10 @@ async def add_set_to_session_exercise(
         },
     )
 
-    if analytics_enabled() or session_exercise.analytics_load_defaults is not None:
+    if analytics_enabled() or session_exercise.analytics_load_defaults is not None or payload.performance_snapshot is not None:
         new_set.client_uuid = str(uuid4())
     apply_set_context(new_set, payload, session_exercise, is_new=True)
+    await apply_tracking_payload(db, new_set, payload, session_exercise, current_app_user.id)
     await review_set(db, workout, session_exercise, new_set, confirmed=payload.anomaly_confirmed if 'anomaly_confirmed' in payload.model_fields_set else None)
     db.add(new_set)
     await mark_dirty(db, current_app_user.id)
@@ -585,6 +587,7 @@ async def update_workout_session_set(
     stmt = (
         select(WorkoutSessionSet)
         .where(WorkoutSessionSet.id == set_id)
+        .with_for_update()
         .options(
             selectinload(WorkoutSessionSet.workout_session_exercise)
             .selectinload(WorkoutSessionExercise.workout_session),
@@ -619,8 +622,15 @@ async def update_workout_session_set(
 
     before_analytics = await fingerprint(db, workout.id)
     previous_review = deepcopy(workout_set.anomaly_review)
-    apply_set_context(workout_set, payload, session_exercise)
+    await apply_tracking_payload(db, workout_set, payload, session_exercise, current_app_user.id)
+    if workout_set.performance_snapshot is None:
+        apply_set_context(workout_set, payload, session_exercise)
     update_data = payload.model_dump(exclude_unset=True)
+    update_data.pop("performance_snapshot", None)
+    update_data.pop("expected_performance_revision", None)
+    if workout_set.performance_snapshot is not None:
+        for key in PROJECTIONS:
+            update_data.pop(key, None)
     update_data.pop("analytics_load_snapshot", None)
     update_data.pop("anomaly_review", None)
 
@@ -800,10 +810,16 @@ async def repeat_workout_session_set(
         warmup_snapshot=repeated_snapshot,
     )
 
-    if analytics_enabled() or source_set.analytics_load_snapshot is not None:
+    if analytics_enabled() or source_set.analytics_load_snapshot is not None or source_set.performance_snapshot is not None:
         repeated_set.client_uuid = str(uuid4())
     repeated_set.analytics_load_snapshot = deepcopy(source_set.analytics_load_snapshot)
     repeated_set.anomaly_review = deepcopy(source_set.anomaly_review)
+    if source_set.performance_snapshot is not None:
+        if target_session_exercise.exercise_id != source_session_exercise.exercise_id:
+            raise HTTPException(409, {"error": "tracking_context_required"})
+        apply_tracking_update(repeated_set, pending_copy(source_set.performance_snapshot), 0)
+        repeated_set.anomaly_review = None
+        repeated_set.is_anomalous = False
     db.add(repeated_set)
     await mark_dirty(db, current_app_user.id)
     await db.commit()

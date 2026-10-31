@@ -1,4 +1,5 @@
 from __future__ import annotations
+from api.services.exercise_tracking.writes import apply_tracking_payload
 
 from api.services.analytics.writes import apply_field, apply_set_context, apply_session_context, fingerprint, json_value
 from api.services.analytics.state import mark_dirty
@@ -492,19 +493,29 @@ async def _apply_snapshot(
 
             previous_anomaly_inputs = anomaly_inputs(workout_set)
             previous_analytics = (deepcopy(workout_set.analytics_load_snapshot), deepcopy(workout_set.anomaly_review))
-            apply_set_context(workout_set, set_snap, exercise, is_new=set_is_new)
-            if was_finished and previous_analytics != (workout_set.analytics_load_snapshot, workout_set.anomaly_review):
+            if not set_is_new:
+                await db.refresh(workout_set, with_for_update=True)
+            previous_tracking = deepcopy(workout_set.performance_snapshot)
+            await apply_tracking_payload(db, workout_set, set_snap, exercise, app_user_id, sync=True)
+            if workout_set.performance_snapshot is None:
+                apply_set_context(workout_set, set_snap, exercise, is_new=set_is_new)
+            if was_finished and (previous_tracking != workout_set.performance_snapshot or
+                    previous_analytics != (workout_set.analytics_load_snapshot, workout_set.anomaly_review)):
                 raise HTTPException(409, {'error': 'history_revision_required'})
             workout_set.set_number = set_snap.set_number
             workout_set.set_type = set_snap.set_type
-            workout_set.weight = set_snap.weight
-            workout_set.reps = set_snap.reps
-            workout_set.effort_level = set_snap.effort_level
+            if workout_set.performance_snapshot is None:
+                workout_set.weight = set_snap.weight
+            if workout_set.performance_snapshot is None:
+                workout_set.reps = set_snap.reps
+            if workout_set.performance_snapshot is None:
+                workout_set.effort_level = set_snap.effort_level
             workout_set.notes = set_snap.notes
             workout_set.superset_round = set_snap.superset_round
-            workout_set.is_completed = set_snap.is_completed
+            if workout_set.performance_snapshot is None:
+                workout_set.is_completed = set_snap.is_completed
             requested_context = CONTEXT_KEYS & set_snap.model_fields_set
-            if requested_context:
+            if requested_context and workout_set.performance_snapshot is None:
                 mode = (set_snap.load_mode if "load_mode" in requested_context else
                         (exercise.active_load_mode if set_is_new else workout_set.load_mode))
                 gym_id = (set_snap.gym_profile_id if "gym_profile_id" in requested_context else
@@ -539,7 +550,7 @@ async def _apply_snapshot(
                     validate_warmup_rows(exercise.warmup_group, [workout_set.warmup_snapshot])
                 except ValueError as error:
                     raise HTTPException(status_code=422, detail=str(error)) from error
-            if "shown_target_snapshot" in set_snap.model_fields_set:
+            if "shown_target_snapshot" in set_snap.model_fields_set and workout_set.performance_snapshot is None:
                 workout_set.shown_target_snapshot = deepcopy(set_snap.shown_target_snapshot)
             # Ревью, находка 1: только когда поле реально пришло в снимке —
             # None (легаси-клиент/частичный снимок) не должен стирать
