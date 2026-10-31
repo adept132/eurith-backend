@@ -82,6 +82,11 @@ def verified_entry(*, name: str, profile=None) -> CatalogTrackingEntry | None:
     return None
 
 
+def _equipment_codes(profile):
+    from api.services.gym_selection import requirement_groups, _get
+    return list(dict.fromkeys(_get(item, 'code') for group in requirement_groups(profile) for item in group))
+
+
 async def apply_tracking_catalog(db: AsyncSession, entries: Sequence[CatalogTrackingEntry], *, dry_run: bool) -> CatalogApplyReport:
     from api.services.models import Exercise
     report = CatalogApplyReport(dry_run=dry_run, issues=validate_tracking_catalog(entries))
@@ -110,7 +115,7 @@ async def apply_tracking_catalog(db: AsyncSession, entries: Sequence[CatalogTrac
         values = dict(catalog_key=entry.catalog_key, tracking_profile=entry.profile.model_dump(mode='json'),
                       action=entry.action, vector=entry.vector, laterality=entry.laterality,
                       main_muscle_group=entry.main_muscle, secondary_muscle_groups=list(entry.secondary_muscles),
-                      equipment_needed=list(entry.profile.equipment_requirements), fatigue_tier=entry.fatigue_tier)
+                      equipment_needed=_equipment_codes(entry.profile), fatigue_tier=entry.fatigue_tier)
         if row is None:
             report.created.append(entry.catalog_key)
             if not dry_run:

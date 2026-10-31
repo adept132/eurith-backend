@@ -29,6 +29,9 @@ class WeightedCount(_Schema):
 class Collar(WeightedCount):
     id: UUID
 
+class ImplementStock(WeightedCount):
+    code: Literal['dumbbell', 'kettlebell']
+
 
 class SelectedBar(_Schema):
     weight: float = Field(gt=0, allow_inf_nan=False)
@@ -79,6 +82,15 @@ class GymProfilePayload(_Schema):
     collars: list[Collar] = Field(default_factory=list)
     discs: list[WeightedCount] = Field(default_factory=list)
     steps: list[GymStep] = Field(default_factory=list)
+    implements: list[ImplementStock] = Field(default_factory=list)
+    equipment_counts: dict[str, int] = Field(default_factory=dict)
+
+    @field_validator('equipment_counts', mode='before')
+    @classmethod
+    def valid_counts(cls, values):
+        if not isinstance(values, dict) or any(k not in _EQUIPMENT_CODES or type(v) is not int or v < 0 for k, v in values.items()):
+            raise ValueError('equipment counts must be known codes with nonnegative integer quantities')
+        return values
     expected_revision: int = Field(ge=0)
 
     @field_validator("collars")
@@ -110,6 +122,8 @@ class GymProfileView(_Schema):
     collars: list[Collar] = Field(default_factory=list)
     discs: list[WeightedCount]
     steps: list[GymStep]
+    implements: list[ImplementStock] = Field(default_factory=list)
+    equipment_counts: dict[str, int] = Field(default_factory=dict)
     revision: int = Field(ge=1)
     is_active: bool
 

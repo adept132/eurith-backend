@@ -1,0 +1,164 @@
+[
+  {
+    "profile": {
+      "allowed_modes": [
+        "external_weight"
+      ],
+      "weight_basis": "per_implement",
+      "implement_count": 2,
+      "equipment_requirements": {
+        "all_of": [
+          {
+            "any_of": [
+              {
+                "code": "dumbbell",
+                "count": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "gym": {
+      "equipment_counts": {
+        "dumbbell": 1
+      }
+    },
+    "allowed": false
+  },
+  {
+    "profile": {
+      "allowed_modes": [
+        "external_weight"
+      ],
+      "weight_basis": "per_implement",
+      "implement_count": 2,
+      "equipment_requirements": {
+        "all_of": [
+          {
+            "any_of": [
+              {
+                "code": "dumbbell",
+                "count": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "gym": {
+      "equipment_counts": {
+        "dumbbell": 2
+      }
+    },
+    "allowed": true
+  },
+  {
+    "profile": {
+      "allowed_modes": [
+        "external_weight"
+      ],
+      "weight_basis": "per_implement",
+      "implement_count": 2,
+      "equipment_requirements": {
+        "all_of": [
+          {
+            "any_of": [
+              {
+                "code": "kettlebell",
+                "count": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "gym": {
+      "equipment_counts": {
+        "kettlebell": 2
+      }
+    },
+    "allowed": true
+  },
+  {
+    "profile": {
+      "allowed_modes": [
+        "external_weight"
+      ],
+      "weight_basis": "per_implement",
+      "implement_count": 1,
+      "equipment_requirements": {
+        "all_of": [
+          {
+            "any_of": [
+              {
+                "code": "unknown",
+                "count": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "gym": {
+      "equipment_counts": {
+        "unknown": 1
+      }
+    },
+    "allowed": false
+  },
+  {
+    "profile": {
+      "allowed_modes": [
+        "external_weight"
+      ],
+      "weight_basis": "per_implement",
+      "implement_count": 1,
+      "equipment_requirements": {
+        "all_of": [
+          {
+            "any_of": [
+              {
+                "code": "sled",
+                "count": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "gym": {
+      "equipment_counts": {
+        "sled": 0
+      }
+    },
+    "allowed": false
+  },
+  {
+    "profile": {
+      "allowed_modes": [
+        "external_weight"
+      ],
+      "weight_basis": "per_implement",
+      "implement_count": 1,
+      "equipment_requirements": {
+        "all_of": [
+          {
+            "any_of": [
+              {
+                "code": "assisted_machine",
+                "count": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "gym": {
+      "equipment_counts": {
+        "assisted_machine": 0
+      }
+    },
+    "allowed": false
+  }
+]

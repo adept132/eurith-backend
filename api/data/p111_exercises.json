@@ -538,9 +538,22 @@
       "implement_count": 2,
       "execution_kind": "dynamic",
       "pattern_variant": "farmer",
-      "equipment_requirements": [
-        "dumbbell|kettlebell"
-      ],
+      "equipment_requirements": {
+        "all_of": [
+          {
+            "any_of": [
+              {
+                "code": "dumbbell",
+                "count": 2
+              },
+              {
+                "code": "kettlebell",
+                "count": 2
+              }
+            ]
+          }
+        ]
+      },
       "regional_profile": {
         "known": false,
         "regions": {},
@@ -585,9 +598,22 @@
       "implement_count": 1,
       "execution_kind": "dynamic",
       "pattern_variant": "suitcase",
-      "equipment_requirements": [
-        "dumbbell|kettlebell"
-      ],
+      "equipment_requirements": {
+        "all_of": [
+          {
+            "any_of": [
+              {
+                "code": "dumbbell",
+                "count": 1
+              },
+              {
+                "code": "kettlebell",
+                "count": 1
+              }
+            ]
+          }
+        ]
+      },
       "regional_profile": {
         "known": false,
         "regions": {},

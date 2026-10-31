@@ -111,6 +111,25 @@ def _gym_step(gym: Any, mode: LoadMode) -> tuple[float, str] | None:
     return None
 
 
+def reachable_plate_weights(plates, loading_sides=1) -> tuple[float, ...]:
+    """Adapt P1-09's physical plate solver, retaining the empty sled value."""
+    from api.services.progression.rounding import round_for_load_context
+    if loading_sides not in (1, 2):
+        return ()
+    context = EffectiveLoadContext(None, None, None, 'plate_loaded', 1, 'kg',
+                                   loading_sides, 'plates_only', None, tuple(plates))
+    maximum = sum(float(p['weight']) * p['count'] * (0.45359237 if p.get('unit') == 'lb' else 1)
+                  for p in plates if _positive_number(p.get('weight')) and type(p.get('count')) is int and p['count'] >= 0)
+    result = {0.0}
+    while maximum > 0:
+        weight = round_for_load_context(maximum, context, True)
+        if weight is None or weight in result:
+            break
+        result.add(weight)
+        maximum = weight - 0.00000001
+    return tuple(sorted(result))
+
+
 def resolve_load_context(
     catalog_equipment: Sequence[str],
     user_preference: ExerciseLoadPreference | None,

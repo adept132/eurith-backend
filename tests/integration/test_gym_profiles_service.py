@@ -61,6 +61,20 @@ async def test_owner_scoped_create_retry_update_retry_and_stale_conflict(db, tes
 
 
 @pytest.mark.asyncio
+async def test_tracking_inventory_roundtrip_and_legacy_omission(db, test_user):
+    from api.routers.gym_profiles import _gym_view
+    gym_id = uuid.uuid4()
+    stock = [{'code':'dumbbell','weight':24,'count':2,'unit':'kg'}]
+    created = await put_gym_profile(db, test_user.id, gym_id, GymProfilePayload(
+        name='Physical inventory', expected_revision=0, implements=stock, equipment_counts={'dumbbell':2}))
+    updated = await put_gym_profile(db, test_user.id, gym_id, GymProfilePayload(name='Renamed inventory', expected_revision=1))
+    assert _gym_view(updated, None).model_dump(mode='json')['implements'] == stock
+    assert updated.equipment_counts == {'dumbbell':2}
+    cleared = await put_gym_profile(db, test_user.id, gym_id, GymProfilePayload(name='Renamed inventory', expected_revision=2, implements=[], equipment_counts={}))
+    assert cleared.implements == [] and cleared.equipment_counts == {}
+
+
+@pytest.mark.asyncio
 async def test_delete_is_soft_idempotent_and_clears_active_selection(db, test_user):
     gym_id = uuid.uuid4()
     gym = await put_gym_profile(db, test_user.id, gym_id, payload())

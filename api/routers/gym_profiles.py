@@ -87,6 +87,8 @@ def _gym_view(row: GymProfile, active_id: str | None) -> GymProfileView:
         equipment=row.equipment,
         bars=row.bars,
         collars=row.collars,
+        implements=row.implements or [],
+        equipment_counts=row.equipment_counts or {},
         discs=row.discs,
         steps=row.steps,
         revision=row.revision,

@@ -70,6 +70,19 @@ class RegionalProfile(DTO):
     source: str
     revision: Revision
 
+class EquipmentItem(BaseModel):
+    model_config = ConfigDict(extra='forbid', frozen=True)
+    code: str
+    count: Annotated[int, Field(ge=1, strict=True)] = 1
+
+class EquipmentGroup(BaseModel):
+    model_config = ConfigDict(extra='forbid', frozen=True)
+    any_of: Annotated[tuple[EquipmentItem, ...], Field(min_length=1)]
+
+class EquipmentRequirement(BaseModel):
+    model_config = ConfigDict(extra='forbid', frozen=True)
+    all_of: tuple[EquipmentGroup, ...]
+
 class TrackingProfile(DTO):
     schema_version: Literal[1]
     metric: TrackingMetric
@@ -79,7 +92,7 @@ class TrackingProfile(DTO):
     implement_count: Annotated[int, Field(ge=1, strict=True)] | None = None
     execution_kind: Literal['dynamic', 'static', 'unknown']
     pattern_variant: str | None = None
-    equipment_requirements: tuple[str, ...] = ()
+    equipment_requirements: tuple[str, ...] | EquipmentRequirement = ()
     regional_profile: RegionalProfile
     source: str
     revision: Revision
