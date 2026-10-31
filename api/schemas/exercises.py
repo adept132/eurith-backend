@@ -179,6 +179,8 @@ class LastWorkoutResponse(BaseModel):
     exercises: List[LastWorkoutExerciseItem]
 
 class ExerciseAlternativeResponse(BaseModel):
+    source: str
+    exercise_source: Literal["user", "global"]
     tracking_profile: dict | None = None
     action: str | None = None
     vector: str | None = None

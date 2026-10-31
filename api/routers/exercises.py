@@ -669,7 +669,8 @@ async def get_exercise_alternatives(
         reasons = [reason for feature, reason in (('action','pattern'),('vector','direction')) if feature in score.matched_features]
         if set(target_ex.equipment_needed or []) & set(e.equipment_needed or []):
             reasons.append('equipment')
-        alternatives.append(ExerciseAlternativeResponse(id=e.id, name=e.name, main_muscle_group=e.main_muscle_group,
+        alternatives.append(ExerciseAlternativeResponse(id=e.id, name=e.name, source=e.source,
+            exercise_source="user" if e.app_user_id is not None else "global", main_muscle_group=e.main_muscle_group,
             equipment_needed=e.equipment_needed or [], fatigue_tier=e.fatigue_tier or 2,
             secondary_muscle_groups=e.secondary_muscle_groups or [], match_score=score.total,
             match_reasons=reasons, matched_features=list(score.matched_features), tracking_profile=e.tracking_profile,

@@ -114,3 +114,27 @@ async def test_replacement_uses_new_exercises_own_compatible_history(client,fres
     new=(await client.get(f"/workouts/{active['id']}")).json()['exercises'][0]
     assert new['prescription']['sets'][0]['target']['value']==9
     assert new['prescription']['sets'][0]['reason_code']=='dose_up'
+
+@pytest.mark.asyncio
+async def test_custom_machine_alternative_retains_source(client,fresh_exercise,db,test_user):
+    from uuid import uuid4
+    import json,os
+    from pathlib import Path
+    from tests.integration.test_machine_mode_sync import configured
+    from api.services.models import Exercise,WorkoutSession
+    fresh_exercise.main_muscle_group='replacement-'+uuid4().hex
+    custom=Exercise(app_user_id=test_user.id,source='custom',name='Custom machine',category='isolation',difficulty='beginner',main_muscle_group=fresh_exercise.main_muscle_group,equipment_needed=['block_machine'])
+    db.add(custom);await db.commit();await db.refresh(custom)
+    gym,setup,_=await configured(db,test_user.id,custom.id)
+    started=await client.post('/workouts/start',json={'source':'free','gym_profile_id':str(gym.id)})
+    assert started.status_code==200,started.text
+    wid=started.json()['id']
+    workout=await db.get(WorkoutSession,wid);workout.gym_profile_id=gym.id;await db.commit()
+    response=await client.get(f'/exercises/{fresh_exercise.id}/alternatives?context_workout_id={wid}')
+    assert response.status_code==200,response.text
+    candidate=next(row for row in response.json() if row['id']==custom.id)
+    capture=os.getenv('TASK19_CAPTURE_CUSTOM_ALTERNATIVE')
+    if capture:
+        Path(capture).write_text(json.dumps({'alternative':candidate,'gym':{'id':str(gym.id),'equipment':gym.equipment,'bars':[],'discs':[],'steps':[],'name':'Test gym','revision':1,'is_active':True},'setup':{'id':str(setup.id),'gym_id':str(gym.id),'exercise_id':custom.id,'exercise_source':'user','mode':'stack','is_available':True,'is_preferred':True,'step_value':5,'step_unit':'kg','loading_sides':1,'base_weight':None,'weight_basis':'displayed','plate_inventory':None,'revision':1}},indent=2),encoding='utf-8')
+    assert candidate['source']=='custom'
+    assert candidate['exercise_source']=='user'
