@@ -40,6 +40,32 @@ async def build_metric_context(db, exercise, owner_id, history_batch=None):
     from api.services.models import GymExerciseSetup, BandSetOrderVersion, BandSet, Band
     from fastapi import HTTPException
     context = equipment.context
+    # Refresh only the new session context; the confirmed template remains immutable.
+    # Current stock and availability are authoritative over a saved generator snapshot.
+    if context.gym_profile_id is not None:
+        from api.services.exercise_tracking.current_equipment import assemble_tracking_defaults
+        from api.services.bands import list_band_sets, resolve_available_bands
+        from api.services.models import BandAvailabilityDefault
+        gym = await owned_gym(db, owner_id, context.gym_profile_id)
+        setup = await db.get(GymExerciseSetup, context.setup_id) if context.setup_id else None
+        if setup is not None and (setup.gym_id != gym.id or setup.exercise_id != exercise.exercise_id or
+                setup.exercise_source != ('user' if exercise.exercise.app_user_id is not None else 'global') or
+                setup.deleted_at is not None or not setup.is_available):
+            raise HTTPException(404, 'Setup not found')
+        defaults_rows = (await db.scalars(select(BandAvailabilityDefault).where(
+            BandAvailabilityDefault.app_user_id == owner_id, BandAvailabilityDefault.gym_id == gym.id))).all()
+        session_id = getattr(exercise, 'workout_session_id', None)
+        current_session = await db.get(WorkoutSession, session_id) if session_id else None
+        from uuid import UUID
+        overrides = {UUID(str(key)):value for key,value in (current_session.band_availability_overrides or {}).items()} if current_session is not None and current_session.app_user_id == owner_id else {}
+        bands = resolve_available_bands(await list_band_sets(db, owner_id), gym.id,
+            {row.set_id:row.default_bring for row in defaults_rows}, overrides)
+        previous = dict(defaults)
+        manual_targets = previous.pop('manual_targets', {})
+        fresh = assemble_tracking_defaults(exercise.exercise, gym, bands, previous, setup)
+        defaults = {**fresh, 'manual_targets': manual_targets}
+        equipment = MetricEquipment.model_validate(fresh['equipment'])
+        context = equipment.context
     if context.gym_profile_id is not None:
         await owned_gym(db, owner_id, context.gym_profile_id)
     if context.setup_id is not None:

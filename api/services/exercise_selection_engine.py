@@ -25,13 +25,34 @@ INJURY_LIMIT: dict[str, set[ExerciseAction]] = {
 }
 
 
+def catalog_metadata(ex):
+    key = getattr(ex, 'catalog_key', None)
+    if not key:
+        return None
+    from api.services.exercise_catalog_tracking import load_tracking_catalog
+    return next((entry for entry in load_tracking_catalog() if entry.catalog_key == key), None)
+
+
+def diversity_score(ex, used_actions, used_vectors):
+    a, v = getattr(ex, 'action', None), getattr(ex, 'vector', None)
+    if not getattr(ex, 'tracking_profile', None):
+        return (2 if a not in used_actions else 0) + (1 if v not in used_vectors else 0)
+    return (2 if a not in (None, 'unknown', 'hold', 'carry') and a not in used_actions else 0) + (1 if v not in (None, 'unknown', 'not_applicable') and v not in used_vectors else 0)
+
+
 def is_axial(ex) -> bool:
     """Heavy squat/hinge loads the spine axially."""
+    metadata = catalog_metadata(ex)
+    if metadata is not None:
+        return metadata.axial
     return ex.action in (ExerciseAction.squat, ExerciseAction.hinge) and ex.fatigue_tier == 1
 
 
 def superset_eligible(ex) -> bool:
     """Only light isolation, never axial, may enter a superset."""
+    metadata = catalog_metadata(ex)
+    if metadata is not None and metadata.superset_policy != "standard":
+        return False
     return ex.fatigue_tier == 3 and ex.action not in (ExerciseAction.squat, ExerciseAction.hinge)
 
 
@@ -95,6 +116,7 @@ class SelectionPolicy:
 
 @dataclass
 class SelectionConfig:
+    allowed_tracking_metrics: tuple[str, ...] = ("reps",)
     use_supersets: bool = False
     max_superset_size: int = 2
     accent_muscle: Optional[str] = None  # EN system key
@@ -115,6 +137,7 @@ class SelectedExercise:
     fatigue_tier: int
     primary_muscle: str            # Russian
     secondary_muscle: Optional[str]  # Russian, first secondary
+    tracking_prescription: Optional[dict] = field(default=None, compare=False)
 
 
 MIN_SETS = 2
@@ -187,6 +210,7 @@ def select_exercises(session_targets, pool, allowed_equipment_keys, prehab_flags
     # Split the filtered pool into compound / isolation candidate lists per muscle.
     filtered = [
         ex for ex in filter_pool(pool, None if gym_eligibility else allowed_equipment_keys, prehab_flags)
+        if (getattr(ex, "tracking_profile", None) or {}).get("metric", "reps") in config.allowed_tracking_metrics
         if ex.id not in config.disliked_exercise_ids
         and (gym_eligibility is None or gym_eligibility(ex))
     ]
@@ -220,7 +244,7 @@ def select_exercises(session_targets, pool, allowed_equipment_keys, prehab_flags
                 continue
             a = getattr(ex, "action", None)
             v = getattr(ex, "vector", None)
-            diversity = (2 if a not in used_actions else 0) + (1 if v not in used_vectors else 0)
+            diversity = diversity_score(ex, used_actions, used_vectors)
             balance = -tier_counts.get(ex.fatigue_tier, 0)
             favorite = 1 if ex.id in config.favorite_exercise_ids else 0
             key = (balance, diversity, favorite, -i)
@@ -326,6 +350,9 @@ def select_exercises(session_targets, pool, allowed_equipment_keys, prehab_flags
 
     # Strict ascending fatigue_tier for the whole session (tie-break: bigger muscle first).
     ordered = order_by_systemic_cost(chosen)
+    metadata_by_id = {ex.id: catalog_metadata(ex) for ex in filtered}
+    if any(metadata_by_id.values()):
+        ordered.sort(key=lambda row: (-(metadata_by_id[row['exercise_id']].systemic_cost if metadata_by_id[row['exercise_id']] else {1:1.0,2:0.5,3:0.2}[row['fatigue_tier']]), -get_muscle_score(row['primary_muscle'], True)))
     result = [
         SelectedExercise(
             exercise_id=c["exercise_id"], name=c["name"], sets=c["sets"],
@@ -337,6 +364,11 @@ def select_exercises(session_targets, pool, allowed_equipment_keys, prehab_flags
     ]
     if config.use_supersets:
         result = group_supersets(result, rng, max_size=config.max_superset_size)
+        source_by_id = {ex.id: ex for ex in filtered}
+        blocked = {row.superset_group_id for row in result if row.superset_group_id and not superset_eligible(source_by_id[row.exercise_id])}
+        for row in result:
+            if row.superset_group_id in blocked:
+                row.superset_group_id = None
     return result
 
 

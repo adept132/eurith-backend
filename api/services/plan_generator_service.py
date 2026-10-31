@@ -46,6 +46,7 @@ def build_day(day_tag: str, day_name: str, session_targets: dict, pool: list,
     exercises: list[SelectedExercise] = select_exercises(
         targets_int, pool, allowed_equipment_keys, prehab_flags,
         SelectionConfig(
+            allowed_tracking_metrics=config.allowed_tracking_metrics,
             use_supersets=config.use_supersets,
             max_superset_size=config.max_superset_size,
             seed=config.seed,
@@ -113,3 +114,27 @@ def build_day(day_tag: str, day_name: str, session_targets: dict, pool: list,
                         coverage=coverage, warnings=warnings,
                         estimated_duration_seconds=duration_result.estimated_seconds,
                         duration_limit_met=duration_result.limit_met)
+
+
+def filter_tracking_pool(pool, allowed_metrics=('reps',), gym_context=None, band_context=()):
+    """Stable pre-selection gate: permission is never a metric quota.
+
+    Legacy untyped rows retain their existing selection behavior. Typed rows
+    require the complete confirmed kit even under the old generic gym setting.
+    """
+    from api.services.gym_selection import requirements_for_gym
+    allowed = set(allowed_metrics)
+    gym = gym_context.get('gym') if isinstance(gym_context, dict) else gym_context
+    setups = gym_context.get('setups', ()) if isinstance(gym_context, dict) else ()
+    result = []
+    for ex in pool:
+        profile = getattr(ex, 'tracking_profile', None)
+        if not profile:
+            if 'reps' in allowed:
+                result.append(ex)
+            continue
+        get = lambda k, default=None: profile.get(k, default) if isinstance(profile, dict) else getattr(profile, k, default)
+        rows = [r for r in setups if r.exercise_id == ex.id and r.exercise_source == ('user' if getattr(ex, 'app_user_id', None) else 'global')]
+        if get('metric') in allowed and requirements_for_gym(profile, gym, rows, band_context).eligible:
+            result.append(ex)
+    return result

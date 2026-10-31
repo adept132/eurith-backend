@@ -110,6 +110,7 @@ def _setup_view(row: GymExerciseSetup) -> GymExerciseSetupView:
         loading_sides=row.loading_sides,
         base_weight=row.base_weight,
         weight_basis=row.weight_basis,
+        load_values=row.load_values,
         plate_inventory=row.plate_inventory,
         revision=row.revision,
     )

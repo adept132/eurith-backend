@@ -48,7 +48,10 @@ def eligible_for_gym(exercise: Any, gym_inventory: Any,
         # Preserve P1-09 exercise-specific machine/setup selection below.
     required = _codes(_get(exercise, "equipment_needed"))
     if profile is not None:
+        assisted = 'assisted_machine' in required
         required = required & _MACHINE_EQUIPMENT
+        if assisted:
+            required.add(equipment.BLOCK_MACHINE)
     if not required:
         required = {equipment.BODYWEIGHT}
     available = _codes(_get(gym_inventory, "equipment", gym_inventory))

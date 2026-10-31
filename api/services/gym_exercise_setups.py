@@ -29,6 +29,8 @@ class GymExerciseSetupRevisionConflict(Exception):
 
 def _setup_values(payload: BoundGymExerciseSetup) -> dict:
     values = payload.model_dump(exclude={"expected_revision", "mode"})
+    if "load_values" not in payload.model_fields_set:
+        values.pop("load_values", None)
     for key in ("step_value", "base_weight"):
         if values[key] is not None:
             # Bind decimal text so asyncpg does not first round a binary float

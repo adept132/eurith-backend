@@ -102,7 +102,7 @@ def estimate_duration_seconds(
         total += setup if block_index == 0 else max(previous_rest, setup)
         if len(block) == 1:
             row = block[0]
-            execution = set_execution_seconds(row.fatigue_tier, config.day_effort)
+            execution = _row_execution(row, pool_by_id[row.exercise_id], config)
             rest = rest_seconds(row.fatigue_tier, config)
             total += row.sets * execution + max(0, row.sets - 1) * rest
             previous_rest = rest
@@ -112,7 +112,8 @@ def estimate_duration_seconds(
         for round_index in range(rounds):
             active = [row for row in block if row.sets > round_index]
             block_rest = max(rest_seconds(row.fatigue_tier, config) for row in active)
-            total += sum(set_execution_seconds(row.fatigue_tier, config.day_effort) for row in active)
+            total += sum(
+                _row_execution(row, pool_by_id[row.exercise_id], config) for row in active)
             total += max(0, len(active) - 1) * SUPERSET_SWITCH_SECONDS
             if round_index < rounds - 1:
                 total += block_rest
@@ -126,6 +127,7 @@ def _copy_with_sets(exercise: SelectedExercise, sets: int, group_id=None) -> Sel
         order_index=exercise.order_index, superset_group_id=group_id if group_id is not None else exercise.superset_group_id,
         fatigue_tier=exercise.fatigue_tier, primary_muscle=exercise.primary_muscle,
         secondary_muscle=exercise.secondary_muscle,
+        tracking_prescription=exercise.tracking_prescription,
     )
 
 
@@ -208,3 +210,30 @@ def fit_to_duration(
         estimate = estimate_duration_seconds(current, pool_by_id, config)
 
     return DurationResult(_normalize_groups(current), estimate, estimate <= limit, reduced)
+
+
+@dataclass(frozen=True)
+class DurationEstimate:
+    seconds: float
+    approximate: bool
+
+
+def tracking_set_execution_seconds(profile, target=None):
+    """Planning estimate only; never supplies a performed dose or timer."""
+    metric = profile.get('metric') if isinstance(profile, dict) else profile.metric
+    value = target.get('value') if isinstance(target, dict) else getattr(target, 'value', None)
+    if metric == 'seconds':
+        return DurationEstimate(float(value) if value is not None else 40, value is None)
+    if metric == 'steps':
+        return DurationEstimate(float(value) * 1.5 if value is not None else 45, True)
+    return DurationEstimate(40, True)
+
+
+def _row_execution(row, exercise, config):
+    profile = getattr(exercise, 'tracking_profile', None) or {}
+    if profile.get('metric') not in ('seconds','steps'):
+        return set_execution_seconds(row.fatigue_tier, config.day_effort)
+    prescription = getattr(row, 'tracking_prescription', None) or getattr(exercise, 'tracking_prescription', None) or {}
+    targets = prescription.get('retained_targets', {})
+    target = targets.get('1', targets.get(1))
+    return tracking_set_execution_seconds(profile, target).seconds

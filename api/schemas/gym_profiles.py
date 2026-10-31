@@ -19,6 +19,16 @@ _EQUIPMENT_CODES = CANONICAL | {"plate", "ab_roller", "box", "exercise_ball"}
 class _Schema(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    @field_validator('load_values', mode='before', check_fields=False)
+    @classmethod
+    def finite_scale(cls, value):
+        import math
+        if value is None:
+            return None
+        if not isinstance(value, list) or any(type(x) not in (int,float) or not math.isfinite(x) or x < 0 for x in value):
+            raise ValueError('load_values must be a finite nonnegative scale')
+        return sorted(set(value))
+
 
 class WeightedCount(_Schema):
     weight: float = Field(gt=0, allow_inf_nan=False)
@@ -137,12 +147,13 @@ class GymExerciseSetupPayload(_Schema):
     loading_sides: Literal[1, 2]
     base_weight: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     weight_basis: WeightBasis
+    load_values: list[float] | None = None
     plate_inventory: list[PlateInventoryItem] | None = None
     expected_revision: int = Field(ge=0)
 
     def bind_mode(self, mode: str) -> "BoundGymExerciseSetup":
         """Bind and validate the URL-owned mode before passing data to a service."""
-        return BoundGymExerciseSetup.model_validate({**self.model_dump(), "mode": mode})
+        return BoundGymExerciseSetup.model_validate({**self.model_dump(exclude_unset=True), "mode": mode})
 
 
 class BoundGymExerciseSetup(_Schema):
@@ -157,6 +168,7 @@ class BoundGymExerciseSetup(_Schema):
     loading_sides: Literal[1, 2]
     base_weight: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     weight_basis: WeightBasis
+    load_values: list[float] | None = None
     plate_inventory: list[PlateInventoryItem] | None = None
     expected_revision: int = Field(ge=0)
 
@@ -179,6 +191,7 @@ class GymExerciseSetupView(_Schema):
     loading_sides: Literal[1, 2]
     base_weight: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     weight_basis: WeightBasis
+    load_values: list[float] | None = None
     plate_inventory: list[PlateInventoryItem] | None = None
     revision: int = Field(ge=1)
 

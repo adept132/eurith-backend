@@ -18,7 +18,7 @@ from api.services.validator import AntiSuicideValidator, PlanExerciseInput
 from api.services.scheduling_engine import SchedulingEngine
 from api.services.models import UserSplit, SplitBlueprint, SplitDaySlot, DayBlueprint, Exercise, UserCalendarDay, UserExercisePreference, AppUserMicrocycle, AdvancedGeneratorPreset, UserGoal
 from api.services.volume_service import VolumeService
-from api.services.plan_generator_service import build_day
+from api.services.plan_generator_service import build_day, filter_tracking_pool
 from api.services.plan_generation_insights import (
     compare_generated_day, explain_day, missing_requested_day_issue,
     missing_volume_targets_issue,
@@ -101,7 +101,35 @@ def _allowed_equipment(locations) -> _Optional[set]:
     return allowed or None
 
 
-async def _named_gym_context(db, user_id, gym_id, pool):
+async def _tracking_generation_pool(db, owner_id, pool, gym_id, config, settings):
+    from types import SimpleNamespace
+    from api.services.bands import list_band_sets, resolve_available_bands
+    from api.services.models import BandAvailabilityDefault
+    bands, setups = (), []
+    gym = None
+    if callable(getattr(db, 'execute', None)):
+        sets = await list_band_sets(db, owner_id)
+        defaults = (await db.scalars(select(BandAvailabilityDefault).where(
+            BandAvailabilityDefault.app_user_id == owner_id,
+            BandAvailabilityDefault.gym_id == gym_id))).all() if gym_id else []
+        from api.services.bands import validate_overrides
+        await validate_overrides(db, owner_id, config.band_availability_overrides)
+        bands = resolve_available_bands(sets, gym_id, {r.set_id:r.default_bring for r in defaults}, config.band_availability_overrides)
+        if gym_id:
+            from api.services.bands import owned_gym
+            gym = await owned_gym(db, owner_id, gym_id)
+            setups = list((await db.scalars(select(GymExerciseSetup).where(
+                GymExerciseSetup.gym_id == gym_id, GymExerciseSetup.deleted_at.is_(None),
+                GymExerciseSetup.is_available.is_(True)))).all())
+    if gym is None:
+        # Old generic gym grants ordinary categories only, one item per category.
+        from api.services.equipment import CANONICAL
+        allowed = _allowed_equipment((settings or {}).get('locations'))
+        gym = SimpleNamespace(id=None, equipment=list(allowed if allowed is not None else CANONICAL - {'sled','sled_harness','assisted_machine'}), equipment_counts={}, implements=[])
+    return filter_tracking_pool(pool, config.allowed_tracking_metrics, {'gym':gym,'setups':setups}, bands), bands
+
+
+async def _named_gym_context(db, user_id, gym_id, pool, available_bands=()):
     if gym_id is None:
         return None, {}, {}
     gym = (await db.execute(select(GymProfile).where(
@@ -127,7 +155,7 @@ async def _named_gym_context(db, user_id, gym_id, pool):
         source = "user" if ex.app_user_id is not None else "global"
         rows = [s for s in setups if s.exercise_source == source and s.exercise_id == ex.id]
         preference = preferences.get((source, ex.id))
-        decision = eligible_for_gym(ex, gym, rows, resolve_allowed_modes(ex.equipment_needed or [], preference, rows))
+        decision = eligible_for_gym(ex, gym, rows, resolve_allowed_modes(ex.equipment_needed or [], preference, rows), available_bands)
         decisions[ex.id] = decision
         if decision.eligible and decision.selected_mode:
             context = resolve_load_context(ex.equipment_needed or [], preference, gym,
@@ -175,7 +203,7 @@ def _gym_issues(days, pool, decisions):
         for muscle, coverage in day.coverage.items():
             if coverage.get("filled", 0) >= coverage.get("target", 0):
                 continue
-            candidates = [ex for ex in pool if key_for_muscle(ex.main_muscle_group) == muscle]
+            candidates = [ex for ex in pool if ex.id in decisions and key_for_muscle(ex.main_muscle_group) == muscle]
             if candidates and not any(decisions[ex.id].eligible for ex in candidates):
                 reasons = sorted({decisions[ex.id].reason_code for ex in candidates})
                 issues.append(GenerationIssue(
@@ -339,6 +367,7 @@ def _generation_input_summary(
         equipment_unrestricted=allowed is None,
         allowed_equipment=sorted(allowed or []),
         prehab_flags=list(settings.get("prehab_flags") or []),
+        allowed_tracking_metrics=config.allowed_tracking_metrics,
         duration_minutes=config.duration_minutes,
         accent_muscle=config.accent_muscle,
         accent_muscles=resolved_accents,
@@ -480,8 +509,9 @@ async def generate_plan(request: GeneratePlanRequest,
     })})
 
     allowed = _allowed_equipment((profile.settings or {}).get("locations"))
+    pool, available_bands = await _tracking_generation_pool(db, current_user.id, pool, request.gym_profile_id, request.config, profile.settings)
     gym, gym_decisions, load_contexts = await _named_gym_context(
-        db, current_user.id, request.gym_profile_id, pool)
+        db, current_user.id, request.gym_profile_id, pool, available_bands)
     original_pool = pool
     if gym is not None:
         pool = [ex for ex in pool if gym_decisions[ex.id].eligible]
@@ -501,7 +531,7 @@ async def generate_plan(request: GeneratePlanRequest,
     favorite_ids = {exercise_id for exercise_id, value in preference_rows if value == "favorite"}
     disliked_ids = {exercise_id for exercise_id, value in preference_rows if value == "disliked"}
     resolved_accents = _resolve_accents(request.config, profile, primary_goal_id)
-    cfg = SelectionConfig(use_supersets=request.config.use_supersets,
+    cfg = SelectionConfig(allowed_tracking_metrics=tuple(request.config.allowed_tracking_metrics), use_supersets=request.config.use_supersets,
                           max_superset_size=request.config.max_superset_size,
                           accent_muscle=request.config.accent_muscle,
                           accent_muscles=tuple(resolved_accents),
@@ -592,13 +622,14 @@ async def generate_plan(request: GeneratePlanRequest,
                 generated_day, profile, blueprint.id,
                 [ex for ex in pool if ex.id not in disliked_ids] if gym is not None else pool, allowed, prehab,
                 request.config, resolved_accents, favorite_ids, effort,
-                validate_pool=gym is not None,
+                validate_pool=True,
             ))
     if gym is not None:
         days_out = [_gym_day_context(day, gym_decisions, load_contexts) for day in days_out]
         for day in days_out:
             for ex in day.exercises:
                 ex.preference = "favorite" if ex.exercise_id in favorite_ids else None
+    days_out = await _assemble_tracking_days(db, days_out, pool, gym, available_bands)
     inputs = _gym_summary(_generation_input_summary(profile, blueprint, request, primary_goal_id), gym)
     comparison = await _generation_comparison(
         db, current_user, blueprint, days_out, request.target_date,
@@ -640,8 +671,9 @@ async def preview_generated_plan(
     )
     original_pool = pool
     allowed = _allowed_equipment((profile.settings or {}).get("locations"))
+    pool, available_bands = await _tracking_generation_pool(db, current_user.id, pool, request.gym_profile_id, request.config, profile.settings)
     gym, gym_decisions, load_contexts = await _named_gym_context(
-        db, current_user.id, request.gym_profile_id, pool)
+        db, current_user.id, request.gym_profile_id, pool, available_bands)
     if gym is not None:
         preferences = (await db.execute(select(
             UserExercisePreference.exercise_id, UserExercisePreference.preference
@@ -681,6 +713,7 @@ async def preview_generated_plan(
             fatigue_tier=exercise.fatigue_tier,
             primary_muscle=exercise.primary_muscle,
             secondary_muscle=exercise.secondary_muscle,
+            tracking_prescription=exercise.tracking_prescription,
         ) for exercise in day.exercises]
         if any(exercise.exercise_id not in pool_by_id for exercise in selected):
             raise HTTPException(400, "Одно из упражнений больше недоступно в справочнике")
@@ -744,6 +777,7 @@ async def preview_generated_plan(
             and (issue.day_tag, issue.muscle) in equipment_gaps
         )]
         issues.extend(gym_issues)
+    refreshed_days = await _assemble_tracking_days(db, refreshed_days, pool, gym, available_bands)
     return GeneratePlanPreviewResponse(
         days=refreshed_days,
         inputs=inputs,
@@ -1148,6 +1182,7 @@ def _apply_saved_generator_rules(
             superset_group_id=exercise.get("superset_group_id"),
             fatigue_tier=exercise["fatigue_tier"], primary_muscle=exercise["primary_muscle"],
             secondary_muscle=exercise.get("secondary_muscle"),
+            tracking_prescription=exercise.get("tracking_prescription"),
         ) for exercise in exercises]
         pool_by_id = {exercise.id: exercise for exercise in pool}
         if all(exercise.exercise_id in pool_by_id for exercise in selected):
@@ -1262,6 +1297,20 @@ async def apply_commands(request: ApplyCommandsRequest, db: AsyncSession = Depen
     settings = (profile.settings if profile else {}) or {}
     allowed = _allowed_equipment(settings.get("locations")) if profile else None
     ctx = {"allowed_equipment": allowed, "prehab_flags": settings.get("prehab_flags", [])}
+    from api.schemas.plan import GenerateConfig
+    from pydantic import ValidationError
+    try:
+        config = GenerateConfig.model_validate(request.context.get('config') or {'allowed_tracking_metrics': request.context.get('allowed_tracking_metrics', ['reps'])})
+    except ValidationError as exc:
+        raise HTTPException(422, 'Invalid generator configuration') from exc
+    pool, available_bands = await _tracking_generation_pool(db, current_user.id, pool, request.context.get('gym_profile_id'), config, settings)
+    gym, decisions, contexts = await _named_gym_context(db, current_user.id, request.context.get('gym_profile_id'), pool, available_bands)
+    if gym:
+        pool = [ex for ex in pool if decisions[ex.id].eligible]
+        ctx['allowed_equipment'] = None
+    eligible_ids = {ex.id for ex in pool}
+    draft_ex = [ex for ex in draft_ex if ex['exercise_id'] in eligible_ids]
+    log = [cmd for cmd in log if cmd.type != CommandType.REPLACE_EXERCISE or cmd.params.get('to', {}).get('exercise_id') in (None, *eligible_ids)]
     final_ex, _summaries, warns = apply_commands_exec(draft_ex, log, pool, ctx, exp)
 
     # Fix 3: recompute coverage["filled"] from the post-command exercise list
@@ -1288,6 +1337,7 @@ async def apply_commands(request: ApplyCommandsRequest, db: AsyncSession = Depen
     final_draft = GeneratedDayOut(
         day_tag=request.base_draft.day_tag, day_name=request.base_draft.day_name,
         coverage=coverage, exercises=final_ex, warnings=warns)
+    final_draft = (await _assemble_tracking_days(db, [final_draft], pool, gym, available_bands))[0]
     reply = clarify.question if clarify else ("Готово: " + "; ".join(c.summary for c in parsed) if parsed else "Ок.")
     return ApplyCommandsResponse(
         final_draft=final_draft,
@@ -1440,6 +1490,12 @@ async def confirm_generated_plan(request: ConfirmPlanRequest,
     days = request.days
     gym = None
     gym_snapshot = None
+    exercise_ids = {e.exercise_id for day in days for e in day.exercises}
+    all_candidates = list((await db.scalars(select(Exercise).where(Exercise.id.in_(exercise_ids),
+        ((Exercise.app_user_id.is_(None) & (Exercise.source == 'default')) | (Exercise.app_user_id == current_user.id))))).all())
+    eligible, available_bands = await _tracking_generation_pool(db, current_user.id, all_candidates, request.gym_profile_id, request.config, profile.settings if profile else {})
+    if {ex.id for ex in eligible} != exercise_ids:
+        raise HTTPException(400, 'Exercise metric or equipment is not allowed for generation')
     if request.gym_profile_id is not None:
         exercise_ids = {e.exercise_id for day in days for e in day.exercises}
         pool = list((await db.execute(select(Exercise).where(
@@ -1450,7 +1506,7 @@ async def confirm_generated_plan(request: ConfirmPlanRequest,
         if {e.id for e in pool} != exercise_ids:
             raise HTTPException(400, "Упражнение недоступно")
         gym, decisions, contexts = await _named_gym_context(
-            db, current_user.id, request.gym_profile_id, pool)
+            db, current_user.id, request.gym_profile_id, pool, available_bands)
         refreshed_days = []
         for day in days:
             refreshed = _gym_day_context(day, decisions, contexts, validate=True)
@@ -1468,6 +1524,10 @@ async def confirm_generated_plan(request: ConfirmPlanRequest,
              for day in days for e in day.exercises):
         raise HTTPException(400, "Для сохранения настроек нагрузки выберите зал")
 
+    days = await _assemble_tracking_days(db, days, all_candidates, gym, available_bands)
+    if gym_snapshot is None:
+        gym_snapshot = {}
+    gym_snapshot['generator_config'] = request.config.model_dump(mode='json')
     today = _date.today()
     # Генератор меняет только текущие/будущие назначения. Переданная из
     # старой ссылки дата не должна переписывать историю пользователя.
@@ -1495,6 +1555,7 @@ async def confirm_generated_plan(request: ConfirmPlanRequest,
                 superset_group_id=e.superset_group_id, target_sets=e.target_sets,
                 load_mode=e.load_mode, setup_id=e.setup_id,
                 load_snapshot=copy.deepcopy(e.load_snapshot),
+                tracking_prescription=copy.deepcopy(e.tracking_prescription),
                 override_reps=e.override_reps, override_rir=e.override_rir))
         created.append(plan.id)
     us_res = await db.execute(
@@ -1554,3 +1615,16 @@ async def confirm_generated_plan(request: ConfirmPlanRequest,
             tag for day in request.days for tag in (day.schedule_tags or [day.day_tag])
         )),
     )
+
+
+async def _assemble_tracking_days(db, days, pool, gym, bands):
+    from api.services.exercise_tracking.current_equipment import assemble_tracking_defaults
+    by_id = {ex.id:ex for ex in pool}
+    for day in days:
+        for row in day.exercises:
+            source = by_id.get(row.exercise_id)
+            if source is not None and getattr(source, 'tracking_profile', None):
+                row.tracking_metric = source.tracking_profile['metric']
+                setup = await db.get(GymExerciseSetup, row.setup_id) if row.setup_id else None
+                row.tracking_prescription = assemble_tracking_defaults(source, gym, bands, row.tracking_prescription, setup)
+    return days

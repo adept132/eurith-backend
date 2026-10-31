@@ -1,3 +1,4 @@
+from api.schemas.exercise_tracking import TrackingMetric
 from api.schemas.tracking_configuration import TrackingTemplateJSON
 from datetime import date
 
@@ -66,6 +67,8 @@ class WorkoutCenterPlanRead(BaseModel):
 
 
 class GenerateConfig(BaseModel):
+    band_availability_overrides: dict[UUID, bool] = Field(default_factory=dict)
+    allowed_tracking_metrics: list[TrackingMetric] = Field(default_factory=lambda: ["reps"])
     use_supersets: bool = False
     max_superset_size: Literal[2, 3] = 2
     duration_minutes: Optional[int] = Field(default=None, ge=30, le=120)
@@ -90,6 +93,8 @@ class GeneratePlanRequest(BaseModel):
 
 
 class GeneratedExerciseOut(BaseModel):
+    tracking_prescription: TrackingTemplateJSON | None = None
+    tracking_metric: TrackingMetric = "reps"
     load_mode: Optional[Literal["stack", "plate_loaded"]] = None
     setup_id: Optional[UUID] = None
     load_snapshot: Optional[Dict[str, object]] = None
@@ -126,6 +131,7 @@ class GeneratedDayOut(BaseModel):
 
 
 class GenerationInputSummary(BaseModel):
+    allowed_tracking_metrics: list[TrackingMetric] = Field(default_factory=lambda: ["reps"])
     gym_profile_id: Optional[UUID] = None
     gym_name: Optional[str] = None
     blueprint_id: UUID
@@ -240,6 +246,7 @@ class GeneratePlanPreviewResponse(BaseModel):
 
 
 class ConfirmPlanRequest(BaseModel):
+    config: GenerateConfig = Field(default_factory=GenerateConfig)
     gym_profile_id: Optional[UUID] = None
     days: List[GeneratedDayOut]
     mode: Literal["full", "single_day"] = "full"
