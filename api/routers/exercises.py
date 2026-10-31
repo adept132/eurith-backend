@@ -12,6 +12,7 @@ from api.schemas.workouts import ExerciseShortResponse
 from api.services.app_user_service import get_current_app_user
 from api.services.exercise_search_service import ExerciseSearchService
 from api.services.exercise_utils import get_base_exercise_query
+from api.services.exercise_media import technique_media
 from api.services.fatigue_tiers import calculate_fatigue_tier
 from api.services.heuristics import HeuristicsEngine
 from app.database import get_session
@@ -39,11 +40,12 @@ async def tracking_capabilities(current_user=Depends(get_current_app_user)):
 
 
 
-def _thumb_url(request: Request, image_urls, image_approx) -> tuple[Optional[str], bool]:
+def _thumb_url(request: Request, image_urls, image_approx, catalog_key=None) -> tuple[Optional[str], bool]:
     """Первое фото техники -> абсолютный URL миниатюры + флаг «примерная».
     Работает и для ORM-объекта, и для dict (ветка поиска через ExerciseMatcher)."""
-    urls = image_urls or []
-    approx = bool(image_approx)
+    reviewed = technique_media(catalog_key)
+    urls = reviewed["image_urls"] if reviewed is not None else (image_urls or [])
+    approx = reviewed["image_approx"] if reviewed is not None else bool(image_approx)
     if not urls:
         return None, approx
     base = str(request.base_url).rstrip("/")
@@ -79,7 +81,7 @@ async def list_exercises(
     for item in items:
         if isinstance(item, dict):
             image_url, image_approx = _thumb_url(
-                request, item.get("image_urls"), item.get("image_approx")
+                request, item.get("image_urls"), item.get("image_approx"), item.get("catalog_key")
             )
             response_items.append(
                 ExerciseListItemResponse(
@@ -101,7 +103,7 @@ async def list_exercises(
             )
         else:
             image_url, image_approx = _thumb_url(
-                request, item.image_urls, item.image_approx
+                request, item.image_urls, item.image_approx, getattr(item, "catalog_key", None)
             )
             response_items.append(
                 ExerciseListItemResponse(
@@ -155,9 +157,11 @@ async def get_exercise_detail(
     # Относительные пути из БД -> абсолютные URL на нашу статику (/media/...).
     # base_url уже включает схему и хост, поэтому host в БД не хардкодим.
     base = str(request.base_url).rstrip("/")
+    reviewed = technique_media(getattr(exercise, "catalog_key", None))
+    media_paths = reviewed["image_urls"] if reviewed is not None else (exercise.image_urls or [])
     image_urls = [
         f"{base}/media/{path.lstrip('/')}"
-        for path in (exercise.image_urls or [])
+        for path in media_paths
     ]
 
     return ExerciseDetailResponse(
@@ -173,7 +177,10 @@ async def get_exercise_detail(
         source=exercise.source,
         video_url=exercise.video_url,
         image_urls=image_urls,
-        image_approx=bool(exercise.image_approx),
+        image_approx=reviewed["image_approx"] if reviewed is not None else bool(exercise.image_approx),
+        image_difference_note=reviewed["image_difference_note"] if reviewed else None,
+        media_revision=reviewed["media_revision"] if reviewed else None,
+        media_attribution=reviewed["media_attribution"] if reviewed else None,
         note=note,
         preference=preference,
     )
@@ -554,7 +561,7 @@ async def search_exercises(
     for it in results:
         if isinstance(it, dict):
             image_url, image_approx = _thumb_url(
-                request, it.get("image_urls"), it.get("image_approx")
+                request, it.get("image_urls"), it.get("image_approx"), it.get("catalog_key")
             )
             items.append(ExerciseSearchItem(
                 catalog_key=it.get("catalog_key"), tracking_profile=it.get("tracking_profile"),
@@ -575,7 +582,7 @@ async def search_exercises(
             ))
         else:
             image_url, image_approx = _thumb_url(
-                request, it.image_urls, it.image_approx
+                request, it.image_urls, it.image_approx, getattr(it, "catalog_key", None)
             )
             items.append(ExerciseSearchItem(
                 catalog_key=getattr(it, "catalog_key", None), tracking_profile=getattr(it, "tracking_profile", None),

@@ -41,6 +41,9 @@ class ExerciseDetailResponse(BaseModel):
     description: str | None = None
     source: str | None = None
     video_url: str | None = None
+    image_difference_note: str | None = None
+    media_revision: int | None = None
+    media_attribution: str | None = None
     image_urls: list[str] = []  # Абсолютные URL картинок техники (start/end)
     image_approx: bool = False  # True — картинка родственника (техника примерная)
     note: str | None = None  # Личная заметка текущего пользователя

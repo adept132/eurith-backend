@@ -21,8 +21,8 @@ domain, атрибуция не требуется). ~800 упражнений, 
         выбором. Кнопка на странице выгружает mapping.json.
 
     python -m scripts.ingest_exercise_images apply
-        Копирует картинки выбранных кандидатов в media/exercises/<id>/ и проставляет
-        Exercise.image_urls. Идемпотентно. Без аргумента берёт scripts/mapping.json;
+        Заблокировано: права фотографий free-exercise-db не подтверждены.
+        Старый формат mapping.json не является разрешением на импорт. Без аргумента берёт scripts/mapping.json;
         можно указать свой путь: `apply путь/к/mapping.json` (без квадратных скобок!).
 
     python -m scripts.ingest_exercise_images propagate
@@ -31,8 +31,8 @@ domain, атрибуция не требуется). ~800 упражнений, 
         с картинкой родственника на подтверждение. Кнопка выгружает propagation.json.
 
     python -m scripts.ingest_exercise_images apply-propagation
-        Переносит картинки подтверждённых родственников в media/ и проставляет
-        image_urls. Запускать ПОСЛЕ apply (доноры должны уже иметь картинки).
+        Заблокировано: перенос требует проверенных прав и пояснения отличий.
+        Старый propagation.json хранится только как исследовательский выбор. Запускать ПОСЛЕ apply (доноры должны уже иметь картинки).
 
 Запускать из корня репозитория (…/FitPilotBot).
 """
@@ -43,7 +43,6 @@ import argparse
 import asyncio
 import html
 import json
-import shutil
 import sys
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -556,67 +555,11 @@ def _resolve_json_path(raw: str, default: Path) -> Optional[Path]:
 
 
 async def cmd_apply(mapping_arg: str) -> None:
-    mapping_path = _resolve_json_path(mapping_arg, DEFAULT_MAPPING)
-    if mapping_path is None:
-        looked = "\n  ".join(
-            str(x) for x in [mapping_arg, Path.cwd() / mapping_arg, DEFAULT_MAPPING]
-        )
-        sys.exit(
-            f"[apply] Не нашёл mapping.json. Искал (в т.ч.):\n  {looked}\n"
-            f"Подсказка: запусти `apply` без аргумента — возьмётся {DEFAULT_MAPPING}."
-        )
-    print(f"[apply] Использую маппинг: {mapping_path}")
-    mapping: Dict[str, str] = json.loads(mapping_path.read_text(encoding="utf-8"))
-    if not mapping:
-        sys.exit("[apply] Маппинг пуст — нечего применять.")
-
-    dataset = {ex["id"]: ex for ex in _load_dataset()}
-    print(f"[apply] Записей в маппинге: {len(mapping)}")
-
-    applied = 0
-    skipped: List[str] = []
-
-    async with SessionLocal() as session:
-        for our_id_str, dataset_id in mapping.items():
-            if not dataset_id:
-                continue
-            our_id = int(our_id_str)
-            cand = dataset.get(dataset_id)
-            if not cand:
-                skipped.append(f"{our_id}: нет кандидата {dataset_id}")
-                continue
-
-            ex = await session.get(Exercise, our_id)
-            if not ex:
-                skipped.append(f"{our_id}: нет упражнения в БД")
-                continue
-
-            dest_dir = MEDIA_DIR / "exercises" / str(our_id)
-            dest_dir.mkdir(parents=True, exist_ok=True)
-
-            rel_urls: List[str] = []
-            for i, src_rel in enumerate(cand.get("images") or []):
-                src = CACHE_IMAGES / src_rel
-                if not src.exists():
-                    skipped.append(f"{our_id}: нет картинки в кэше {src_rel}")
-                    continue
-                dest = dest_dir / f"{i}.jpg"
-                shutil.copyfile(src, dest)
-                rel_urls.append(f"exercises/{our_id}/{i}.jpg")
-
-            if not rel_urls:
-                skipped.append(f"{our_id}: не скопировано ни одной картинки")
-                continue
-
-            ex.image_urls = rel_urls
-            ex.image_approx = False  # прямое сопоставление с датасетом — точная техника
-            applied += 1
-
-        await session.commit()
-
-    print(f"[apply] Обновлено упражнений: {applied}, пропущено: {len(skipped)}")
-    for line in skipped[:30]:
-        print(f"  ! {line}")
+    """Legacy mappings are research suggestions, never proof of photo rights."""
+    raise SystemExit(
+        "Import blocked: free-exercise-db photographs lack verified rights. "
+        "Register and review licensed assets before any new binding."
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -922,60 +865,11 @@ async def cmd_propagate() -> None:
 
 
 async def cmd_apply_propagation(arg: str) -> None:
-    path = _resolve_json_path(arg, DEFAULT_PROPAGATION)
-    if path is None:
-        sys.exit(
-            f"[apply-propagation] Не нашёл propagation.json.\n"
-            f"Подсказка: запусти без аргумента — возьмётся {DEFAULT_PROPAGATION}."
-        )
-    print(f"[apply-propagation] Использую: {path}")
-    mapping: Dict[str, str] = json.loads(path.read_text(encoding="utf-8"))
-    if not mapping:
-        sys.exit("[apply-propagation] Пусто — нечего переносить.")
-
-    applied = 0
-    skipped: List[str] = []
-
-    async with SessionLocal() as session:
-        for target_id_str, donor_id in mapping.items():
-            if not donor_id:
-                continue
-            target_id = int(target_id_str)
-            donor = await session.get(Exercise, int(donor_id))
-            target = await session.get(Exercise, target_id)
-            if not donor or not donor.image_urls:
-                skipped.append(f"{target_id}: донор {donor_id} без картинок")
-                continue
-            if not target:
-                skipped.append(f"{target_id}: нет упражнения в БД")
-                continue
-
-            dest_dir = MEDIA_DIR / "exercises" / str(target_id)
-            dest_dir.mkdir(parents=True, exist_ok=True)
-
-            rel_urls: List[str] = []
-            for i, donor_rel in enumerate(donor.image_urls):
-                src = MEDIA_DIR / donor_rel.lstrip("/")
-                if not src.exists():
-                    skipped.append(f"{target_id}: нет файла донора {donor_rel}")
-                    continue
-                dest = dest_dir / f"{i}.jpg"
-                shutil.copyfile(src, dest)
-                rel_urls.append(f"exercises/{target_id}/{i}.jpg")
-
-            if not rel_urls:
-                skipped.append(f"{target_id}: не скопировано ни одной картинки")
-                continue
-
-            target.image_urls = rel_urls
-            target.image_approx = True  # картинка родственника — техника примерная
-            applied += 1
-
-        await session.commit()
-
-    print(f"[apply-propagation] Перенесено: {applied}, пропущено: {len(skipped)}")
-    for line in skipped[:30]:
-        print(f"  ! {line}")
+    """Do not copy unverified donor files or inherit catalog metadata."""
+    raise SystemExit(
+        "Propagation blocked: donor photographs require asset-level rights and "
+        "a reviewed difference note; legacy mappings do not establish either."
+    )
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,140 @@
+{
+  "schema_version": 1,
+  "scope": "P1-11 only; candidate grouping is not catalog metadata or media approval",
+  "licenses": [],
+  "bindings": [
+    {
+      "exercise_key": "pushup",
+      "family_key": "pushup",
+      "asset_ids": [],
+      "approximate": false,
+      "difference_note": "",
+      "media_revision": 1
+    },
+    {
+      "exercise_key": "pullup",
+      "family_key": "pullup",
+      "asset_ids": [],
+      "approximate": false,
+      "difference_note": "",
+      "media_revision": 1
+    },
+    {
+      "exercise_key": "chinup",
+      "family_key": "pullup",
+      "asset_ids": [],
+      "approximate": false,
+      "difference_note": "",
+      "media_revision": 1
+    },
+    {
+      "exercise_key": "dip",
+      "family_key": "dip",
+      "asset_ids": [],
+      "approximate": false,
+      "difference_note": "",
+      "media_revision": 1
+    },
+    {
+      "exercise_key": "hanging_leg_raise",
+      "family_key": "hanging-leg-raise",
+      "asset_ids": [],
+      "approximate": false,
+      "difference_note": "",
+      "media_revision": 1
+    },
+    {
+      "exercise_key": "assisted_pullup",
+      "family_key": "assisted-pullup",
+      "asset_ids": [],
+      "approximate": false,
+      "difference_note": "",
+      "media_revision": 1
+    },
+    {
+      "exercise_key": "assisted_dip",
+      "family_key": "assisted-dip",
+      "asset_ids": [],
+      "approximate": false,
+      "difference_note": "",
+      "media_revision": 1
+    },
+    {
+      "exercise_key": "forearm_plank",
+      "family_key": "plank",
+      "asset_ids": [],
+      "approximate": false,
+      "difference_note": "",
+      "media_revision": 1
+    },
+    {
+      "exercise_key": "side_plank",
+      "family_key": "side-plank",
+      "asset_ids": [],
+      "approximate": false,
+      "difference_note": "",
+      "media_revision": 1
+    },
+    {
+      "exercise_key": "hang",
+      "family_key": "pullup",
+      "asset_ids": [],
+      "approximate": false,
+      "difference_note": "",
+      "media_revision": 1
+    },
+    {
+      "exercise_key": "wall_sit",
+      "family_key": "wall-sit",
+      "asset_ids": [],
+      "approximate": false,
+      "difference_note": "",
+      "media_revision": 1
+    },
+    {
+      "exercise_key": "farmer_carry",
+      "family_key": "carry",
+      "asset_ids": [],
+      "approximate": false,
+      "difference_note": "",
+      "media_revision": 1
+    },
+    {
+      "exercise_key": "suitcase_carry",
+      "family_key": "carry",
+      "asset_ids": [],
+      "approximate": false,
+      "difference_note": "",
+      "media_revision": 1
+    },
+    {
+      "exercise_key": "sled_push",
+      "family_key": "sled-push",
+      "asset_ids": [],
+      "approximate": false,
+      "difference_note": "",
+      "media_revision": 1
+    },
+    {
+      "exercise_key": "sled_drag",
+      "family_key": "sled-drag",
+      "asset_ids": [],
+      "approximate": false,
+      "difference_note": "",
+      "media_revision": 1
+    },
+    {
+      "exercise_key": "band_pull_apart",
+      "family_key": "band-pull-apart",
+      "asset_ids": [],
+      "approximate": false,
+      "difference_note": "",
+      "media_revision": 1
+    }
+  ],
+  "legacy_replacement_queue": {
+    "status": "queued_not_approved",
+    "scope": "Existing free-exercise-db library: replace by verified minimal visual families; separate from P1-11 release bindings",
+    "research_reference": "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/REPORT.ru.md"
+  }
+}
