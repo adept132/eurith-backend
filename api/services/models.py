@@ -695,6 +695,7 @@ class WorkoutSession(Base):
                                                                   nullable=True)
     # Nullable to preserve legacy sessions; snapshots remain usable if a gym is archived or removed.
     gym_profile_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), nullable=True)
+    band_availability_overrides: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default="{}")
     gym_snapshot: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
     volume_targets = Column(JSONB, nullable=True)
     notes: Mapped[Optional[str]] = mapped_column(Text)
@@ -2048,3 +2049,51 @@ class ExerciseLoadReference(Base):
         UniqueConstraint("owner", "exercise_source", "exercise_id", "physical_key", "model_version", name="uq_exercise_load_reference_context"),
         CheckConstraint("value_kg > 0", name="ck_exercise_load_reference_positive"),
     )
+
+
+class BandSet(Base):
+    __tablename__ = 'band_sets'
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    app_user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey('app_users.id', ondelete='CASCADE'), nullable=False, index=True)
+    ownership: Mapped[str] = mapped_column(String(16), nullable=False)
+    gym_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey('gym_profiles.id', ondelete='CASCADE'), nullable=True)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    order_revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    __table_args__ = (
+        CheckConstraint("(ownership = 'personal' AND gym_id IS NULL) OR (ownership = 'gym' AND gym_id IS NOT NULL)", name='ck_band_set_ownership'),
+        CheckConstraint('revision > 0 AND order_revision > 0', name='ck_band_set_revision'),
+    )
+
+
+class Band(Base):
+    __tablename__ = 'bands'
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    set_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey('band_sets.id', ondelete='CASCADE'), nullable=False, index=True)
+    label: Mapped[str] = mapped_column(String(120), nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    nominal_min_kg: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    nominal_max_kg: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    __table_args__ = (
+        CheckConstraint('position >= 0', name='ck_band_position'),
+        CheckConstraint('(nominal_min_kg IS NULL OR nominal_min_kg >= 0) AND (nominal_max_kg IS NULL OR nominal_max_kg >= 0) AND (nominal_min_kg IS NULL OR nominal_max_kg IS NULL OR nominal_min_kg <= nominal_max_kg)', name='ck_band_nominal'),
+    )
+
+
+class BandSetOrderVersion(Base):
+    __tablename__ = 'band_set_order_versions'
+    set_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey('band_sets.id', ondelete='CASCADE'), primary_key=True)
+    order_revision: Mapped[int] = mapped_column(Integer, primary_key=True)
+    band_ids: Mapped[list] = mapped_column(JSONB, nullable=False)
+    __table_args__ = (CheckConstraint('order_revision > 0', name='ck_band_order_revision'),)
+
+
+class BandAvailabilityDefault(Base):
+    __tablename__ = 'band_availability_defaults'
+    app_user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey('app_users.id', ondelete='CASCADE'), primary_key=True)
+    gym_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey('gym_profiles.id', ondelete='CASCADE'), primary_key=True)
+    set_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey('band_sets.id', ondelete='CASCADE'), primary_key=True)
+    default_bring: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    __table_args__ = (CheckConstraint('revision > 0', name='ck_band_availability_revision'),)

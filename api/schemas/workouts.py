@@ -10,7 +10,7 @@ from typing import Literal, Optional, Dict, Union, List
 from api.schemas.supersets import WorkoutStructureResponse
 from api.services.muscle_keys import to_system_key
 from api.schemas.warmups import WarmupGroupSnapshot, WarmupRowSnapshot
-from pydantic import BaseModel, ConfigDict, Field, model_validator, field_validator
+from pydantic import StrictBool, BaseModel, ConfigDict, Field, model_validator, field_validator
 from api.schemas.gym_profiles import LoadMode
 
 
@@ -195,6 +195,7 @@ class WorkoutSessionDetailResponse(BaseModel):
     split_day_id: Optional[uuid.UUID]  = None
     plan_id: int | None = None
     gym_profile_id: uuid.UUID | None = None
+    band_availability_overrides: dict[uuid.UUID, StrictBool] = Field(default_factory=dict)
     gym_snapshot: dict | None = None
     routine_id: int | None = None
     app_user_periodization_id: int | None = None

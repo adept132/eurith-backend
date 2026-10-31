@@ -99,21 +99,23 @@ async def apply_tracking_payload(db, row, payload, exercise, owner_id, *, sync=F
         return
     from api.services.models import GymProfile, GymExerciseSetup
     context = snapshot.equipment_context
-    if context.gym_profile_id is not None:
-        gym = await db.scalar(select(GymProfile).where(GymProfile.id == context.gym_profile_id,
-                                                     GymProfile.app_user_id == owner_id))
-        if gym is None:
-            raise HTTPException(404, 'Gym not found')
-    if context.setup_id is not None:
-        setup = await db.scalar(select(GymExerciseSetup).join(GymProfile, GymProfile.id == GymExerciseSetup.gym_id)
-            .where(GymExerciseSetup.id == context.setup_id, GymProfile.app_user_id == owner_id,
-                   GymExerciseSetup.exercise_id == exercise.exercise_id))
-        if setup is None or setup.gym_id != context.gym_profile_id or setup.load_mode != context.load_mode:
-            raise HTTPException(404, 'Setup not found')
-    # Bands become available with Task 4. Never accept an unverified identity.
-    for load in (snapshot.target.load if snapshot.target else None, snapshot.result.load):
-        if load and load.band:
-            raise HTTPException(404, 'Band not found')
+    # New sync rows do not have their required set_number until validation completes.
+    with db.no_autoflush:
+        if context.gym_profile_id is not None:
+            gym = await db.scalar(select(GymProfile).where(GymProfile.id == context.gym_profile_id,
+                                                         GymProfile.app_user_id == owner_id))
+            if gym is None:
+                raise HTTPException(404, 'Gym not found')
+        if context.setup_id is not None:
+            setup = await db.scalar(select(GymExerciseSetup).join(GymProfile, GymProfile.id == GymExerciseSetup.gym_id)
+                .where(GymExerciseSetup.id == context.setup_id, GymProfile.app_user_id == owner_id,
+                       GymExerciseSetup.exercise_id == exercise.exercise_id))
+            if setup is None or setup.gym_id != context.gym_profile_id or setup.load_mode != context.load_mode:
+                raise HTTPException(404, 'Setup not found')
+        from api.services.bands import validate_band_snapshot
+        for load in (snapshot.target.load if snapshot.target else None, snapshot.result.load):
+            if load and load.band:
+                await validate_band_snapshot(db, owner_id, load.band)
     value = snapshot.model_dump(mode='json')
     if sync and value == row.performance_snapshot:
         return  # Exact acknowledged outbox replay is idempotent.

@@ -304,6 +304,10 @@ async def _apply_snapshot(
             }
     if "gym_snapshot" in payload.model_fields_set:
         workout.gym_snapshot = deepcopy(payload.gym_snapshot)
+    if 'band_availability_overrides' in payload.model_fields_set:
+        from api.services.bands import validate_overrides
+        await validate_overrides(db, app_user_id, payload.band_availability_overrides)
+        workout.band_availability_overrides = {str(k): v for k, v in payload.band_availability_overrides.items()}
     workout.started_at = payload.started_at
     workout.finished_at = payload.finished_at
     await db.flush()

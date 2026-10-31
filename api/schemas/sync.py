@@ -8,7 +8,7 @@ from decimal import Decimal
 from typing import Optional
 
 from api.schemas.warmups import WarmupGroupSnapshot, WarmupRowSnapshot
-from pydantic import BaseModel, Field
+from pydantic import StrictBool, BaseModel, Field
 
 from api.schemas.readiness import CheckinRequest
 from api.schemas.gym_profiles import LoadMode
@@ -156,6 +156,7 @@ class SyncWorkoutSnapshot(BaseModel):
     session_rpe: float | None = Field(default=None, ge=0, le=10)
     volume_targets: dict | None = None
     gym_profile_id: uuid.UUID | None = None
+    band_availability_overrides: dict[uuid.UUID, StrictBool] = Field(default_factory=dict)
     gym_snapshot: dict | None = None
     started_at: datetime
     finished_at: datetime | None = None

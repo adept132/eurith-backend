@@ -57,7 +57,7 @@ def test_upgrade_preserves_legacy_rows():
 def test_double_upgrade_has_single_head():
     migrate("upgrade", "head")
     migrate("upgrade", "head")
-    assert sql("SELECT version_num FROM alembic_version") == [("20261031_01",)]
+    assert sql("SELECT version_num FROM alembic_version") == [("20261031_02",)]
 
 
 def test_constraints_and_empty_downgrade():
