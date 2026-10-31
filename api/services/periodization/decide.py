@@ -114,6 +114,9 @@ def _postpone(inp: DecisionInput) -> Optional[Proposal]:
     if inp.workouts_to_planned_deload > params.PLANNED_DELOAD_NEAR_WORKOUTS:
         return None
 
+    if not inp.fatigue.can_postpone_deload:
+        return None
+
     chronic = inp.fatigue.chronic_level
     baseline = inp.fatigue.chronic_at_block_start
     if chronic is None or not baseline:

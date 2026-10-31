@@ -86,3 +86,19 @@ class CheckinContextResponse(BaseModel):
     # Предзаполнение при двух тренировках в день (CHECKIN_REASK_HOURS).
     recent_sleep: Optional[int] = None
     recent_stress: Optional[int] = None
+
+class FatigueComparabilityOut(BaseModel):
+    channels: dict[str, str]
+    period_status: dict[str, str]
+    reason_codes: list[str]
+    can_postpone_deload: bool
+
+class TrackingFatigueSummaryOut(BaseModel):
+    model_version: str
+    systemic: float | None
+    muscles: dict[str, float | None]
+    mechanical: dict
+    regions: list[dict]
+    quality: dict
+    comparability: FatigueComparabilityOut
+    comparison_identity: dict

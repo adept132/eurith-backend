@@ -74,10 +74,8 @@ def sled_catalog_reference(catalog_key: str, physical_key: str,
     """
     if catalog_key not in {'sled_push','sled_drag'} or model_version != P111_FATIGUE_MODEL_VERSION:
         return None
-    from api.services.exercise_catalog_tracking import load_tracking_catalog
-    entry = next(e for e in load_tracking_catalog() if e.catalog_key == catalog_key)
-    prior = entry.regional_reference
-    if (prior is None or prior.model_version != model_version or
-            prior.metric != entry.profile.metric or prior.weight_basis != entry.profile.weight_basis):
-        return None
-    return RegionalReference(prior.value_kg,prior.source,prior.observed_at,None,model_version,physical_key)
+    # Immutable model-v1 prior. Catalog edits require another model version;
+    # replaying a saved v1 model must not read today's mutable manifest.
+    from datetime import timezone
+    return RegionalReference(40.,'catalog:p1-11-fatigue-v1:sled_added_plates',
+        datetime(2026,10,31,tzinfo=timezone.utc),None,model_version,physical_key)

@@ -1,3 +1,4 @@
+from api.schemas.readiness import TrackingFatigueSummaryOut
 from datetime import datetime
 from typing import Literal, Optional, List
 
@@ -85,6 +86,7 @@ class DataQualityResponse(BaseModel):
 
 
 class ReadinessResponse(BaseModel):
+    tracking: TrackingFatigueSummaryOut | None = None
     model_version: str
     computed_at: datetime
     confidence: str

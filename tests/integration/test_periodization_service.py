@@ -232,6 +232,8 @@ async def test_fatigue_loop_stops_on_first_non_fatigued_day(
     async def fake_compute_readiness(session, app_user_id, now=None, p=None):
         calls["n"] += 1
         return SimpleNamespace(
+            model_version="fatigue-v0.2-gym-1",
+            can_postpone_deload=True,
             systemic=SimpleNamespace(band="fresh"),
             progression=SimpleNamespace(chronic_level=10.0, flag="ok"),
         )
@@ -262,6 +264,8 @@ async def test_fatigue_loop_runs_full_window_when_always_fatigued(
     async def fake_compute_readiness(session, app_user_id, now=None, p=None):
         calls["n"] += 1
         return SimpleNamespace(
+            model_version="fatigue-v0.2-gym-1",
+            can_postpone_deload=calls["n"] != 1,
             systemic=SimpleNamespace(band="fatigued"),
             progression=SimpleNamespace(chronic_level=10.0, flag="ok"),
         )
@@ -270,7 +274,8 @@ async def test_fatigue_loop_runs_full_window_when_always_fatigued(
         "api.services.fatigue.service.compute_readiness", fake_compute_readiness
     )
 
-    await collect_decision_input(db, test_user.id, block, TODAY)
+    result = await collect_decision_input(db, test_user.id, block, TODAY)
+    assert not result.fatigue.can_postpone_deload
 
     assert calls["n"] == params.FATIGUED_DAYS_FOR_DELOAD, (
         "все дни в яме — цикл обязан дойти до конца окна, не больше и не меньше"

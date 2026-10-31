@@ -159,3 +159,9 @@ def level_for_exercise(
     if level == params.LEVEL_OK:
         return ExerciseReadiness()
     return ExerciseReadiness(level=level, source=source)
+
+def comparable_fatigue_periods(summary, baseline: dict | None, *, owner_id: int) -> bool:
+    """Eligibility only: a compatible period never itself prescribes postponement."""
+    return bool(summary.comparability.can_postpone_deload and baseline
+                and baseline == summary.comparison_identity
+                and baseline.get('owner_id') == owner_id)

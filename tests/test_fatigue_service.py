@@ -33,6 +33,9 @@ def _patch_load(monkeypatch, loaded: service._Loaded):
         return loaded
 
     monkeypatch.setattr(service, "_load", fake_load)
+    async def tracking(*args, **kwargs):
+        return service.TrackingFatigueEvents(1, service.TRACKING_MODEL_VERSION)
+    monkeypatch.setattr(service, "load_tracking_events", tracking)
 
 
 async def test_short_history_reports_cold_start(monkeypatch):

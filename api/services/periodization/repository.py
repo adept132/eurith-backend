@@ -56,6 +56,16 @@ async def _current_chronic_level(
     return report.progression.chronic_level
 
 
+async def _current_fatigue_identity(session, app_user_id: int, moment: date) -> dict:
+    from datetime import datetime, time, timezone
+    from api.services.fatigue.service import compute_readiness
+    report = await compute_readiness(session,app_user_id,
+        now=datetime.combine(moment,time(12,0),tzinfo=timezone.utc))
+    if report.tracking is not None and report.model_version == report.tracking.model_version:
+        return report.tracking.comparison_identity
+    return dict(owner_id=app_user_id,model_version=report.model_version,units='legacy_mechanical')
+
+
 async def get_active_block(
     session: AsyncSession, app_user_id: int
 ) -> Optional[TrainingBlock]:
@@ -193,6 +203,7 @@ async def close_and_advance(
     exit_state = {
         **(exit_state or {}),
         "_chronic_level": await _current_chronic_level(session, app_user_id, today),
+        "_fatigue_identity": await _current_fatigue_identity(session, app_user_id, today),
     }
 
     block.status = "closed"
@@ -511,6 +522,7 @@ async def _ensure_active_block(
     entry_state = {
         **(await build_state_snapshot(session, app_user_id, exercise_ids)),
         "_chronic_level": await _current_chronic_level(session, app_user_id, today),
+        "_fatigue_identity": await _current_fatigue_identity(session, app_user_id, today),
     }
     block = await create_block(
         session,
@@ -676,6 +688,7 @@ async def collect_decision_input(
         moment = datetime.combine(today, time(12, 0), tzinfo=timezone.utc) - timedelta(days=offset)
         report = await compute_readiness(session, app_user_id, now=moment)
         if offset == 0:
+            current_report = report
             sharp_rise = report.progression.flag == "sharp_rise"
             chronic_level = report.progression.chronic_level
             band_known = report.systemic.band != "unknown"
@@ -683,6 +696,16 @@ async def collect_decision_input(
             break
         fatigued_days += 1
 
+    from api.services.fatigue.params import MODEL_VERSION
+    from api.services.readiness.verdict import comparable_fatigue_periods
+    report = current_report
+    can_postpone = report.can_postpone_deload
+    baseline_identity = (block.entry_state or {}).get('_fatigue_identity')
+    if baseline_identity and (baseline_identity.get('model_version') != report.model_version or baseline_identity.get('owner_id') != app_user_id):
+        can_postpone = False
+    if report.model_version != MODEL_VERSION:
+        can_postpone = bool(report.tracking and comparable_fatigue_periods(
+            report.tracking, (block.entry_state or {}).get('_fatigue_identity'),owner_id=app_user_id))
     baseline = None
     if block.entry_state:
         baseline = block.entry_state.get("_chronic_level")
@@ -765,6 +788,7 @@ async def collect_decision_input(
             band_known=band_known,
             chronic_level=chronic_level,
             chronic_at_block_start=baseline,
+            can_postpone_deload=can_postpone,
         ),
         plateau=PlateauSignal(
             exercises_with_history=with_history,

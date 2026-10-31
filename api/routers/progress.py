@@ -369,6 +369,7 @@ async def get_readiness(
     истории и полоса. При недостатке истории confidence = cold_start, и z
     не отдаётся вовсе — без истории это шум.
     """
+    from dataclasses import asdict
     report = await compute_readiness(db, current_user.id)
 
     def band(r) -> ReadinessBand:
@@ -379,7 +380,8 @@ async def get_readiness(
             days_since_load=r.days_since_load,
         )
 
-    return ReadinessResponse(
+    response = ReadinessResponse(
+        tracking=asdict(report.tracking) if report.tracking is not None else None,
         model_version=report.model_version,
         computed_at=report.computed_at,
         confidence=report.confidence,
@@ -397,6 +399,11 @@ async def get_readiness(
             imported_pct=report.imported_pct,
         ),
     )
+
+    # Only derived reference captures are written by this read endpoint.
+    # Validate the entire response before persisting first-reference CAS.
+    await db.commit()
+    return response
 
 
 # Границы правдоподобной длительности сессии [КОНФИГ]: забытая незавершённой

@@ -63,6 +63,7 @@ class FatigueSignal:
     band_known: bool = False
     chronic_level: Optional[float] = None
     chronic_at_block_start: Optional[float] = None
+    can_postpone_deload: bool = True
 
 
 @dataclass(frozen=True)

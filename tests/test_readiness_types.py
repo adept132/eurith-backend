@@ -11,12 +11,10 @@ from api.services.readiness.types import (
     ReadinessVerdict,
 )
 
-# Ровно те 16 ключей, что отдаёт MUSCLE_TRANSLATION_MAP.
-SYSTEM_KEYS = {
-    "abductors", "abs", "adductors", "biceps", "calves", "chest",
-    "front_delts", "glutes", "hamstrings", "lats", "mid_back", "quads",
-    "rear_delts", "side_delts", "traps", "triceps",
-}
+# The shared canonical muscle map includes the P1-11 forearm contribution.
+from api.services.volume_calculator import MUSCLE_TRANSLATION_MAP
+SYSTEM_KEYS = set(MUSCLE_TRANSLATION_MAP.values())
+
 
 
 def _sample() -> ReadinessVerdict:
@@ -69,7 +67,7 @@ def test_scale_thresholds_are_named_not_magic():
 
 
 def test_joint_keys_are_disjoint_from_muscle_keys():
-    # Мышц lower_back / forearms / neck в системе нет — они только суставы.
+    # Joint-place names remain separate from canonical muscle keys.
     assert params.JOINT_KEYS.isdisjoint(SYSTEM_KEYS)
 
 

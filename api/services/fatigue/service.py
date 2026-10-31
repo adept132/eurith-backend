@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+import json
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING
 
@@ -47,6 +48,8 @@ class ReadinessReport:
     progression: core.Progression
     effort_labeled_pct: float
     imported_pct: float
+    tracking: object | None = None
+    can_postpone_deload: bool = True
 
 
 @dataclass
@@ -88,6 +91,7 @@ async def _load(
         .where(
             WorkoutSession.app_user_id == app_user_id,
             WorkoutSession.started_at >= since,
+            WorkoutSession.started_at <= now,
             WorkoutSessionSet.is_completed.is_(True),
             # Разминка и дропсеты в нагрузку не идут; аномалии — тем более.
             WorkoutSessionSet.set_type == "normal",
@@ -101,6 +105,8 @@ async def _load(
     seen_sessions: dict[int, bool] = {}
 
     for row in (await db.execute(stmt)).all():
+        if row.started_at > now:
+            continue
         out.total += 1
         if row.effort_level:
             out.labeled += 1
@@ -171,7 +177,7 @@ def _days_since_load(events: list[Event], now: datetime) -> float | None:
     return (now - latest).total_seconds() / 86400.0
 
 
-async def compute_readiness(
+async def _compute_legacy_readiness(
     db: AsyncSession,
     app_user_id: int,
     now: datetime | None = None,
@@ -340,3 +346,220 @@ async def load_tracking_impulses(
     out.total_sessions = len(sessions)
     out.imported_sessions = sum(sessions.values())
     return out
+
+# This switch is explicit and validated; absence retains the deployed scale.
+def fatigue_mode() -> str:
+    import os
+    mode = os.environ.get('P111_FATIGUE_MODE', 'legacy')
+    if mode not in {'legacy', 'shadow', 'active'}:
+        raise ValueError('Invalid P111_FATIGUE_MODE')
+    return mode
+
+
+@dataclass(frozen=True)
+class TrackingFatigueEvent:
+    at: datetime
+    impulse: object
+    regions: tuple
+    source_revision: int
+    scope: tuple
+    muscles: tuple[str, ...]
+    approximate: bool
+
+
+@dataclass
+class TrackingFatigueEvents:
+    owner_id: int
+    model_version: str
+    events: list[TrackingFatigueEvent] = field(default_factory=list)
+    legacy_count: int = 0
+
+
+@dataclass(frozen=True)
+class TrackingFatigueSummary:
+    model_version: str
+    systemic: float | None
+    muscles: dict[str, float | None]
+    mechanical: object
+    regions: tuple
+    quality: dict
+    comparability: object
+    comparison_identity: dict
+
+
+async def load_tracking_events(db, owner_id: int, *, now: datetime,
+                               model_version: str) -> TrackingFatigueEvents:
+    """Full admitted saved history supplies fixed references; no journal lookup.
+
+    The query intentionally has no lower bound. References must be selected from
+    all compatible history, including observations older than the display window.
+    The caller owns the transaction containing reference CAS inserts.
+    """
+    from uuid import UUID
+    from api.schemas.exercise_tracking import TrackingSetSnapshot
+    from api.schemas.analytics_context import WorkoutAnalyticsSnapshot
+    from api.services.volume.measure import is_working_row, contribution
+    from .tracking import tracking_impulse
+    from .regional import regional_impulse, reference_load_kg
+    from .regional_repository import ReferenceContext, ReferenceCandidate, get_or_capture_reference, sled_catalog_reference
+    if model_version != TRACKING_MODEL_VERSION:
+        raise ValueError('Unsupported tracking fatigue model')
+    stmt = (select(WorkoutSession.id, WorkoutSession.app_user_id.label('owner_id'),
+        WorkoutSession.started_at, WorkoutSession.import_source, WorkoutSession.analytics_snapshot,
+        WorkoutSessionSet.client_uuid.label('set_uuid'), WorkoutSessionSet.id.label('set_id'),
+        WorkoutSessionSet.performance_snapshot, WorkoutSessionSet.performance_revision,
+        WorkoutSessionSet.analytics_load_snapshot, WorkoutSessionSet.set_type,
+        WorkoutSessionSet.parent_set_id, WorkoutSessionSet.is_anomalous, WorkoutSessionSet.is_completed,
+        Exercise.id.label('exercise_id'), Exercise.source.label('exercise_source'),
+        Exercise.main_muscle_group, Exercise.secondary_muscle_groups, Exercise.fatigue_tier)
+        .select_from(WorkoutSessionSet)
+        .join(WorkoutSessionExercise, WorkoutSessionSet.workout_session_exercise_id == WorkoutSessionExercise.id)
+        .join(WorkoutSession, WorkoutSessionExercise.workout_session_id == WorkoutSession.id)
+        .join(Exercise, WorkoutSessionExercise.exercise_id == Exercise.id)
+        .where(WorkoutSession.app_user_id == owner_id, WorkoutSession.started_at <= now))
+    result = TrackingFatigueEvents(owner_id, model_version)
+    admitted = []
+    candidates = {}
+    for row in (await db.execute(stmt)).all():
+        if row.owner_id != owner_id or row.started_at > now or not is_working_row(row):
+            continue
+        if row.performance_snapshot is None:
+            if row.started_at >= now - timedelta(days=DEFAULT_PARAMS.window_days):
+                result.legacy_count += 1
+            continue
+        snapshot = TrackingSetSnapshot.model_validate(row.performance_snapshot)
+        saved = WorkoutAnalyticsSnapshot.model_validate(row.analytics_snapshot) if row.analytics_snapshot else None
+        mass = saved.body_mass if saved else None
+        # Saved capture was validated against local workout date by P1-08.
+        context = ReferenceContext(row.exercise_source, row.exercise_id,
+                                   snapshot.equipment_context.physical_key, model_version)
+        load = reference_load_kg(snapshot, mass, load_context=row.analytics_load_snapshot)
+        group = candidates.setdefault(context, [])
+        if load is not None and load > 0:
+            # Server ids are stable when older imported rows have no client UUID.
+            uid = UUID(row.set_uuid) if row.set_uuid else UUID(int=row.set_id)
+            group.append(ReferenceCandidate(load, uid, row.started_at))
+        admitted.append((row, snapshot, mass, context))
+    references = {}
+    for context, history in candidates.items():
+        references[context] = await get_or_capture_reference(db, owner_id, context, history)
+    for row, snapshot, mass, context in admitted:
+        if row.started_at < now - timedelta(days=DEFAULT_PARAMS.window_days):
+            continue
+        muscles = {k: v.effective for k,v in contribution(row.main_muscle_group,
+                    row.secondary_muscle_groups, 1).items()}
+        impulse = tracking_impulse(snapshot, mass, int(row.fatigue_tier or 2), muscles,
+                                   load_context=row.analytics_load_snapshot)
+        p = snapshot.profile
+        # Exact immutable saved catalog-model identity approved for model v1.
+        requirements = p.equipment_requirements
+        sled_equipped = ('sled' in requirements if isinstance(requirements,tuple) else
+            any(any(item.code == 'sled' for item in group.any_of) for group in requirements.all_of))
+        verified_sled = (p.source == 'p111_verified_catalog' and p.revision == 1
+            and p.pattern_variant in {'sled_push','sled_drag'} and p.metric == 'steps'
+            and p.weight_basis == 'plates_only' and p.load_family == 'external' and sled_equipped)
+        reference = (sled_catalog_reference(p.pattern_variant,context.physical_key,model_version)
+                     if verified_sled else references[context])
+        regions = regional_impulse(snapshot, None, reference, mass,
+                                   observed_at=row.started_at, load_context=row.analytics_load_snapshot)
+        band = snapshot.result.load.band if snapshot.result.load else None
+        p = snapshot.profile
+        scope = (row.exercise_source, row.exercise_id, context.physical_key, p.metric,
+                 p.load_family, p.weight_basis, p.implement_count,
+                 (str(band.set_id), str(band.band_id), band.order_revision) if band else None,
+                 tuple(sorted(muscles)), int(row.fatigue_tier or 2),
+                 p.source, p.revision, p.pattern_variant)
+        result.events.append(TrackingFatigueEvent(row.started_at, impulse, regions,
+            row.performance_revision, scope, tuple(muscles), p.metric != 'reps'))
+    return result
+
+
+def summarize_tracking_events(loaded: TrackingFatigueEvents, *, now: datetime) -> TrackingFatigueSummary:
+    from .tracking import aggregate_mechanical
+    from .regional import aggregate_regional
+    from api.services.readiness.types import FatigueComparability
+    lower = now - timedelta(days=DEFAULT_PARAMS.window_days)
+    events = [e for e in loaded.events if lower <= e.at <= now]
+    if loaded.model_version != TRACKING_MODEL_VERSION or any(
+            e.impulse.model_version != loaded.model_version for e in events):
+        raise ValueError('Mixed fatigue model versions')
+    known = [e for e in events if e.impulse.systemic_au is not None]
+    systemic = (core.decay([(e.at,e.impulse.systemic_au) for e in known],36.,now)
+                if events and len(known)==len(events) else None)
+    muscles = {}
+    muscle_status = {}
+    muscle_history_days = {}
+    for muscle in sorted({m for e in events for m in e.muscles}):
+        own = [e for e in events if muscle in e.muscles]
+        complete = all(muscle in e.impulse.muscle_au for e in own)
+        muscles[muscle] = core.decay([(e.at,e.impulse.muscle_au[muscle]) for e in own],48.,now) if complete else None
+        muscle_status[muscle] = 'complete' if complete else 'partial'
+        muscle_history_days[muscle] = (now.date()-min(e.at.date() for e in own)).days+1
+    mechanical = aggregate_mechanical([replace(e.impulse.mechanical,
+        value=core.decay([(e.at,e.impulse.mechanical.value)],84.,now))
+        if e.impulse.mechanical.value is not None else e.impulse.mechanical for e in events])
+    regions = aggregate_regional([(e.at,r) for e in events for r in e.regions],now,lower_bound=lower)
+    channel_a = 'no_history' if not events else 'complete' if len(known)==len(events) else 'partial' if known else 'unavailable'
+    channel_c = ('no_history' if not regions else 'complete' if all(r.profile_known and r.intensity_known and r.value_cu is not None for r in regions)
+                 else 'partial' if any(r.value_cu is not None for r in regions) else 'unavailable')
+    channels = {'A':channel_a,'B':mechanical.status,'C':channel_c}
+    scopes = sorted({e.scope for e in events},key=repr)
+    contexts = {}
+    for scope in scopes:
+        contexts.setdefault(scope[:2],set()).add(scope[2:])
+    reasons = []
+    if any(len(x)>1 for x in contexts.values()): reasons.append('changed_context')
+    if loaded.legacy_count: reasons.append('mixed_legacy_scale')
+    if not events or (now.date()-min(e.at.date() for e in events)).days+1 < DEFAULT_PARAMS.cold_start_days:
+        reasons.append('insufficient_history')
+    if channel_a != 'complete' or mechanical.status != 'complete': reasons.append('incomplete_coverage')
+    status = 'comparable' if not reasons else 'insufficient'
+    identity = dict(owner_id=loaded.owner_id,model_version=loaded.model_version,
+                    units='AU',scopes=json.loads(json.dumps(scopes)),channels={'A':channel_a,'B':mechanical.status})
+    quality = dict(total=len(events),legacy_count=loaded.legacy_count,
+        effort_user=sum(e.impulse.quality.effort_source=='user' for e in events),
+        effort_default=sum(e.impulse.quality.effort_source=='mode_default' for e in events),
+        approximate=sum(e.approximate for e in events),
+        dose_sources=[e.impulse.quality.dose_source for e in events],
+        muscle_coverage=muscle_status,muscle_history_days=muscle_history_days,
+        regional_coverage={r.region:('complete' if r.profile_known and r.intensity_known and r.value_cu is not None else 'incomplete') for r in regions},
+        source_revisions=[e.source_revision for e in events])
+    return TrackingFatigueSummary(loaded.model_version,systemic,muscles,mechanical,regions,quality,
+        FatigueComparability(channels,{'current':status,'baseline':'not_checked'},tuple(reasons),not reasons),identity)
+
+async def compute_readiness(db, app_user_id: int, now: datetime | None = None,
+                            p: FatigueParams = DEFAULT_PARAMS) -> ReadinessReport:
+    now = now or datetime.now(timezone.utc)
+    mode = fatigue_mode()
+    legacy = await _compute_legacy_readiness(db, app_user_id, now, p)
+    loaded = await load_tracking_events(db, app_user_id, now=now, model_version=TRACKING_MODEL_VERSION)
+    summary = summarize_tracking_events(loaded, now=now)
+    if mode != 'active':
+        unsupported = any(e.impulse.mechanical.status != 'complete' or e.approximate for e in loaded.events)
+        if unsupported:
+            legacy = replace(legacy, confidence=CONFIDENCE_LOW,
+                systemic=replace(legacy.systemic,z=None,band='unknown',recovery_hours=None),
+                muscular={m:replace(r,z=None,band='unknown',recovery_hours=None) for m,r in legacy.muscular.items()},
+                mechanical=replace(legacy.mechanical,z=None,band='unknown',recovery_hours=None))
+        return replace(legacy,tracking=summary if mode=='shadow' else None,
+                       can_postpone_deload=not loaded.events)
+    # A supplies active guidance. B and C never enter this scalar or triggers.
+    events = [e for e in loaded.events if e.impulse.systemic_au is not None]
+    days = min(p.window_days,(now.date()-min(e.at.date() for e in events)).days+1) if events else 0
+    sys_events = [(e.at,e.impulse.systemic_au) for e in events]
+    systemic = core.readiness_z(_daily_series(sys_events,36.,now,days),p,tau_hours=36.)
+    if summary.comparability.channels['A'] != 'complete' or loaded.legacy_count:
+        systemic = replace(systemic,z=None,band='unknown',recovery_hours=None)
+    muscular = {}
+    for muscle,value in summary.muscles.items():
+        own = [(e.at,e.impulse.muscle_au[muscle]) for e in events if muscle in e.impulse.muscle_au]
+        own_days = min(p.window_days,(now.date()-min(at.date() for at,_ in own)).days+1) if own else 0
+        ready = core.readiness_z(_daily_series(own,48.,now,own_days),p,tau_hours=48.)
+        if value is None or loaded.legacy_count: ready=replace(ready,z=None,band='unknown',recovery_hours=None)
+        muscular[muscle]=ready
+    mechanical = replace(legacy.mechanical,z=None,band='unknown',recovery_hours=None)
+    progression = core.ewma_progression(_daily_bins(sys_events,now,p.window_days),p)
+    return replace(legacy,model_version=TRACKING_MODEL_VERSION,systemic=systemic,
+        muscular=muscular,mechanical=mechanical,progression=progression,tracking=summary,
+        confidence=CONFIDENCE_NORMAL if systemic.z is not None else CONFIDENCE_COLD_START,
+        can_postpone_deload=summary.comparability.can_postpone_deload)

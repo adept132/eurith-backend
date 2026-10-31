@@ -114,3 +114,10 @@ class ReadinessVerdict:
                 None if observed is None else datetime.fromisoformat(observed)
             ),
         )
+
+@dataclass(frozen=True)
+class FatigueComparability:
+    channels: dict[str, str]
+    period_status: dict[str, str]
+    reason_codes: tuple[str, ...]
+    can_postpone_deload: bool = False

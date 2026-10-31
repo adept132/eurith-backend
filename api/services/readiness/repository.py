@@ -218,3 +218,9 @@ async def active_pain(
             latest[row.subject] = int(row.value)
 
     return {place: value for place, value in latest.items() if value > params.PAIN_MIN}
+
+async def tracking_fatigue_summary(session, owner_id: int, *, now: datetime):
+    from api.services.fatigue.service import load_tracking_events, summarize_tracking_events
+    from api.schemas.exercise_tracking import P111_FATIGUE_MODEL_VERSION
+    events = await load_tracking_events(session,owner_id,now=now,model_version=P111_FATIGUE_MODEL_VERSION)
+    return summarize_tracking_events(events,now=now)
