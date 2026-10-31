@@ -119,3 +119,18 @@ def test_actual_load_comparison_is_independent_of_assignment():
     snap=snapshot(30);snap['target']['load']['weight_kg']=10
     p=tracking_point(row(snap))
     assert p.load.weight_kg==20
+
+@pytest.mark.parametrize('uuids', [(str(UUID(int=11)),str(UUID(int=22))), (str(UUID(int=22)),str(UUID(int=11)))])
+def test_equal_finish_time_events_follow_workout_set_order_not_uuid(uuids):
+    first=tracking_point(row(snapshot(30),id=10,workout_id=1,exercise_instance_id=1,set_number=1,set_uuid=uuids[0]))
+    second=tracking_point(row(snapshot(40),id=20,workout_id=1,exercise_instance_id=1,set_number=2,set_uuid=uuids[1]))
+    # Explicit repository chronology must also survive callers reversing a list.
+    records=tracking_record_history([second,first],as_of=NOW)
+    assert records['baselines']==[first]
+    assert records['events']==[second]
+
+@pytest.mark.parametrize('uuids', [(str(UUID(int=11)),str(UUID(int=22))), (str(UUID(int=22)),str(UUID(int=11)))])
+def test_equal_achievement_frontier_keeps_first_set_regardless_uuid(uuids):
+    first=tracking_point(row(id=10,workout_id=1,exercise_instance_id=1,set_number=1,set_uuid=uuids[0]))
+    second=tracking_point(row(id=20,workout_id=1,exercise_instance_id=1,set_number=2,set_uuid=uuids[1]))
+    assert tracking_record_frontier([second,first])==(first,)

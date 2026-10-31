@@ -17,6 +17,9 @@ class TrackingRecordPoint:
     dose: ResolvedDose
     context: TrackingSetSnapshot
     at: datetime
+    # Repository order after finished_at: workout, exercise order/instance, set
+    # number/ID. UUID is identity only and must never determine chronology.
+    chronology: tuple[int, ...] = ()
 
 
 def record_scope_key(exercise_id: int, gym_scope: str) -> str:
@@ -45,6 +48,12 @@ def _numeric(point):
     return point is not None and point.load is not None and point.dose.value is not None and point.dose.value > 0
 
 
+def _chronology(point):
+    # Stable sort preserves source order for manually supplied legacy points
+    # without explicit chronology; all repository-adapted points provide it.
+    return point.at, point.chronology
+
+
 def _dominates(left, right, orders, *, strict=False):
     relation = _comparison(left, right, orders)
     return (relation in {'equal', 'harder'} and left.dose.value >= right.dose.value
@@ -55,7 +64,7 @@ def tracking_record_frontier(points: Sequence[TrackingRecordPoint], *, orders=No
     orders = orders or {}
     # Evaluate against every retained compatible observation, including those
     # outside the display period. Equal achievements retain their first source.
-    candidates = sorted(filter(_numeric, points), key=lambda p: (p.at, p.set_uuid))
+    candidates = sorted(filter(_numeric, points), key=_chronology)
     # Compatibility is not transitive across band revisions. A discarded point
     # can still dominate a later observation of that same physical band.
     return tuple(point for index, point in enumerate(candidates) if not any(
@@ -66,7 +75,7 @@ def tracking_record_frontier(points: Sequence[TrackingRecordPoint], *, orders=No
 def tracking_record_history(points, *, as_of: datetime, orders=None):
     orders = orders or {}
     history, events, baselines, reasons = [], [], [], set()
-    for point in sorted((p for p in points if _numeric(p) and p.at <= as_of), key=lambda p: (p.at, p.set_uuid)):
+    for point in sorted((p for p in points if _numeric(p) and p.at <= as_of), key=_chronology):
         comparable = [p for p in history if _comparison(point, p, orders) != 'incomparable']
         # Keep incomparable observations as evidence: dropping them could
         # manufacture a PR after reorder/replacement or apparatus changes.

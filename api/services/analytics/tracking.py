@@ -13,7 +13,8 @@ def tracking_point(row):
     snapshot = TrackingSetSnapshot.model_validate(row.performance_snapshot)
     return TrackingRecordPoint(set_uuid=getattr(row, 'set_uuid', None) or str(row.set_id),
         exercise_ref=row.exercise_id, metric=snapshot.profile.metric, load=snapshot.result.load,
-        dose=resolve_dose(snapshot), context=snapshot, at=row.finished_at)
+        dose=resolve_dose(snapshot), context=snapshot, at=row.finished_at,
+        chronology=(row.workout_id, row.exercise_order, row.exercise_instance_id, row.set_number, row.set_id))
 
 
 def tracking_series(rows, history_rows, *, as_of, orders=None, record_rows=None, record_as_of=None):
@@ -33,7 +34,7 @@ def tracking_series(rows, history_rows, *, as_of, orders=None, record_rows=None,
             if point is not None:
                 target[point.metric].append(point)
     result = []
-    for metric in sorted(visible):
+    for metric in sorted(visible.keys() | history.keys() | baseline.keys()):
         points = visible[metric]
         records = tracking_record_history(history[metric], as_of=as_of, orders=orders)
         prior = tracking_record_history(baseline[metric], as_of=record_as_of or as_of, orders=orders)

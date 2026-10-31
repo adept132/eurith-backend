@@ -65,3 +65,24 @@ def test_unknown_native_load_does_not_inherit_numeric_projection():
     snap=snapshot(8,metric='reps');snap['result']['load']=None
     normalized=normalize_set(row(snap,is_completed=True))
     assert normalized.e1rm_weight_kg is None and normalized.tonnage_kg is None
+
+@pytest.mark.parametrize('preview',[False,True])
+def test_empty_chart_period_keeps_full_history_frontier_and_preview_cutoff(preview):
+    old=normalize_set(row(snapshot(50,24,metric='steps'),id=1,days=400))
+    later=normalize_set(row(snapshot(60,24,metric='steps'),id=2,days=100))
+    period=ResolvedPeriod(date(2026,10,1),date(2026,10,31),'UTC',NOW-timedelta(days=30),NOW+timedelta(days=1),None)
+    facts=AnalyticsFacts(period,[],[],[old] if preview else [old,later],[],[],[],7,
+        as_of=NOW,preview_start=NOW-timedelta(days=200) if preview else None,graph_sets=[old,later])
+    result=_exercise(facts,AnalyticsQuery(preview_workout_id=99 if preview else None),101)
+    assert len(result.tracking_series)==1
+    series=result.tracking_series[0]
+    assert series.metric=='steps'
+    assert series.points==series.record_events==series.record_baselines==[]
+    assert series.coverage.used==series.coverage.total==0
+    assert series.record_frontier[0].dose.value==(50 if preview else 60)
+
+def test_baseline_only_metric_keeps_empty_series():
+    old=row(snapshot(50,metric='steps'),id=1,days=400)
+    series=tracking_series([],[],as_of=NOW,record_rows=[old])
+    assert len(series)==1 and series[0].metric=='steps'
+    assert series[0].record_frontier[0].dose.value==50
