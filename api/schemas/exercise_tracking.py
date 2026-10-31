@@ -28,6 +28,17 @@ class DTO(BaseModel):
     @model_validator(mode='wrap')
     @classmethod
     def stable_errors(cls, value, handler):
+        # Paths name the wire submodel, independent of nesting or construction API.
+        prefix = {
+            'TrackingSetSnapshot': 'snapshot', 'TrackingProfile': 'profile',
+            'TrackingTarget': 'target', 'TrackingResult': 'result',
+            'TrackingLoad': 'load', 'BandSnapshot': 'band',
+            'EquipmentContext': 'equipment_context', 'RegionalProfile': 'regional_profile',
+            'TrackingRange': 'range',
+        }.get(cls.__name__, cls.__name__)
+        def field_path(path):
+            return f'{prefix}.{path}' if path else prefix
+
         if isinstance(value, dict):
             value = dict(value)
             for key in ('schema_version','revision','order_revision','implement_count','position','actual_reps','target_rir'):
@@ -35,13 +46,13 @@ class DTO(BaseModel):
                 if item is None:
                     continue
                 if type(item) not in (int,float) or not math.isfinite(item) or int(item) != item:
-                    raise TrackingValidationError('invalid_field' if key == 'schema_version' else 'invalid_number', key)
+                    raise TrackingValidationError('invalid_field' if key == 'schema_version' else 'invalid_number', field_path(key))
                 value[key] = int(item)
         if isinstance(value, dict):
             for key in ('assignment_id','set_id','band_id','gym_profile_id','setup_id'):
                 item = value.get(key)
                 if item is not None and not isinstance(item, UUID) and (not isinstance(item,str) or not re.fullmatch(r'[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}', item)):
-                    raise TrackingValidationError('invalid_field', key)
+                    raise TrackingValidationError('invalid_field', field_path(key))
             if isinstance(value.get('regions'),dict) and any(type(x) not in (int,float) for x in value['regions'].values()):
                 raise TrackingValidationError('invalid_field','regional_profile.regions')
         try:
@@ -51,7 +62,7 @@ class DTO(BaseModel):
             kind = e['type']
             code = ('extra_field' if kind == 'extra_forbidden' else
                     'invalid_number' if kind in {'greater_than', 'greater_than_equal', 'less_than_equal', 'finite_number', 'int_type', 'float_type', 'int_from_float'} else 'invalid_field')
-            raise TrackingValidationError(code, '.'.join(map(str, e['loc'])) or cls.__name__) from exc
+            raise TrackingValidationError(code, field_path('.'.join(map(str, e['loc'])))) from exc
 
 class RegionalProfile(DTO):
     known: StrictBool

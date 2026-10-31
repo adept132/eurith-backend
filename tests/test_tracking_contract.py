@@ -24,6 +24,7 @@ def test_invalid_contract(case):
     with pytest.raises(Error) as caught: Snapshot.model_validate(case['snapshot'])
     assert caught.value.code == case['code']
     assert caught.value.path
+    if "path" in case: assert caught.value.path == case["path"]
 
 def test_nonfinite():
     Snapshot, Error, _, _ = api()
@@ -67,3 +68,18 @@ def test_free_reps_and_no_result():
     snapshot = Snapshot.model_validate(s)
     assert resolve(snapshot).value == 12
     assert evaluate(snapshot).status == 'unknown'
+
+
+@pytest.mark.parametrize('case', GOLDEN['recommendation_compatibility'], ids=lambda c: c['name'])
+def test_recommendation_compatible(case):
+    from api.services.exercise_tracking.compatibility import recommendation_key, recommendation_compatible
+    Snapshot, _, _, _ = api()
+    left, right = Snapshot.model_validate(case['left']), Snapshot.model_validate(case['right'])
+    assert (recommendation_key(left) == recommendation_key(right)) == case['same_key']
+    from uuid import UUID
+    orders = {}
+    for key, identities in case.get('orders', {}).items():
+        set_id, revision = key.rsplit(':', 1)
+        orders[(UUID(set_id), int(revision))] = tuple(UUID(identity) for identity in identities)
+    assert recommendation_compatible(left, right, orders) == case['compatible']
+    assert recommendation_compatible(right, left, orders) == case['compatible']

@@ -586,7 +586,8 @@
           "effort_source": "mode_default"
         }
       },
-      "code": "contradictory_goal_result"
+      "code": "contradictory_goal_result",
+      "path": "result.goal_met"
     },
     {
       "snapshot": {
@@ -642,7 +643,8 @@
           "actual_steps": 35
         }
       },
-      "code": "extra_field"
+      "code": "extra_field",
+      "path": "result.actual_steps"
     },
     {
       "snapshot": {
@@ -697,7 +699,8 @@
           "effort_source": "mode_default"
         }
       },
-      "code": "invalid_number"
+      "code": "invalid_number",
+      "path": "target.value"
     },
     {
       "snapshot": {
@@ -752,7 +755,8 @@
           "effort_source": "mode_default"
         }
       },
-      "code": "invalid_number"
+      "code": "invalid_number",
+      "path": "load.weight_kg"
     },
     {
       "snapshot": {
@@ -808,7 +812,8 @@
           "effort_source": "mode_default"
         }
       },
-      "code": "invalid_load"
+      "code": "invalid_load",
+      "path": "load"
     },
     {
       "snapshot": {
@@ -863,7 +868,8 @@
           "effort_source": "mode_default"
         }
       },
-      "code": "contradictory_goal_result"
+      "code": "contradictory_goal_result",
+      "path": "result.goal_met"
     },
     {
       "snapshot": {
@@ -918,7 +924,8 @@
           "effort_source": "mode_default"
         }
       },
-      "code": "invalid_number"
+      "code": "invalid_number",
+      "path": "target.value"
     },
     {
       "snapshot": {
@@ -973,7 +980,8 @@
           "effort_source": "mode_default"
         }
       },
-      "code": "invalid_effort"
+      "code": "invalid_effort",
+      "path": "result.effort_level"
     },
     {
       "snapshot": {
@@ -1028,7 +1036,8 @@
           "effort_source": null
         }
       },
-      "code": "invalid_effort"
+      "code": "invalid_effort",
+      "path": "result.effort_source"
     },
     {
       "snapshot": {
@@ -1083,7 +1092,8 @@
           "effort_source": "mode_default"
         }
       },
-      "code": "invalid_effort"
+      "code": "invalid_effort",
+      "path": "result.effort_level"
     },
     {
       "snapshot": {
@@ -1138,7 +1148,8 @@
           "effort_source": "mode_default"
         }
       },
-      "code": "invalid_number"
+      "code": "invalid_number",
+      "path": "result.actual_reps"
     },
     {
       "snapshot": {
@@ -1193,7 +1204,8 @@
           "effort_source": "mode_default"
         }
       },
-      "code": "invalid_field"
+      "code": "invalid_field",
+      "path": "result.goal_met"
     },
     {
       "snapshot": {
@@ -1248,7 +1260,8 @@
           "effort_source": "mode_default"
         }
       },
-      "code": "invalid_field"
+      "code": "invalid_field",
+      "path": "regional_profile.known"
     },
     {
       "snapshot": {
@@ -1303,7 +1316,8 @@
           "effort_source": "mode_default"
         }
       },
-      "code": "invalid_field"
+      "code": "invalid_field",
+      "path": "snapshot.schema_version"
     },
     {
       "snapshot": {
@@ -1358,7 +1372,8 @@
           "effort_source": null
         }
       },
-      "code": "invalid_effort"
+      "code": "invalid_effort",
+      "path": "result.effort_level"
     },
     {
       "snapshot": {
@@ -1412,7 +1427,8 @@
           "effort_source": "mode_default"
         }
       },
-      "code": "invalid_field"
+      "code": "invalid_field",
+      "path": "snapshot.schema_version"
     },
     {
       "snapshot": {
@@ -1466,7 +1482,1396 @@
           "effort_source": "mode_default"
         }
       },
-      "code": "invalid_field"
+      "code": "invalid_field",
+      "path": "profile.schema_version"
+    },
+    {
+      "snapshot": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "seconds",
+          "load_family": "bodyweight",
+          "allowed_modes": [
+            "bodyweight",
+            "band_assistance",
+            "added_weight"
+          ],
+          "weight_basis": "body_components",
+          "implement_count": 1,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": false,
+            "regions": {},
+            "source": "unknown",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": "00000000-0000-4000-8000-000000000011",
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "pullup_bar:body_components"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "seconds",
+          "value": 30,
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1,
+              "position": 0,
+              "label": "personal"
+            }
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1.5,
+              "position": 0,
+              "label": "personal"
+            }
+          },
+          "actual_reps": null,
+          "actual_seconds": null,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "code": "invalid_number",
+      "path": "band.order_revision"
+    },
+    {
+      "snapshot": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "seconds",
+          "load_family": "bodyweight",
+          "allowed_modes": [
+            "bodyweight",
+            "band_assistance",
+            "added_weight"
+          ],
+          "weight_basis": "body_components",
+          "implement_count": 1,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": false,
+            "regions": {},
+            "source": "unknown",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": "00000000-0000-4000-8000-000000000011",
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "pullup_bar:body_components"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "seconds",
+          "value": 30,
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1,
+              "position": 0,
+              "label": "personal"
+            }
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1,
+              "position": -1,
+              "label": "personal"
+            }
+          },
+          "actual_reps": null,
+          "actual_seconds": null,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "code": "invalid_number",
+      "path": "band.position"
+    },
+    {
+      "snapshot": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "seconds",
+          "load_family": "bodyweight",
+          "allowed_modes": [
+            "bodyweight",
+            "band_assistance",
+            "added_weight"
+          ],
+          "weight_basis": "body_components",
+          "implement_count": 1,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": false,
+            "regions": {},
+            "source": "unknown",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": "00000000-0000-4000-8000-000000000011",
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "pullup_bar:body_components"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "seconds",
+          "value": 30,
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1,
+              "position": 0,
+              "label": "personal"
+            }
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "bad",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1,
+              "position": 0,
+              "label": "personal"
+            }
+          },
+          "actual_reps": null,
+          "actual_seconds": null,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "code": "invalid_field",
+      "path": "band.set_id"
+    }
+  ],
+  "recommendation_compatibility": [
+    {
+      "name": "different_sets",
+      "left": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "seconds",
+          "load_family": "bodyweight",
+          "allowed_modes": [
+            "bodyweight",
+            "band_assistance",
+            "added_weight"
+          ],
+          "weight_basis": "body_components",
+          "implement_count": 1,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": false,
+            "regions": {},
+            "source": "unknown",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": "00000000-0000-4000-8000-000000000011",
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "pullup_bar:body_components"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "seconds",
+          "value": 30,
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1,
+              "position": 0,
+              "label": "personal"
+            }
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1,
+              "position": 0,
+              "label": "personal"
+            }
+          },
+          "actual_reps": null,
+          "actual_seconds": null,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "right": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "seconds",
+          "load_family": "bodyweight",
+          "allowed_modes": [
+            "bodyweight",
+            "band_assistance",
+            "added_weight"
+          ],
+          "weight_basis": "body_components",
+          "implement_count": 1,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": false,
+            "regions": {},
+            "source": "unknown",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": "00000000-0000-4000-8000-000000000011",
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "pullup_bar:body_components"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "seconds",
+          "value": 30,
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000002",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1,
+              "position": 0,
+              "label": "personal"
+            }
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000002",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1,
+              "position": 0,
+              "label": "personal"
+            }
+          },
+          "actual_reps": null,
+          "actual_seconds": null,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "same_key": true,
+      "compatible": false
+    },
+    {
+      "name": "personal_set_other_gym",
+      "left": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "seconds",
+          "load_family": "bodyweight",
+          "allowed_modes": [
+            "bodyweight",
+            "band_assistance",
+            "added_weight"
+          ],
+          "weight_basis": "body_components",
+          "implement_count": 1,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": false,
+            "regions": {},
+            "source": "unknown",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": "00000000-0000-4000-8000-000000000011",
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "pullup_bar:body_components"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "seconds",
+          "value": 30,
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1,
+              "position": 0,
+              "label": "personal"
+            }
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1,
+              "position": 0,
+              "label": "personal"
+            }
+          },
+          "actual_reps": null,
+          "actual_seconds": null,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "right": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "seconds",
+          "load_family": "bodyweight",
+          "allowed_modes": [
+            "bodyweight",
+            "band_assistance",
+            "added_weight"
+          ],
+          "weight_basis": "body_components",
+          "implement_count": 1,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": false,
+            "regions": {},
+            "source": "unknown",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": "00000000-0000-4000-8000-000000000012",
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "pullup_bar:body_components"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "seconds",
+          "value": 30,
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1,
+              "position": 0,
+              "label": "personal"
+            }
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1,
+              "position": 0,
+              "label": "personal"
+            }
+          },
+          "actual_reps": null,
+          "actual_seconds": null,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "same_key": true,
+      "compatible": true
+    },
+    {
+      "name": "band_to_bw",
+      "left": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "seconds",
+          "load_family": "bodyweight",
+          "allowed_modes": [
+            "bodyweight",
+            "band_assistance",
+            "added_weight"
+          ],
+          "weight_basis": "body_components",
+          "implement_count": 1,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": false,
+            "regions": {},
+            "source": "unknown",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": "00000000-0000-4000-8000-000000000011",
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "pullup_bar:body_components"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "seconds",
+          "value": 30,
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1,
+              "position": 0,
+              "label": "personal"
+            }
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1,
+              "position": 0,
+              "label": "personal"
+            }
+          },
+          "actual_reps": null,
+          "actual_seconds": null,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "right": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "seconds",
+          "load_family": "bodyweight",
+          "allowed_modes": [
+            "bodyweight",
+            "band_assistance",
+            "added_weight"
+          ],
+          "weight_basis": "body_components",
+          "implement_count": 1,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": false,
+            "regions": {},
+            "source": "unknown",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": null,
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "pullup_bar:body_components"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "seconds",
+          "value": 30,
+          "load": {
+            "mode": "bodyweight"
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "bodyweight"
+          },
+          "actual_reps": null,
+          "actual_seconds": null,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "same_key": true,
+      "compatible": true
+    },
+    {
+      "name": "bw_to_added",
+      "left": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "seconds",
+          "load_family": "bodyweight",
+          "allowed_modes": [
+            "bodyweight",
+            "band_assistance",
+            "added_weight"
+          ],
+          "weight_basis": "body_components",
+          "implement_count": 1,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": false,
+            "regions": {},
+            "source": "unknown",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": null,
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "pullup_bar:body_components"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "seconds",
+          "value": 30,
+          "load": {
+            "mode": "bodyweight"
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "bodyweight"
+          },
+          "actual_reps": null,
+          "actual_seconds": null,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "right": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "seconds",
+          "load_family": "bodyweight",
+          "allowed_modes": [
+            "bodyweight",
+            "band_assistance",
+            "added_weight"
+          ],
+          "weight_basis": "body_components",
+          "implement_count": 1,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": false,
+            "regions": {},
+            "source": "unknown",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": null,
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "pullup_bar:body_components"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "seconds",
+          "value": 30,
+          "load": {
+            "mode": "added_weight",
+            "weight_kg": 5
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "added_weight",
+            "weight_kg": 5
+          },
+          "actual_reps": null,
+          "actual_seconds": null,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "same_key": true,
+      "compatible": true
+    },
+    {
+      "name": "mixed_target_result_sets",
+      "left": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "seconds",
+          "load_family": "bodyweight",
+          "allowed_modes": [
+            "bodyweight",
+            "band_assistance",
+            "added_weight"
+          ],
+          "weight_basis": "body_components",
+          "implement_count": 1,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": false,
+            "regions": {},
+            "source": "unknown",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": "00000000-0000-4000-8000-000000000011",
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "pullup_bar:body_components"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "seconds",
+          "value": 30,
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1,
+              "position": 0,
+              "label": "personal"
+            }
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000002",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1,
+              "position": 0,
+              "label": "personal"
+            }
+          },
+          "actual_reps": null,
+          "actual_seconds": null,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "right": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "seconds",
+          "load_family": "bodyweight",
+          "allowed_modes": [
+            "bodyweight",
+            "band_assistance",
+            "added_weight"
+          ],
+          "weight_basis": "body_components",
+          "implement_count": 1,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": false,
+            "regions": {},
+            "source": "unknown",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": "00000000-0000-4000-8000-000000000011",
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "pullup_bar:body_components"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "seconds",
+          "value": 30,
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1,
+              "position": 0,
+              "label": "personal"
+            }
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1,
+              "position": 0,
+              "label": "personal"
+            }
+          },
+          "actual_reps": null,
+          "actual_seconds": null,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "same_key": true,
+      "compatible": false
+    },
+    {
+      "name": "unknown_load",
+      "left": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "seconds",
+          "load_family": "bodyweight",
+          "allowed_modes": [
+            "bodyweight",
+            "band_assistance",
+            "added_weight"
+          ],
+          "weight_basis": "body_components",
+          "implement_count": 1,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": false,
+            "regions": {},
+            "source": "unknown",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": null,
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "pullup_bar:body_components"
+        },
+        "target": null,
+        "result": {
+          "state": "performed",
+          "load": null,
+          "actual_reps": null,
+          "actual_seconds": null,
+          "goal_met": null,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "right": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "seconds",
+          "load_family": "bodyweight",
+          "allowed_modes": [
+            "bodyweight",
+            "band_assistance",
+            "added_weight"
+          ],
+          "weight_basis": "body_components",
+          "implement_count": 1,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": false,
+            "regions": {},
+            "source": "unknown",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": "00000000-0000-4000-8000-000000000011",
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "pullup_bar:body_components"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "seconds",
+          "value": 30,
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1,
+              "position": 0,
+              "label": "personal"
+            }
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1,
+              "position": 0,
+              "label": "personal"
+            }
+          },
+          "actual_reps": null,
+          "actual_seconds": null,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "same_key": true,
+      "compatible": false
+    },
+    {
+      "name": "different_equipment",
+      "left": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "seconds",
+          "load_family": "bodyweight",
+          "allowed_modes": [
+            "bodyweight",
+            "band_assistance",
+            "added_weight"
+          ],
+          "weight_basis": "body_components",
+          "implement_count": 1,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": false,
+            "regions": {},
+            "source": "unknown",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": "00000000-0000-4000-8000-000000000011",
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "pullup_bar:body_components"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "seconds",
+          "value": 30,
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1,
+              "position": 0,
+              "label": "personal"
+            }
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1,
+              "position": 0,
+              "label": "personal"
+            }
+          },
+          "actual_reps": null,
+          "actual_seconds": null,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "right": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "seconds",
+          "load_family": "bodyweight",
+          "allowed_modes": [
+            "bodyweight",
+            "band_assistance",
+            "added_weight"
+          ],
+          "weight_basis": "body_components",
+          "implement_count": 1,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": false,
+            "regions": {},
+            "source": "unknown",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": "00000000-0000-4000-8000-000000000011",
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "other_bar"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "seconds",
+          "value": 30,
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1,
+              "position": 0,
+              "label": "personal"
+            }
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1,
+              "position": 0,
+              "label": "personal"
+            }
+          },
+          "actual_reps": null,
+          "actual_seconds": null,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "same_key": false,
+      "compatible": false
+    },
+    {
+      "name": "same_set_order_unknown",
+      "left": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "seconds",
+          "load_family": "bodyweight",
+          "allowed_modes": [
+            "bodyweight",
+            "band_assistance",
+            "added_weight"
+          ],
+          "weight_basis": "body_components",
+          "implement_count": 1,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": false,
+            "regions": {},
+            "source": "unknown",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": "00000000-0000-4000-8000-000000000011",
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "pullup_bar:body_components"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "seconds",
+          "value": 30,
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1,
+              "position": 0,
+              "label": "personal"
+            }
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1,
+              "position": 0,
+              "label": "personal"
+            }
+          },
+          "actual_reps": null,
+          "actual_seconds": null,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "right": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "seconds",
+          "load_family": "bodyweight",
+          "allowed_modes": [
+            "bodyweight",
+            "band_assistance",
+            "added_weight"
+          ],
+          "weight_basis": "body_components",
+          "implement_count": 1,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": false,
+            "regions": {},
+            "source": "unknown",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": "00000000-0000-4000-8000-000000000011",
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "pullup_bar:body_components"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "seconds",
+          "value": 30,
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000004",
+              "order_revision": 1,
+              "position": 1,
+              "label": "personal"
+            }
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000004",
+              "order_revision": 1,
+              "position": 1,
+              "label": "personal"
+            }
+          },
+          "actual_reps": null,
+          "actual_seconds": null,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "same_key": true,
+      "compatible": false,
+      "orders": {}
+    },
+    {
+      "name": "same_set_known_order",
+      "left": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "seconds",
+          "load_family": "bodyweight",
+          "allowed_modes": [
+            "bodyweight",
+            "band_assistance",
+            "added_weight"
+          ],
+          "weight_basis": "body_components",
+          "implement_count": 1,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": false,
+            "regions": {},
+            "source": "unknown",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": "00000000-0000-4000-8000-000000000011",
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "pullup_bar:body_components"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "seconds",
+          "value": 30,
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1,
+              "position": 0,
+              "label": "personal"
+            }
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000003",
+              "order_revision": 1,
+              "position": 0,
+              "label": "personal"
+            }
+          },
+          "actual_reps": null,
+          "actual_seconds": null,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "right": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "seconds",
+          "load_family": "bodyweight",
+          "allowed_modes": [
+            "bodyweight",
+            "band_assistance",
+            "added_weight"
+          ],
+          "weight_basis": "body_components",
+          "implement_count": 1,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": false,
+            "regions": {},
+            "source": "unknown",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": "00000000-0000-4000-8000-000000000011",
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "pullup_bar:body_components"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "seconds",
+          "value": 30,
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000004",
+              "order_revision": 1,
+              "position": 1,
+              "label": "personal"
+            }
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "band_assistance",
+            "band": {
+              "set_id": "00000000-0000-4000-8000-000000000001",
+              "band_id": "00000000-0000-4000-8000-000000000004",
+              "order_revision": 1,
+              "position": 1,
+              "label": "personal"
+            }
+          },
+          "actual_reps": null,
+          "actual_seconds": null,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "same_key": true,
+      "compatible": true,
+      "orders": {
+        "00000000-0000-4000-8000-000000000001:1": [
+          "00000000-0000-4000-8000-000000000003",
+          "00000000-0000-4000-8000-000000000004"
+        ]
+      }
     }
   ]
 }
