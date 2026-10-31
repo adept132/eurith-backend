@@ -441,10 +441,14 @@ async def build_context(
     phase_effort_tier: str = "medium",
     readiness: Optional[ReadinessVerdict] = None,
     load_context: EffectiveLoadContext | None = None,
+    metric_history: dict | None = None,
 ) -> SchemeContext:
     """Собрать контекст движка из строк БД. Наружу — только dataclasses."""
     exercise = session_exercise.exercise
-    history = await load_history(session, app_user_id, exercise.id, load_context=load_context)
+    from api.services.progression.metric_repository import build_metric_context
+    metric_context = await build_metric_context(session, session_exercise, app_user_id, metric_history)
+    history = (ExerciseHistory(exercise_id=exercise.id) if metric_context is not None else
+               await load_history(session, app_user_id, exercise.id, load_context=load_context))
     step = (
         load_context.step_value * (0.45359237 if load_context.step_unit == "lb" else 1)
         if load_context is not None else step_kg(
@@ -491,6 +495,7 @@ async def build_context(
         settings=settings or {},
         readiness_level=exercise_readiness.level,
         readiness_source=exercise_readiness.source,
+        metric_context=metric_context,
     )
 
 
@@ -505,6 +510,15 @@ def persist_prescription(
     невыполнение невидимого.
     """
     if session_exercise.prescription:
+        return
+    from api.services.progression.metric_types import MetricPrescription
+    if isinstance(prescription, MetricPrescription):
+        session_exercise.prescription = prescription.model_dump(mode='json')
+        session_exercise.recommended_weight = None
+        session_exercise.recommended_rep_min = None
+        session_exercise.recommended_rep_max = None
+        session_exercise.recommended_rir = prescription.target_rir
+        session_exercise.target_sets = len(prescription.sets)
         return
     if not prescription.sets:
         return
@@ -602,6 +616,16 @@ async def refresh_state(
     на профиль, что несравнимо дешевле неверного шага округления.
     """
     exercise = await session.get(Exercise, exercise_id)
+    from api.services.progression.metric_types import MetricPrescription
+    # Metric state is rebuilt from canonical facts on every request; never put it
+    # in the legacy exercise-only state cache (which lacks physical/revision keys).
+    if isinstance(next_prescription, MetricPrescription):
+        row = (await session.execute(select(UserExerciseProgressionState).where(
+            UserExerciseProgressionState.app_user_id == app_user_id,
+            UserExerciseProgressionState.exercise_id == exercise_id))).scalars().first()
+        if row is not None:
+            row.next_prescription = None
+        return
     settings = await _load_settings(session, app_user_id)
     step = step_kg(
         getattr(exercise, "equipment_needed", None) or [],
@@ -619,6 +643,10 @@ async def refresh_state(
 async def load_next_prescription(
     session: AsyncSession, app_user_id: int, exercise_id: int
 ) -> Optional[Prescription]:
+    exercise = await session.get(Exercise, exercise_id)
+    profile = getattr(exercise, 'tracking_profile', None)
+    if profile and (profile.get('metric') != 'reps' or profile.get('load_family') != 'external'):
+        return None  # Metric recommendations require a physical context and fresh source facts.
     stmt = select(UserExerciseProgressionState).where(
         UserExerciseProgressionState.app_user_id == app_user_id,
         UserExerciseProgressionState.exercise_id == exercise_id,

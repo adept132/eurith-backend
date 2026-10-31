@@ -12,6 +12,7 @@ WorkoutStructureSetKind = Literal["normal", "amrap", "backoff"]
 class WorkoutStructureExerciseDraft(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    tracking_prescription: dict | None = None
     exercise_id: int
     order_index: int
     superset_group: str | None = None
@@ -143,6 +144,7 @@ def extract_workout_structure(
         exercise_id = int(_attr(exercise, "id"))
         exercises.append(
             WorkoutStructureExerciseDraft(
+                tracking_prescription=_attr(exercise, "tracking_defaults"),
                 exercise_id=int(_attr(exercise, "exercise_id")),
                 order_index=int(_attr(exercise, "order_index", 0)),
                 superset_group=_attr(exercise, "superset_group"),

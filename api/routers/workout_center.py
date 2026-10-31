@@ -1,3 +1,4 @@
+from copy import deepcopy
 import copy
 from api.services.analytics.writes import apply_session_context
 from api.services.analytics.state import mark_dirty
@@ -700,6 +701,8 @@ async def start_workout(
             )
             exercises_by_id = {e.id: e for e in ex_rows.scalars().all()}
 
+        from api.services.progression.metric_repository import load_metric_history_batch
+        metric_history = await load_metric_history_batch(session, app_user.id, exercise_ids)
         plan_exercises_by_order = {
             index: plan_ex for index, plan_ex in enumerate(plan_context.exercises, start=1)
         }
@@ -716,6 +719,7 @@ async def start_workout(
                 recommended_rep_min=ex_data.get("recommended_rep_min"),
                 recommended_rep_max=ex_data.get("recommended_rep_max"),
                 target_sets=ex_data.get("target_sets"),
+                tracking_defaults=deepcopy(plan_ex.tracking_prescription) if plan_ex else None,
                 active_load_mode=plan_ex.load_mode if plan_ex else None,
                 active_setup_id=plan_ex.setup_id if plan_ex else None,
             )
@@ -734,6 +738,7 @@ async def start_workout(
                     "rep_range_source", progression_params.REP_SOURCE_FALLBACK
                 ),
                 phase_effort_tier=phase_effort_tier,
+                metric_history=metric_history,
                 readiness=readiness_verdict,
             )
             prescription = plan_exercise(
@@ -829,10 +834,13 @@ async def finish_workout(
         training_block_id=workout.training_block_id,
     )
 
+    from api.services.progression.metric_repository import load_metric_history_batch
+    metric_history = await load_metric_history_batch(db, current_app_user.id, [se.exercise_id for se in workout.exercises])
     for se in workout.exercises:
         ctx = await progression_repo.build_context(
             db, se, current_app_user.id, experience_level, settings,
             phase_effort_tier=phase_effort_tier,
+            metric_history=metric_history,
         )
         nxt = plan_exercise(
             ctx,

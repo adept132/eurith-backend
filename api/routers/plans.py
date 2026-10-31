@@ -1,3 +1,4 @@
+from copy import deepcopy
 from api.services.scheduling_engine import active_calendar_clause
 from typing import Optional as _Optional
 from dataclasses import replace
@@ -931,6 +932,7 @@ async def create_workout_plan(  # <--- СДЕЛАЛИ ASYNC
             order_index=ex.order_index, superset_group_id=ex.superset_group_id,
             target_sets=ex.target_sets, override_reps=ex.override_reps,
             override_rir=ex.override_rir,
+            tracking_prescription=ex.tracking_prescription,
         )
         db.add(new_ex)
 
@@ -1033,6 +1035,7 @@ async def update_workout_plan(
             order_index=ex.order_index, superset_group_id=ex.superset_group_id,
             target_sets=ex.target_sets, override_reps=ex.override_reps,
             override_rir=ex.override_rir,
+            tracking_prescription=ex.tracking_prescription,
         )
         db.add(new_ex)
 
@@ -1355,6 +1358,8 @@ async def apply_plan_to_calendar(
         ex_rows = await db.execute(select(Exercise).where(Exercise.id.in_(exercise_ids)))
         exercises_by_id = {e.id: e for e in ex_rows.scalars().all()}
 
+    from api.services.progression.metric_repository import load_metric_history_batch
+    metric_history = await load_metric_history_batch(db, current_user.id, [item.exercise_id for item in plan.exercises])
     # 3. Переносим упражнения из плана в сессию
     for plan_ex in plan.exercises:
         session_ex = WorkoutSessionExercise(
@@ -1370,6 +1375,7 @@ async def apply_plan_to_calendar(
             # WorkoutSessionSet ниже создаются по plan_ex.target_sets
             # правильно, разъезжались только они и предписание.
             target_sets=plan_ex.target_sets,
+            tracking_defaults=deepcopy(plan_ex.tracking_prescription),
             active_load_mode=plan_ex.load_mode,
             active_setup_id=plan_ex.setup_id,
         )
@@ -1399,6 +1405,7 @@ async def apply_plan_to_calendar(
             experience_level,
             settings,
             phase_effort_tier=phase_effort_tier,
+            metric_history=metric_history,
         )
         prescription = plan_exercise(
             ctx, override=override_for(settings, session_ex.exercise_id)

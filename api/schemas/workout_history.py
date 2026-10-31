@@ -60,6 +60,7 @@ class WorkoutHistorySetDraft(StrictHistoryModel, TrackingWriteRequest):
 
 
 class WorkoutHistoryExerciseDraft(StrictHistoryModel):
+    tracking_defaults: dict | None = None
     client_uuid: ClientUuid
     exercise_id: int = Field(gt=0)
     order_index: int = Field(ge=0)

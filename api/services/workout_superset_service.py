@@ -267,6 +267,7 @@ class WorkoutSupersetService:
                     {
                         "type": "exercise",
                         "session_exercise_id": exercise.id,
+                        "tracking_defaults": deepcopy(exercise.tracking_defaults),
                         "analytics_load_defaults": deepcopy(exercise.analytics_load_defaults),
                         "order_index": exercise.order_index,
                         "exercise_id": exercise.exercise_id,
@@ -301,6 +302,7 @@ class WorkoutSupersetService:
                     "exercises": [
                         {
                             "session_exercise_id": ex.id,
+                            "tracking_defaults": deepcopy(ex.tracking_defaults),
                             "analytics_load_defaults": deepcopy(ex.analytics_load_defaults),
                             "order_index": ex.order_index,
                             "exercise_id": ex.exercise_id,
@@ -586,6 +588,7 @@ class WorkoutSupersetService:
             items.append(
                 {
                     "session_exercise_id": exercise.id,
+                    "tracking_defaults": deepcopy(exercise.tracking_defaults),
                     "analytics_load_defaults": deepcopy(exercise.analytics_load_defaults),
                     "order_index": exercise.order_index,
                     "exercise_id": exercise.exercise_id,

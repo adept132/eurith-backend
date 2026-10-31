@@ -1940,6 +1940,7 @@ class WorkoutRoutine(Base):
 
 
 class WorkoutRoutineExercise(Base):
+    tracking_prescription: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True), nullable=True)
     __tablename__ = "workout_routine_exercises"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

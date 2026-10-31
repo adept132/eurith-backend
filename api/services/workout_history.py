@@ -86,7 +86,7 @@ class WorkoutHistoryIdempotencyConflict(WorkoutHistoryError):
 _OPTIONAL_SET_METADATA = ("warmup_snapshot", "load_mode", "gym_profile_id", "setup_id", "load_snapshot",
     "analytics_load_snapshot", "anomaly_review", "is_max_reps", "is_anomalous",
     "shown_target_snapshot", "superset_round", "performance_snapshot", "expected_performance_revision")
-_OPTIONAL_EXERCISE_METADATA = ("warmup_group", "analytics_load_defaults")
+_OPTIONAL_EXERCISE_METADATA = ("warmup_group", "analytics_load_defaults", "tracking_defaults")
 
 
 def _history_request_fingerprint(draft: WorkoutHistoryDraft) -> str:
@@ -155,6 +155,7 @@ def _history_exercise_state(item: WorkoutHistoryExerciseDraft) -> tuple[object, 
         item.notes,
         snapshot_json(item.warmup_group),
         json_value(item.analytics_load_defaults),
+        json_value(item.tracking_defaults),
         tuple(
             _history_set_state(workout_set)
             for workout_set in sorted(
@@ -423,6 +424,7 @@ async def _replace_exercises(
         if "warmup_group" in source_exercise.model_fields_set:
             target_exercise.warmup_group = snapshot_json(source_exercise.warmup_group)
         apply_field(target_exercise, source_exercise, 'analytics_load_defaults')
+        apply_field(target_exercise, source_exercise, 'tracking_defaults')
         existing_sets = {
             item.client_uuid or f"server-set-{item.id}": item
             for item in target_exercise.sets
@@ -687,6 +689,7 @@ def draft_from_workout(workout: WorkoutSession) -> WorkoutHistoryServerSnapshot:
                 "sets": _draft_sets_from_exercise(item),
                 "warmup_group": item.warmup_group,
                 "analytics_load_defaults": item.analytics_load_defaults,
+                "tracking_defaults": item.tracking_defaults,
             }
             for item in workout.exercises
         ],

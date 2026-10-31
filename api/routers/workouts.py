@@ -239,6 +239,7 @@ async def add_exercise_to_workout(
     )
 
     apply_field(session_exercise, payload, "analytics_load_defaults")
+    apply_field(session_exercise, payload, "tracking_defaults")
     db.add(session_exercise)
     await db.flush()
 

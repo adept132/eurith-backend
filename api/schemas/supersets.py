@@ -9,6 +9,8 @@ from api.schemas.analytics_context import WorkoutAnalyticsSnapshot
 class SupersetWorkoutSetItem(BaseModel):
     source_workout_id: int | None = None
     source_analytics_snapshot: WorkoutAnalyticsSnapshot | None = None
+    performance_snapshot: dict | None = None
+    performance_revision: int = 0
     analytics_load_snapshot: dict | None = None
     anomaly_review: dict | None = None
     id: int
@@ -21,6 +23,7 @@ class SupersetWorkoutSetItem(BaseModel):
 
 
 class WorkoutStructureExerciseItem(BaseModel):
+    tracking_defaults: dict | None = None
     analytics_load_defaults: dict | None = None
     type: Literal["exercise"] = "exercise"
     session_exercise_id: int
@@ -33,6 +36,7 @@ class WorkoutStructureExerciseItem(BaseModel):
 
 
 class WorkoutStructureSupersetMember(BaseModel):
+    tracking_defaults: dict | None = None
     analytics_load_defaults: dict | None = None
     session_exercise_id: int
     order_index: int
@@ -77,6 +81,7 @@ class RemoveExerciseFromSupersetRequest(BaseModel):
 
 
 class SupersetFlowExerciseItem(BaseModel):
+    tracking_defaults: dict | None = None
     analytics_load_defaults: dict | None = None
     session_exercise_id: int
     order_index: int

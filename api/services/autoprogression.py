@@ -150,6 +150,7 @@ async def compute_autoprogression(
     from api.services.progression.engine import plan_exercise
     from api.services.progression.resolve import override_for
     from api.services.progression.types import Prescription
+    from api.services.progression.metric_types import MetricPrescription
 
     # P0-07: если предписание уже сохранено — отдаём ЕГО, а не пересчёт.
     #
@@ -163,7 +164,9 @@ async def compute_autoprogression(
     # Исключение — пикеры свободной тренировки (target_reps): там
     # пользователь спрашивает «а если», и пересчёт как раз осмыслен.
     if session_exercise.prescription and target_reps is None and load_context is None:
-        stored = Prescription.from_dict(session_exercise.prescription)
+        raw = session_exercise.prescription
+        stored = (MetricPrescription.model_validate(raw) if raw.get('scheme') == 'metric_position'
+                  else Prescription.from_dict(raw))
         if stored.sets:
             return _response_from(stored)
 
@@ -191,6 +194,8 @@ async def compute_autoprogression(
         override=override_for(settings, session_exercise.exercise_id),
         provisional=provisional,
     )
+    if isinstance(prescription, MetricPrescription):
+        return _response_from(prescription)
 
     if load_context is not None and load_context.mode == "plate_loaded" and not load_context.plates:
         return {
@@ -222,6 +227,13 @@ def _response_from(prescription) -> dict:
     Одна функция на оба пути — сохранённое предписание и свежий пересчёт,
     — чтобы форма ответа не разъехалась между ними.
     """
+    from api.services.progression.metric_types import MetricPrescription
+    if isinstance(prescription, MetricPrescription):
+        return {'has_basis': any(s.target is not None for s in prescription.sets),
+                'metric': None, 'target_weight': None, 'target_reps': None, 'modified_target': None,
+                'prescription': prescription.model_dump(mode='json'), 'scheme': prescription.scheme,
+                'rules_version': prescription.rules_version, 'reason_code': prescription.reason_code,
+                'reason_text': None}
     first = prescription.sets[0] if prescription.sets else None
     return {
         "has_basis": bool(prescription.sets),

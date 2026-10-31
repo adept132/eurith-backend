@@ -205,3 +205,4 @@ class SchemeContext:
     # пропуски в поисках последней результативной сессии, и менять его
     # семантику ради одного правила нельзя.
     last_session_skipped: bool = False
+    metric_context: Any = None

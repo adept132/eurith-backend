@@ -63,6 +63,9 @@ def plan_exercise(
     provisional: bool = False,
 ) -> Prescription:
     """Предписание на упражнение. Единственная точка входа движка."""
+    if ctx.metric_context is not None:
+        from api.services.progression.dispatch import plan_tracking_exercise
+        return plan_tracking_exercise(ctx, ctx.metric_context, override)
     step = step_kg(list(ctx.equipment), ctx.unit, ctx.weight_steps or None)
 
     outcome = _latest_outcome(ctx, step)

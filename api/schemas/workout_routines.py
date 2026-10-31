@@ -18,6 +18,7 @@ def _trimmed(value: str | None) -> str | None:
 
 
 class WorkoutRoutineExerciseWrite(BaseModel):
+    tracking_prescription: dict | None = None
     exercise_id: int = Field(gt=0)
     order_index: int = Field(ge=0)
     superset_group: str | None = Field(default=None, max_length=64)
@@ -122,6 +123,7 @@ class SaveWorkoutAsRoutineRequest(BaseModel):
 
 
 class WorkoutRoutineExerciseRead(BaseModel):
+    tracking_prescription: dict | None = None
     model_config = ConfigDict(from_attributes=True)
 
     id: int

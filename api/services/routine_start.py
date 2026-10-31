@@ -1,4 +1,5 @@
 from __future__ import annotations
+from copy import deepcopy
 
 import uuid
 from api.services.analytics.config import analytics_enabled
@@ -153,6 +154,8 @@ async def start_routine(
         training_block_id=workout.training_block_id,
     )
 
+    from api.services.progression.metric_repository import load_metric_history_batch
+    metric_history = await load_metric_history_batch(db, user.id, [item.exercise_id for item in routine.exercises])
     superset_ids: dict[str, str] = {}
     for item in routine.exercises:
         fresh_superset = None
@@ -164,6 +167,7 @@ async def start_routine(
             client_uuid=str(uuid.uuid4()),
             workout_session_id=workout.id,
             exercise_id=item.exercise_id,
+            tracking_defaults=deepcopy(item.tracking_prescription),
             order_index=item.order_index,
             superset_group=fresh_superset,
             target_sets=item.target_sets,
@@ -189,6 +193,7 @@ async def start_routine(
                 else progression_params.REP_SOURCE_FALLBACK
             ),
             phase_effort_tier=phase_effort_tier,
+            metric_history=metric_history,
             readiness=readiness_verdict,
         )
         prescription = plan_exercise(

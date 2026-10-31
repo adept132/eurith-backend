@@ -149,6 +149,7 @@ def _compared(
         old.override_reps if old is not None else None
     )
     old_values = {
+        "tracking_prescription": getattr(old, "tracking_prescription", None) if old is not None else None,
         "order_index": int(old.order_index) if old is not None else None,
         "target_sets": int(old.target_sets) if old is not None else None,
         "rep_min": old_rep_min,
@@ -159,6 +160,7 @@ def _compared(
         ),
     }
     new_values = {
+        "tracking_prescription": new.tracking_prescription if new is not None else None,
         "order_index": int(new.order_index) if new is not None else None,
         "target_sets": int(new.target_sets) if new is not None else None,
         "rep_min": new.rep_min if new is not None else None,
@@ -195,17 +197,24 @@ def _preview_token(
     target_plan_structure: list[dict[str, Any]],
     affected_calendar_day_ids: list[int],
 ) -> str:
+    source_json = source_structure.model_dump(mode='json')
+    # Preserve existing preview tokens when no tracking configuration exists.
+    for item in source_json['exercises']:
+        if item.get('tracking_prescription') is None:
+            item.pop('tracking_prescription', None)
+    target_json = [{k: v for k, v in item.items() if k != 'tracking_prescription' or v is not None}
+                   for item in target_plan_structure]
     payload = {
         "affected_calendar_day_ids": sorted(affected_calendar_day_ids),
         "source": {
             "id": source_id,
             "kind": source_kind,
-            "structure": source_structure.model_dump(mode="json"),
+            "structure": source_json,
         },
         "target_plan": {
             "id": target_plan_id,
             "revision": target_plan_revision,
-            "structure": target_plan_structure,
+            "structure": target_json,
         },
     }
     canonical = json.dumps(
@@ -223,6 +232,7 @@ def _target_structure(plan: WorkoutPlan) -> list[dict[str, Any]]:
             "target_sets": int(item.target_sets),
             "override_reps": item.override_reps,
             "override_rir": item.override_rir,
+            "tracking_prescription": getattr(item, "tracking_prescription", None),
         }
         for item in sorted(plan.exercises, key=lambda value: value.order_index)
     ]
@@ -333,6 +343,7 @@ async def _load_source_structure(
             notes=routine.notes,
             exercises=[
                 WorkoutStructureExerciseDraft(
+                    tracking_prescription=item.tracking_prescription,
                     exercise_id=item.exercise_id,
                     order_index=item.order_index,
                     superset_group=item.superset_group,
@@ -597,6 +608,7 @@ async def apply_replacement(
                 target_sets=item.target_sets,
                 override_reps=_override_reps(item),
                 override_rir=item.target_rir,
+                tracking_prescription=item.tracking_prescription,
             )
             for item in structure.exercises
         ]

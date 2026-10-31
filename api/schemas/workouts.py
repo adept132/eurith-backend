@@ -82,6 +82,7 @@ class ExerciseShortResponse(BaseModel):
 
 
 class AutoprogressionResponse(BaseModel):
+    rules_version: str | None = None
     has_basis: bool
     metric: Optional[Literal["e1rm", "volume"]] = None
     target_weight: float | None = None
@@ -138,6 +139,7 @@ class WorkoutSessionSetResponse(BaseModel):
 
 
 class WorkoutSessionExerciseResponse(BaseModel):
+    tracking_defaults: dict | None = None
     analytics_load_defaults: SetLoadSnapshot | None = None
     model_config = ConfigDict(from_attributes=True)
 
@@ -213,6 +215,7 @@ class WorkoutSessionDetailResponse(BaseModel):
 
 
 class AddWorkoutExerciseRequest(BaseModel):
+    tracking_defaults: dict | None = None
     analytics_load_defaults: SetLoadSnapshot | None = None
     warmup_group: WarmupGroupSnapshot | None = None
     exercise_id: int = Field(gt=0)
@@ -322,6 +325,7 @@ class RepeatWorkoutSetRequest(BaseModel):
 
 
 class WorkoutFinishedExerciseSummary(BaseModel):
+    tracking_defaults: dict | None = None
     analytics_load_defaults: SetLoadSnapshot | None = None
     exercise_id: int
     exercise_name: str

@@ -8,6 +8,7 @@ from api.schemas.rest_timer import RestTimerPolicy
 
 # Описание упражнения внутри плана
 class PlanExerciseCreate(BaseModel):
+    tracking_prescription: dict | None = None
     exercise_id: int = Field(..., description="ID упражнения из глобальной базы")
     order_index: int = Field(..., description="Порядковый номер в тренировке")
     target_sets: int = Field(default=1, ge=1, description="Количество подходов")
