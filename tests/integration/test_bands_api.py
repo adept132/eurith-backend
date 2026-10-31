@@ -7,7 +7,7 @@ pytestmark = pytest.mark.asyncio
 
 
 def payload():
-    return {'id': str(uuid4()), 'ownership': 'personal', 'expected_revision': 0, 'bands': [
+    return {'id': str(uuid4()), 'name': 'Travel bands', 'ownership': 'personal', 'expected_revision': 0, 'bands': [
         {'id': str(uuid4()), 'label': 'light', 'position': 0, 'nominal_min_kg': 0},
         {'id': str(uuid4()), 'label': 'heavy', 'position': 1}]}
 
@@ -154,8 +154,11 @@ async def test_band_migration_in_isolated_schema(db):
         await connection.run_sync(lambda c: run(c, migration.upgrade))
         tables = (await connection.execute(text('SELECT table_name FROM information_schema.tables WHERE table_schema=:s'), {'s': schema})).scalars().all()
         assert {'band_sets', 'bands', 'band_set_order_versions', 'band_availability_defaults'} <= set(tables)
+        name_column = (await connection.execute(text("SELECT is_nullable, character_maximum_length FROM information_schema.columns WHERE table_schema=:s AND table_name='band_sets' AND column_name='name'"), {'s': schema})).one()
+        assert tuple(name_column) == ('NO', 120)
         await connection.execute(text('INSERT INTO app_users VALUES (1)'))
-        await connection.execute(text("INSERT INTO band_sets(id, app_user_id, ownership, revision, order_revision) VALUES (:id,1,'personal',1,1)"), {'id': uuid4()})
+        await connection.execute(text("INSERT INTO band_sets(id, app_user_id, name, ownership, revision, order_revision) VALUES (:id,1,'Travel bands','personal',1,1)"), {'id': uuid4()})
+        assert (await connection.execute(text('SELECT name FROM band_sets'))).scalar_one() == 'Travel bands'
         with pytest.raises(RuntimeError, match='history present'):
             await connection.run_sync(lambda c: run(c, migration.downgrade))
         await connection.execute(text('DELETE FROM band_sets'))
@@ -177,3 +180,36 @@ async def test_session_availability_does_not_leak_to_other_workout(client, seede
     first.pop('band_availability_overrides')
     preserved = await client.post('/sync/workouts', json=first)
     assert preserved.status_code == 200 and preserved.json()['workout']['band_availability_overrides'] == {p['id']: True}
+
+
+
+async def test_set_name_create_read_rename_and_retry_preserve_identity(client, db):
+    from api.services.models import BandSet, BandSetOrderVersion
+    p = payload()
+    url = f"/bands/sets/{p['id']}"
+    created = await client.put(url, json=p)
+    assert created.status_code == 200, created.text
+    initial = created.json()
+    assert initial['name'] == 'Travel bands'
+    assert (await client.get(url)).json()['name'] == 'Travel bands'
+    assert next(s for s in (await client.get('/bands/sets')).json() if s['id'] == p['id'])['name'] == 'Travel bands'
+    p.update(name='Home bands', expected_revision=1)
+    changed = await client.put(url, json=p)
+    assert changed.status_code == 200, changed.text
+    renamed = changed.json()
+    assert renamed['name'] == 'Home bands' and renamed['revision'] == 2
+    assert renamed['id'] == initial['id'] and renamed['bands'] == initial['bands']
+    assert renamed['order_revision'] == initial['order_revision'] == 1
+    assert (await client.put(url, json=p)).json() == renamed
+    stale = await client.put(url, json=dict(p, name='Travel bands'))
+    assert stale.status_code == 409 and stale.json()['detail']['revision'] == 2
+    row = await db.get(BandSet, p['id'])
+    assert row.name == 'Home bands'
+    orders = (await db.scalars(select(BandSetOrderVersion).where(BandSetOrderVersion.set_id == p['id']))).all()
+    assert len(orders) == 1 and orders[0].band_ids == [b['id'] for b in initial['bands']]
+    for name in ('', '   ', 'x' * 121, None):
+        invalid = dict(p, name=name, expected_revision=2)
+        assert (await client.put(url, json=invalid)).status_code == 422
+    invalid = dict(p); invalid.pop('name')
+    assert (await client.put(url, json=invalid)).status_code == 422
+    assert (await client.get(url)).json() == renamed

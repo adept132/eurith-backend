@@ -34,7 +34,7 @@ async def owned_set(db, owner_id, set_id, *, archived=False, lock=False):
 
 async def view(db, row):
     bands = (await db.scalars(select(Band).where(Band.set_id == row.id, Band.deleted_at.is_(None)).order_by(Band.position))).all()
-    return BandSetView(id=row.id, ownership=row.ownership, gym_id=row.gym_id, revision=row.revision,
+    return BandSetView(id=row.id, name=row.name, ownership=row.ownership, gym_id=row.gym_id, revision=row.revision,
                        order_revision=row.order_revision, deleted_at=row.deleted_at,
                        bands=[BandView.model_validate(b) for b in bands])
 
@@ -69,7 +69,7 @@ async def put_band_set(db, owner_id, payload, expected_revision):
             raise HTTPException(404, 'Band not found')
     if current:
         before = await view(db, current)
-        if (current.ownership == payload.ownership and current.gym_id == payload.gym_id
+        if (current.name == payload.name and current.ownership == payload.ownership and current.gym_id == payload.gym_id
                 and before.bands == incoming):
             await db.commit()
             return before
@@ -78,13 +78,14 @@ async def put_band_set(db, owner_id, payload, expected_revision):
         if current.ownership != payload.ownership or current.gym_id != payload.gym_id:
             raise HTTPException(422, 'Physical set ownership and home gym are immutable')
         old_ids = [str(b.id) for b in sorted(existing, key=lambda b: b.position) if b.deleted_at is None]
+        current.name = payload.name
         current.revision += 1
         if ids != old_ids:
             current.order_revision += 1
     else:
         if expected_revision != 0:
             raise HTTPException(404, 'Band set not found')
-        current = BandSet(id=payload.id, app_user_id=owner_id, ownership=payload.ownership,
+        current = BandSet(id=payload.id, name=payload.name, app_user_id=owner_id, ownership=payload.ownership,
                           gym_id=payload.gym_id, revision=1, order_revision=1)
         db.add(current)
         await db.flush()
@@ -175,5 +176,5 @@ async def reorder_band_set(db, owner_id, set_id, payload):
     if set(payload.band_ids) != set(by_id):
         raise HTTPException(422, 'Reorder requires every active band exactly once')
     members = [by_id[b].model_copy(update={'position': i}) for i, b in enumerate(payload.band_ids)]
-    return await put_band_set(db, owner_id, BandSetPayload(id=set_id, ownership=row.ownership,
+    return await put_band_set(db, owner_id, BandSetPayload(id=set_id, name=row.name, ownership=row.ownership,
         gym_id=row.gym_id, bands=members, expected_revision=payload.expected_revision), payload.expected_revision)

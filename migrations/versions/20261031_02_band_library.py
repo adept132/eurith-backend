@@ -14,6 +14,7 @@ def upgrade():
     op.create_table('band_sets',
         sa.Column('id', UUID(as_uuid=True), primary_key=True),
         sa.Column('app_user_id', sa.BigInteger(), sa.ForeignKey('app_users.id', ondelete='CASCADE'), nullable=False),
+        sa.Column('name', sa.String(120), nullable=False),
         sa.Column('ownership', sa.String(16), nullable=False),
         sa.Column('gym_id', UUID(as_uuid=True), sa.ForeignKey('gym_profiles.id', ondelete='CASCADE')),
         sa.Column('revision', sa.Integer(), nullable=False),

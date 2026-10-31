@@ -1,8 +1,11 @@
 """Reusable physical bands; nominal kilograms are descriptive metadata only."""
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints, model_validator
+
+
+BandSetName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 
 
 class BandView(BaseModel):
@@ -24,6 +27,7 @@ class BandView(BaseModel):
 class BandSetView(BaseModel):
     model_config = ConfigDict(extra='forbid', from_attributes=True)
     id: UUID
+    name: BandSetName
     ownership: Literal['personal', 'gym']
     gym_id: UUID | None = None
     revision: int
@@ -35,6 +39,7 @@ class BandSetView(BaseModel):
 class BandSetPayload(BaseModel):
     model_config = ConfigDict(extra='forbid')
     id: UUID
+    name: BandSetName
     ownership: Literal['personal', 'gym']
     gym_id: UUID | None = None
     expected_revision: int = Field(default=0, ge=0, strict=True)

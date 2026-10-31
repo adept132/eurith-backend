@@ -2055,6 +2055,7 @@ class BandSet(Base):
     __tablename__ = 'band_sets'
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
     app_user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey('app_users.id', ondelete='CASCADE'), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
     ownership: Mapped[str] = mapped_column(String(16), nullable=False)
     gym_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey('gym_profiles.id', ondelete='CASCADE'), nullable=True)
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
