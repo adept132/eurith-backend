@@ -365,6 +365,7 @@ class TrackingFatigueEvent:
     scope: tuple
     muscles: tuple[str, ...]
     approximate: bool
+    legacy_compatible: bool
 
 
 @dataclass
@@ -409,6 +410,7 @@ async def load_tracking_events(db, owner_id: int, *, now: datetime,
         WorkoutSessionSet.client_uuid.label('set_uuid'), WorkoutSessionSet.id.label('set_id'),
         WorkoutSessionSet.performance_snapshot, WorkoutSessionSet.performance_revision,
         WorkoutSessionSet.analytics_load_snapshot, WorkoutSessionSet.set_type,
+        WorkoutSessionSet.weight, WorkoutSessionSet.reps, WorkoutSessionSet.effort_level,
         WorkoutSessionSet.parent_set_id, WorkoutSessionSet.is_anomalous, WorkoutSessionSet.is_completed,
         Exercise.id.label('exercise_id'), Exercise.source.label('exercise_source'),
         Exercise.main_muscle_group, Exercise.secondary_muscle_groups, Exercise.fatigue_tier)
@@ -469,8 +471,19 @@ async def load_tracking_events(db, owner_id: int, *, now: datetime,
                  (str(band.set_id), str(band.band_id), band.order_revision) if band else None,
                  tuple(sorted(muscles)), int(row.fatigue_tier or 2),
                  p.source, p.revision, p.pattern_variant)
+        # New B eligibility is independent of the legacy scalar representation.
+        # Legacy uses scalar kg as the whole load: bodyweight/addition/assistance
+        # projections do not represent full accounting mass, even with complete B.
+        actual = snapshot.result
+        load = actual.load
+        legacy_compatible = bool(
+            p.metric == 'reps' and p.load_family == 'external' and p.weight_basis == 'total'
+            and load is not None and load.mode == 'external_weight' and load.weight_kg > 0
+            and actual.actual_reps is not None and row.is_completed is True
+            and row.weight is not None and float(row.weight) == load.weight_kg
+            and row.reps == actual.actual_reps and row.effort_level == actual.effort_level)
         result.events.append(TrackingFatigueEvent(row.started_at, impulse, regions,
-            row.performance_revision, scope, tuple(muscles), p.metric != 'reps'))
+            row.performance_revision, scope, tuple(muscles), p.metric != 'reps', legacy_compatible))
     return result
 
 
@@ -535,7 +548,8 @@ async def compute_readiness(db, app_user_id: int, now: datetime | None = None,
     loaded = await load_tracking_events(db, app_user_id, now=now, model_version=TRACKING_MODEL_VERSION)
     summary = summarize_tracking_events(loaded, now=now)
     if mode != 'active':
-        unsupported = any(e.impulse.mechanical.status != 'complete' or e.approximate for e in loaded.events)
+        unsupported = any(not e.legacy_compatible or e.impulse.mechanical.status != 'complete'
+                          or e.approximate for e in loaded.events)
         if unsupported:
             legacy = replace(legacy, confidence=CONFIDENCE_LOW,
                 systemic=replace(legacy.systemic,z=None,band='unknown',recovery_hours=None),

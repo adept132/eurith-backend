@@ -148,3 +148,39 @@ async def test_active_uses_only_new_au_with_muscle_specific_history(monkeypatch)
     # The active progression is AU, whereas the old empty mechanical series is 0.
     assert report.progression.chronic_level>0
     assert set(report.muscular)=={'chest','triceps'}
+
+@pytest.mark.parametrize('mode',['legacy','shadow'])
+@pytest.mark.parametrize('load_mode',['bodyweight','assistance_kg','added_weight','external_weight'])
+async def test_legacy_coverage_is_distinct_from_new_b(monkeypatch,mode,load_mode):
+    from api.services.fatigue import service
+    from api.services.fatigue.core import SetImpulse
+    from api.schemas.exercise_tracking import TrackingSetSnapshot
+    from api.services.exercise_tracking.writes import apply_tracking_update
+    case=deepcopy(G['regional'][-1])
+    s=case['snapshot'] if load_mode!='external_weight' else snapshot()
+    if load_mode!='external_weight':
+        s['profile']['allowed_modes']=['bodyweight','added_weight','assistance_kg']
+        s['result']['load']=({'mode':'assistance_kg','assistance_kg':30} if load_mode=='assistance_kg'
+            else {'mode':'added_weight','weight_kg':0} if load_mode=='added_weight' else {'mode':'bodyweight'})
+        # Assignment is immaterial to recovery; avoid pairing another load's goal.
+        s['target']=None
+    record=row(performance_snapshot=None,performance_revision=0,
+        analytics_snapshot={'body_mass':case['body_mass']},analytics_load_snapshot=case['load_context'])
+    apply_tracking_update(record,TrackingSetSnapshot.model_validate(s),0)
+    async def ref(*args):return None
+    monkeypatch.setattr('api.services.fatigue.regional_repository.get_or_capture_reference',ref)
+    loaded=await load([record])
+    assert loaded.events[0].impulse.mechanical.status=='complete'
+    async def old(*args):return service._Loaded(impulses=[SetImpulse(NOW-timedelta(days=20),100,10,2,'chest',(),2)],total=1,total_sessions=1,labeled=1)
+    async def new(*args,**kw):return loaded
+    monkeypatch.setattr(service,'_load',old);monkeypatch.setattr(service,'load_tracking_events',new)
+    monkeypatch.setenv('P111_FATIGUE_MODE',mode)
+    report=await service.compute_readiness(None,1,NOW)
+    if load_mode=='external_weight':
+        assert report.systemic.band!='unknown'
+        assert report.systemic.recovery_hours==0.
+    else:
+        assert report.systemic.band=='unknown'
+        assert report.systemic.recovery_hours is None
+        assert report.mechanical.recovery_hours is None
+        assert all(m.recovery_hours is None for m in report.muscular.values())
