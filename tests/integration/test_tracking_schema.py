@@ -26,6 +26,15 @@ def sql(statement):
 
 
 def migrate(*args):
+    # Validate before Alembic can import connection configuration or connect.
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        raise ValueError("Explicit isolated test database required")
+    u = make_url(url)
+    if (u.host not in {"localhost", "127.0.0.1", "::1"}
+            or not (u.database or "").startswith("eurith_p111_test")
+            or os.environ.get("DATABASE_URL") != url):
+        raise ValueError("Explicit isolated local test database required")
     subprocess.run([sys.executable, "-m", "alembic", *args], check=True, capture_output=True)
 
 
@@ -67,3 +76,22 @@ def test_constraints_and_empty_downgrade():
     migrate("downgrade", "20261015_02")
     assert sql("SELECT version_num FROM alembic_version") == [("20261015_02",)]
     migrate("upgrade", "head")
+
+
+def test_migration_guard_prevents_subprocess(monkeypatch):
+    import pytest
+    calls = []
+    monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: calls.append(args))
+    for url in [None, "postgresql+asyncpg://localhost/ordinary", "postgresql+asyncpg://remote.invalid/eurith_p111_test_guard"]:
+        if url is None:
+            monkeypatch.delenv("TEST_DATABASE_URL", raising=False)
+        else:
+            monkeypatch.setenv("TEST_DATABASE_URL", url)
+        monkeypatch.setenv("DATABASE_URL", url or "postgresql+asyncpg://localhost/ordinary")
+        with pytest.raises(ValueError):
+            migrate("upgrade", "head")
+    monkeypatch.setenv("TEST_DATABASE_URL", "postgresql+asyncpg://localhost/eurith_p111_test_guard")
+    monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://localhost/ordinary")
+    with pytest.raises(ValueError):
+        migrate("upgrade", "head")
+    assert calls == []
