@@ -47,6 +47,12 @@ def plan_metric_positions(ctx: MetricContext) -> MetricPrescription:
     loads = tuple(l for l in (*ctx.equipment.loads, *available_loads(ctx.profile, ctx.equipment.inventory))
                   if l.mode in ctx.profile.allowed_modes)
 
+    def available(load):
+        return load.band is None or any(
+            l.band and l.band.band_id == load.band.band_id and l.band.set_id == load.band.set_id
+            for l in loads
+        )
+
     def position(ordinal):
         facts = sorted((f for f in ctx.history if f.working_ordinal == ordinal and not f.anomalous), key=lambda f: f.at)
         context_probe = TrackingSetSnapshot(schema_version=1, profile=ctx.profile,
@@ -56,36 +62,45 @@ def plan_metric_positions(ctx: MetricContext) -> MetricPrescription:
         target = ctx.retained_targets.get(ordinal)
         if target is None:
             target = next((f.snapshot.target for f in reversed(candidates)
-                           if f.snapshot.target is not None), None)
+                           if f.snapshot.target is not None and available(f.snapshot.target.load)
+                           and recommendation_compatible(f.snapshot, context_probe.model_copy(
+                               update={'target': f.snapshot.target}), orders)), None)
 
         def answer(t, reason, misses=0):
             return MetricSetRecommendation(working_ordinal=ordinal, target=t, reason_code=reason, misses=misses)
 
         if target is None:
-            return answer(None, 'context_changed' if facts and not candidates else 'no_basis')
+            had_target = any(f.snapshot.target is not None for f in candidates)
+            return answer(None, 'context_changed' if facts and (not candidates or had_target) else 'no_basis')
         probe = TrackingSetSnapshot(schema_version=1, profile=ctx.profile, equipment_context=ctx.equipment.context,
                                     target=target, result=TrackingResult(state='pending'))
         compatible = [f for f in candidates if recommendation_compatible(f.snapshot, probe, orders)]
         # A retained manual assignment is an explicit basis; range defaults are not.
         if not compatible and ordinal not in ctx.retained_targets:
             return answer(None, 'context_changed' if facts else 'no_basis')
-        if target.load.band and not any(l.band and l.band.band_id == target.load.band.band_id
-                                        and l.band.set_id == target.load.band.set_id for l in loads):
+        if not available(target.load):
             return answer(None, 'context_changed')
         misses, reason, direction = 0, 'no_available_step', 0
         for fact in candidates:
             s = fact.snapshot
-            if s.target is None or _fingerprint(s.target) != _fingerprint(target):
+            if s.target is None:
+                continue
+            # Unavailable/foreign equipment does not replace this physical basis.
+            if s.target is not None and (not available(s.target.load) or
+                    compare_tracking_load(s.target.load, target.load, orders) == 'incomparable'):
+                continue
+            if _fingerprint(s.target) != _fingerprint(target):
                 misses, reason, direction = 0, 'no_available_step', 0
                 continue
             if s.result.state != 'performed':
                 continue
             if not recommendation_compatible(s, probe, orders):
-                misses, reason, direction = 0, 'context_changed', 0
+                if misses < 2:
+                    reason, direction = 'context_changed', 0
                 continue
             goal = evaluate_goal(s)
             if goal.status == 'unknown':
-                if goal.reason_code == 'load_mismatch':
+                if goal.reason_code == 'load_mismatch' and misses < 2:
                     reason, direction = 'context_changed', 0
                 continue
             if goal.status == 'met':
@@ -98,7 +113,8 @@ def plan_metric_positions(ctx: MetricContext) -> MetricPrescription:
                 misses += 1
                 reason, direction = 'first_miss', 0
                 if misses >= 2:
-                    misses, direction = 0, -1
+                    # Keep the threshold latched until this assignment changes or succeeds.
+                    misses, direction = 2, -1
         if not direction:
             return answer(target, reason, misses)
         r = ctx.range
