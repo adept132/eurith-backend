@@ -53,15 +53,15 @@ async def build_metric_context(db, exercise, owner_id, history_batch=None):
         {row.set_id:row.default_bring for row in defaults_rows}, overrides)
         if any(mode in ('band_assistance','band_resistance') for mode in profile.allowed_modes) else ())
     if context.gym_profile_id is None and any(mode in ('band_assistance','band_resistance') for mode in profile.allowed_modes):
-        from api.services.exercise_tracking.current_equipment import assemble_tracking_defaults
-        current = assemble_tracking_defaults(exercise.exercise, None, bands)
+        from api.services.exercise_tracking.current_equipment import assemble_current_tracking_defaults
+        current = await assemble_current_tracking_defaults(db, exercise.exercise, None, bands)
         band_loads = [load for load in current['equipment']['loads'] if load.get('band')]
         equipment = equipment.model_copy(update={'loads': tuple(load for load in equipment.loads if load.band is None) +
             tuple(TrackingLoad.model_validate(load) for load in band_loads)})
     # Refresh only the new session context; the confirmed template remains immutable.
     # Current stock and availability are authoritative over a saved generator snapshot.
     if context.gym_profile_id is not None:
-        from api.services.exercise_tracking.current_equipment import assemble_tracking_defaults
+        from api.services.exercise_tracking.current_equipment import assemble_current_tracking_defaults
         from api.services.bands import list_band_sets, resolve_available_bands
         from api.services.models import BandAvailabilityDefault
         gym = await owned_gym(db, owner_id, context.gym_profile_id)
@@ -72,7 +72,7 @@ async def build_metric_context(db, exercise, owner_id, history_batch=None):
             raise HTTPException(404, 'Setup not found')
         previous = dict(defaults)
         manual_targets = previous.pop('manual_targets', {})
-        fresh = assemble_tracking_defaults(exercise.exercise, gym, bands, previous, setup)
+        fresh = await assemble_current_tracking_defaults(db, exercise.exercise, gym, bands, previous, setup)
         defaults = {**fresh, 'manual_targets': manual_targets}
         equipment = MetricEquipment.model_validate(fresh['equipment'])
         context = equipment.context

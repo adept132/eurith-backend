@@ -60,7 +60,7 @@ def test_unknown_dose_and_empty_sled():
     assert unknown_duration.upper_open
     assert calc(snapshot('steps',30,0,'plates_only')).value_cu is None
 
-def test_reference_is_not_current_goal_or_latest_body_mass():
+def test_reference_ignores_current_goal_and_rejects_future_capture():
     s=snapshot();o=calc(s,reference(20))
     changed=s.model_copy(update={'target':s.target.model_copy(update={'value':90})})
     assert calc(changed,reference(20))==o

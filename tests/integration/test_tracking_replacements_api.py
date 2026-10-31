@@ -68,6 +68,7 @@ async def test_synced_empty_replacement_rebuilds_and_reloads(client,fresh_exerci
     from tests.integration.test_machine_mode_sync import snapshot
     from uuid import uuid4
     monkeypatch.setenv('P111_TRACKING_ENABLED','1')
+    monkeypatch.setenv('P111_ACCEPT_TRACKING_V1','1')
     profile=dict(schema_version=1,metric='seconds',load_family='bodyweight',allowed_modes=['bodyweight'],weight_basis='none',execution_kind='static',regional_profile=dict(known=False,regions={},source='test',revision=1),source='test',revision=1)
     fresh_exercise.tracking_profile=profile
     other=Exercise(app_user_id=fresh_exercise.app_user_id,source="custom",name=uuid4().hex,category='isolation',difficulty='beginner',main_muscle_group=fresh_exercise.main_muscle_group,equipment_needed=[],tracking_profile={**profile,'metric':'reps','execution_kind':'dynamic'})

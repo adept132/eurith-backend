@@ -57,7 +57,7 @@ def test_upgrade_preserves_legacy_rows():
 def test_double_upgrade_has_single_head():
     migrate("upgrade", "head")
     migrate("upgrade", "head")
-    assert sql("SELECT version_num FROM alembic_version") == [("20261031_04",)]
+    assert sql("SELECT version_num FROM alembic_version") == [("20261031_05",)]
 
 
 def test_constraints_and_retained_additive_schema():
@@ -73,11 +73,12 @@ def test_constraints_and_retained_additive_schema():
     sql("DELETE FROM workout_sessions WHERE id=991111")
     sql("DELETE FROM exercises WHERE id=991111")
     sql("DELETE FROM app_users WHERE id=991111")
+    assert sql("SELECT data_type,is_nullable FROM information_schema.columns WHERE table_name='exercise_equipment_preferences' AND column_name='added_loads'") == [('jsonb','YES')]
     # Routines/finite scales explicitly retain their columns on rollback.
     # Production rollback disables writers; migration acceptance never performs
     # a fictitious downgrade/re-upgrade across those retained columns.
     migrate("upgrade", "head")
-    assert sql("SELECT version_num FROM alembic_version") == [("20261031_04",)]
+    assert sql("SELECT version_num FROM alembic_version") == [("20261031_05",)]
 
 
 def test_migration_guard_prevents_subprocess(monkeypatch):

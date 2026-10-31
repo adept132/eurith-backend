@@ -42,13 +42,43 @@ def require_tracking_creation():
         raise TrackingWriteConflict('tracking_disabled')
 
 
-def apply_tracking_defaults(target, payload):
+async def validate_tracking_defaults_owner(db, value, exercise_id, owner_id):
+    """Transported defaults are context-bearing data even when creation is off."""
+    if not value:
+        return
+    from api.schemas.tracking_configuration import TrackingConfiguration
+    from api.services.models import GymProfile, GymExerciseSetup
+    from api.services.bands import validate_band_snapshot
+    config = TrackingConfiguration.model_validate(value)
+    with db.no_autoflush:
+        if config.equipment:
+            context = config.equipment.context
+            if context.gym_profile_id is not None:
+                gym = await db.scalar(select(GymProfile).where(GymProfile.id == context.gym_profile_id,
+                    GymProfile.app_user_id == owner_id))
+                if gym is None:
+                    raise HTTPException(404, 'Gym not found')
+            if context.setup_id is not None:
+                setup = await db.scalar(select(GymExerciseSetup).join(GymProfile, GymProfile.id == GymExerciseSetup.gym_id)
+                    .where(GymExerciseSetup.id == context.setup_id, GymProfile.app_user_id == owner_id,
+                        GymExerciseSetup.exercise_id == exercise_id))
+                if setup is None or setup.gym_id != context.gym_profile_id or setup.load_mode != context.load_mode:
+                    raise HTTPException(404, 'Setup not found')
+        loads = list(config.equipment.loads if config.equipment else [])
+        loads.extend(target.load for target in [*config.retained_targets.values(), *config.manual_targets.values()])
+        for load in loads:
+            if load.band:
+                await validate_band_snapshot(db, owner_id, load.band)
+
+
+def apply_tracking_defaults(target, payload, *, sync=False):
     """Tracking configuration is governed by its own rollout, not P1-08."""
     if 'tracking_defaults' not in payload.model_fields_set:
         return
     value = payload.tracking_defaults
     if value != target.tracking_defaults and value is not None:
-        require_tracking_creation()
+        if not enabled('P111_ACCEPT_TRACKING_V1' if sync else 'P111_TRACKING_ENABLED'):
+            raise TrackingWriteConflict('tracking_disabled')
     target.tracking_defaults = deepcopy(value)
 
 

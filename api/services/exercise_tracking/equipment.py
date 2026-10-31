@@ -15,6 +15,16 @@ def tracking_eligibility(profile, gym, setups=(), available_bands=()):
 
 def available_loads(profile, context) -> tuple[TrackingLoad, ...]:
     modes = _get(profile, 'allowed_modes', ())
+    if _get(profile, 'weight_basis') == 'body_components' and 'added_weight' in modes:
+        import math
+        weights = set()
+        for item in _get(context, 'added_loads', ()) or ():
+            weight, unit = _get(item, 'weight'), _get(item, 'unit')
+            if type(weight) in (int, float) and math.isfinite(weight) and weight > 0 and unit in {'kg', 'lb'}:
+                kg = round(weight * (0.45359237 if unit == 'lb' else 1), 8)
+                if kg > 0:
+                    weights.add(kg)
+        return tuple(TrackingLoad(mode='added_weight', weight_kg=w) for w in sorted(weights))
     if _get(profile, 'weight_basis') == 'per_implement':
         codes = {_get(i, 'code') for g in requirement_groups(profile) for i in g}
         count = _get(profile, 'implement_count', 1) or 1

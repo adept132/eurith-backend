@@ -68,3 +68,21 @@ def test_machine_category_needs_available_setup_and_band_needs_physical_member()
 def test_duplicate_stock_rows_combine_only_matching_weights():
     stocks=[{'code':'dumbbell','weight':24,'count':1,'unit':'kg'}]*2
     assert [x.weight_kg for x in available_loads(profile(), {'implements':stocks})] == [24]
+
+
+def test_added_loads_only_explicit_supported_finite_stock():
+    body=dict(weight_basis='body_components',allowed_modes=['bodyweight','added_weight'])
+    stock={'added_loads':[{'weight':10,'unit':'lb'},{'weight':4.5359237,'unit':'kg'},{'weight':5,'unit':'kg'},{'weight':float('nan'),'unit':'kg'},{'weight':-1,'unit':'kg'}]}
+    assert [load.weight_kg for load in available_loads(body,stock)]==[4.5359237,5]
+    assert available_loads(body,{'discs':[{'weight':5,'count':2,'unit':'kg'}]})==()
+    assert available_loads(dict(body,allowed_modes=['assistance_kg']),stock)==()
+
+
+def test_body_components_physical_key_matches_mobile_nullable_count():
+    from types import SimpleNamespace
+    from api.services.exercise_catalog_tracking import load_tracking_catalog
+    from api.services.exercise_tracking.current_equipment import assemble_tracking_defaults
+    profile = next(c.profile.model_dump(mode='json') for c in load_tracking_catalog() if c.catalog_key == 'pullup')
+    assert profile['implement_count'] is None
+    defaults = assemble_tracking_defaults(SimpleNamespace(tracking_profile=profile))
+    assert defaults['equipment']['context']['physical_key'] == 'portable:pullup_bar:body_components:1'

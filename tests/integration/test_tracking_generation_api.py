@@ -246,3 +246,72 @@ async def test_portable_band_current_session_overrides_without_gym(client,db,tes
     assert [l.band.band_id for l in ctx.equipment.loads]==[bid]
     assert defaults==saved
     await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_confirmed_added_loads_api_assembly_dispatch(client, db, test_user, fresh_exercise):
+    from api.services.models import GymProfile
+    from api.services.exercise_tracking.current_equipment import assemble_current_tracking_defaults, assemble_tracking_defaults
+    from api.services.exercise_catalog_tracking import load_tracking_catalog
+    from api.services.progression.metric_types import MetricContext
+    from api.services.progression.dispatch import plan_tracking_exercise
+    from api.services.bands import list_band_sets
+    from tests.test_tracking_dispatch import legacy
+    import json
+    from pathlib import Path
+    from copy import deepcopy
+    gym_id=uuid.uuid4()
+    response=await client.put(f'/gym-profiles/{gym_id}',json=dict(name='Confirmed additional loads',equipment=['pullup_bar'],expected_revision=0))
+    assert response.status_code==200,response.text
+    profile=next(c.profile.model_dump(mode='json') for c in load_tracking_catalog() if c.catalog_key=='pullup')
+    fresh_exercise.tracking_profile=profile;await db.commit()
+    gym=await db.get(GymProfile,gym_id)
+    physical='portable:pullup_bar:body_components:1'  # Actual mobile editor key, including nullable count fallback.
+    assert assemble_tracking_defaults(fresh_exercise,gym)['equipment']['context']['physical_key']==physical
+    path=f'/gym-profiles/{gym_id}/equipment-preferences/user/{fresh_exercise.id}'
+    payload=dict(id=str(uuid.uuid4()),context_key='p111-added:'+physical,selected_bar=None,selected_collar_id=None,expected_revision=0,
+        added_loads=[{'weight':5,'unit':'kg'},{'weight':10,'unit':'kg'},{'weight':5,'unit':'kg'}])
+    response=await client.put(path,json=payload)
+    assert response.status_code==200,response.text
+    assert response.json()['added_loads']==[{'weight':5.0,'unit':'kg'},{'weight':10.0,'unit':'kg'}]
+    db.expire_all();gym=await db.get(GymProfile,gym_id);await db.refresh(fresh_exercise)
+    band_set_id,band_id=uuid.uuid4(),uuid.uuid4()
+    band_response=await client.put('/bands/sets',json=dict(id=str(band_set_id),name='Personal pullup band',ownership='personal',expected_revision=0,
+        bands=[dict(id=str(band_id),label='Light',position=0)]))
+    assert band_response.status_code==200,band_response.text
+    bands=await list_band_sets(db,test_user.id)
+    defaults=await assemble_current_tracking_defaults(db,fresh_exercise,gym,bands)
+    band_load=next(load for load in defaults['equipment']['loads'] if load['mode']=='band_assistance')
+    cases=json.loads((Path(__file__).parents[1]/'fixtures/p111_tracking_golden.json').read_text())['progression']
+    for current,expected in [(band_load,{'mode':'bodyweight'}),({'mode':'bodyweight'},{'mode':'added_weight','weight_kg':5}),({'mode':'added_weight','weight_kg':5},{'mode':'added_weight','weight_kg':10})]:
+        ctx=deepcopy(next(c['context'] for c in cases if c['name']=='bw_to_added'))
+        ctx['profile']=profile;ctx['range']={'minimum':6,'maximum':12,'increment':1};ctx['equipment']=deepcopy(defaults['equipment'])
+        ctx['equipment'].pop('inventory')
+        ctx['orders']=[dict(set_id=str(band_set_id),revision=1,band_ids=[str(band_id)])]
+        for fact in ctx['history']:
+            fact['snapshot']['profile']=profile;fact['snapshot']['equipment_context']=defaults['equipment']['context']
+            fact['snapshot']['target'].update(metric='reps',value=12,load=current)
+            fact['snapshot']['result'].update(actual_reps=12,actual_seconds=None,load=current,goal_met=True)
+        result=plan_tracking_exercise(legacy(),MetricContext.model_validate(ctx),None)
+        assert result.sets[0].target.load.model_dump(mode='json',exclude_none=True)==expected
+        assert result.sets[0].target.value==6
+    # Personal bands and their history remain compatible at another place; added stock is current-place only.
+    other_gym_id=uuid.uuid4()
+    assert (await client.put(f'/gym-profiles/{other_gym_id}',json=dict(name='Other bar',equipment=['pullup_bar'],expected_revision=0))).status_code==200
+    other_gym=await db.get(GymProfile,other_gym_id)
+    elsewhere=await assemble_current_tracking_defaults(db,fresh_exercise,other_gym,bands)
+    assert not any(load['mode']=='added_weight' for load in elsewhere['equipment']['loads'])
+    ctx['equipment']=deepcopy(elsewhere['equipment']);ctx['equipment'].pop('inventory')
+    for fact in ctx['history']:
+        fact['snapshot']['target']['load']=band_load
+        fact['snapshot']['result']['load']=band_load
+    assert plan_tracking_exercise(legacy(),MetricContext.model_validate(ctx),None).sets[0].target.load.mode=='bodyweight'
+    # Same profile is insufficient: a different exercise has no confirmed stock.
+    other=NS(id=fresh_exercise.id+999,app_user_id=fresh_exercise.app_user_id,tracking_profile=profile)
+    assert (await assemble_current_tracking_defaults(db,other,gym))['equipment']['loads']==[{'mode':'bodyweight'}]
+    omitted=await client.put(path,json={k:v for k,v in dict(payload,expected_revision=1).items() if k!='added_loads'})
+    assert omitted.status_code==200 and omitted.json()['added_loads']==response.json()['added_loads']
+    cleared=await client.put(path,json=dict(payload,expected_revision=omitted.json()['revision'],added_loads=[]))
+    assert cleared.status_code==200,cleared.text
+    db.expire_all();gym=await db.get(GymProfile,gym_id);await db.refresh(fresh_exercise)
+    assert (await assemble_current_tracking_defaults(db,fresh_exercise,gym))['equipment']['loads']==[{'mode':'bodyweight'}]

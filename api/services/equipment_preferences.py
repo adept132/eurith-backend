@@ -46,7 +46,8 @@ def _key(app_user_id: int, gym_id: UUID, source: str, exercise_id: int, context_
 
 def _same_values(current: ExerciseEquipmentPreference, payload: EquipmentPreferencePayload) -> bool:
     bar = payload.selected_bar.model_dump(mode="json") if payload.selected_bar else None
-    return current.selected_bar == bar and current.selected_collar_id == payload.selected_collar_id
+    return (current.selected_bar == bar and current.selected_collar_id == payload.selected_collar_id
+        and ('added_loads' not in payload.model_fields_set or current.added_loads == payload.model_dump(mode='json')['added_loads']))
 
 
 def _validate_inventory(gym: GymProfile, payload: EquipmentPreferencePayload) -> None:
@@ -135,6 +136,8 @@ async def put_equipment_preference(
         current.selected_bar = bar
         current.selected_collar_id = payload.selected_collar_id
         current.revision += 1
+    if 'added_loads' in payload.model_fields_set:
+        current.added_loads = payload.model_dump(mode='json')['added_loads']
     try:
         await session.commit()
     except IntegrityError as error:

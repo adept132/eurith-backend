@@ -465,6 +465,7 @@ class ExerciseEquipmentPreference(Base):
     exercise_source: Mapped[str] = mapped_column(String(10), nullable=False)
     exercise_id: Mapped[int] = mapped_column(Integer, nullable=False)
     context_key: Mapped[str] = mapped_column(String(512), nullable=False)
+    added_loads: Mapped[Optional[list]] = mapped_column(JSONB(none_as_null=True), nullable=True)
     selected_bar: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True), nullable=True)
     # Collar identity belongs to a JSON inventory, not a relational foreign key.
     # Keeping the choice after removal lets callers require explicit re-selection.

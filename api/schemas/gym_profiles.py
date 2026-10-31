@@ -19,6 +19,16 @@ _EQUIPMENT_CODES = CANONICAL | {"plate", "ab_roller", "box", "exercise_ball"}
 class _Schema(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    @field_validator('added_loads', check_fields=False)
+    @classmethod
+    def canonical_added_loads(cls, values):
+        if values is None:
+            return None
+        weights = {round(v.weight * (0.45359237 if v.unit == 'lb' else 1), 8) for v in values}
+        if any(w <= 0 for w in weights):
+            raise ValueError('additional loads must remain positive in kg')
+        return [AddedLoad(weight=w, unit='kg') for w in sorted(weights)]
+
     @field_validator('load_values', mode='before', check_fields=False)
     @classmethod
     def finite_scale(cls, value):
@@ -43,6 +53,11 @@ class ImplementStock(WeightedCount):
     code: Literal['dumbbell', 'kettlebell']
 
 
+class AddedLoad(_Schema):
+    weight: float = Field(gt=0, allow_inf_nan=False)
+    unit: WeightUnit
+
+
 class SelectedBar(_Schema):
     weight: float = Field(gt=0, allow_inf_nan=False)
     unit: WeightUnit
@@ -51,6 +66,7 @@ class SelectedBar(_Schema):
 class EquipmentPreferencePayload(_Schema):
     id: UUID
     context_key: str = Field(min_length=1, max_length=512)
+    added_loads: list[AddedLoad] | None = None
     selected_bar: SelectedBar | None
     selected_collar_id: UUID | None
     expected_revision: int = Field(ge=0)
@@ -69,6 +85,7 @@ class EquipmentPreferenceView(_Schema):
     exercise_source: ExerciseSource
     exercise_id: int = Field(gt=0)
     context_key: str = Field(min_length=1, max_length=512)
+    added_loads: list[AddedLoad] | None = None
     selected_bar: SelectedBar | None
     selected_collar_id: UUID | None
     revision: int = Field(ge=1)

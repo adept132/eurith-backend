@@ -1635,7 +1635,7 @@ async def confirm_generated_plan(request: ConfirmPlanRequest,
 
 
 async def _assemble_tracking_days(db, days, pool, gym, bands):
-    from api.services.exercise_tracking.current_equipment import assemble_tracking_defaults
+    from api.services.exercise_tracking.current_equipment import assemble_current_tracking_defaults
     by_id = {ex.id:ex for ex in pool}
     for day in days:
         for row in day.exercises:
@@ -1648,6 +1648,6 @@ async def _assemble_tracking_days(db, days, pool, gym, bands):
                 row.tracking_metric = source.tracking_profile['metric']
                 setup = await db.get(GymExerciseSetup, row.setup_id) if row.setup_id else None
                 previous = row.tracking_prescription if row.tracking_exercise_id == source.id else None
-                row.tracking_prescription = assemble_tracking_defaults(source, gym, bands, previous, setup)
+                row.tracking_prescription = await assemble_current_tracking_defaults(db, source, gym, bands, previous, setup)
                 row.tracking_exercise_id = source.id
     return days

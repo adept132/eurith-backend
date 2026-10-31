@@ -16,7 +16,13 @@ class Stock(Model):
     code: str | None = None
 
 
+class AddedLoad(Model):
+    weight: float = Field(gt=0)
+    unit: Literal['kg', 'lb']
+
+
 class Inventory(Model):
+    added_loads: list[AddedLoad] = Field(default_factory=list)
     implements: list[Stock] = Field(default_factory=list)
     plates: list[Stock] = Field(default_factory=list)
     discs: list[Stock] = Field(default_factory=list)

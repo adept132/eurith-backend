@@ -1,5 +1,5 @@
 from __future__ import annotations
-from api.services.exercise_tracking.writes import apply_tracking_payload, apply_tracking_defaults
+from api.services.exercise_tracking.writes import apply_tracking_payload, apply_tracking_defaults, validate_tracking_defaults_owner
 
 from api.services.analytics.writes import apply_field, apply_set_context, apply_session_context, fingerprint, json_value
 from api.services.analytics.state import mark_dirty
@@ -425,7 +425,8 @@ async def _apply_snapshot(
                 and json_value(ex_snap.analytics_load_defaults) != exercise.analytics_load_defaults):
             raise HTTPException(409, {'error': 'history_revision_required'})
         apply_field(exercise, ex_snap, "analytics_load_defaults")
-        apply_tracking_defaults(exercise, ex_snap)
+        await validate_tracking_defaults_owner(db, ex_snap.tracking_defaults, exercise.exercise_id, app_user_id)
+        apply_tracking_defaults(exercise, ex_snap, sync=True)
         if "warmup_group" in ex_snap.model_fields_set:
             exercise.warmup_group = snapshot_json(ex_snap.warmup_group)
         previous_mode = exercise.active_load_mode

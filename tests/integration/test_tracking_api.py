@@ -9,6 +9,25 @@ from tests.integration.test_machine_mode_sync import snapshot
 pytestmark = pytest.mark.asyncio
 
 
+async def test_full_offline_defaults_drain_during_rollback(client, seeded_history, monkeypatch):
+    monkeypatch.setenv('P111_TRACKING_ENABLED', 'false')
+    body = snapshot(seeded_history.id, sets=[{'client_uuid': str(uuid4()), 'set_number': 1,
+        'performance_snapshot': sample(), 'expected_performance_revision': 0}])
+    defaults = {'range': {'minimum': 20, 'maximum': 60, 'increment': 5}}
+    body['exercises'][0]['tracking_defaults'] = defaults
+    first = await client.post('/sync/workouts', json=body)
+    assert first.status_code == 200, first.text
+    replay = await client.post('/sync/workouts', json=body)
+    assert replay.status_code == 200, replay.text
+    assert replay.json()['workout']['exercises'][0]['tracking_defaults'] == defaults
+    assert replay.json()['workout']['exercises'][0]['sets'][0]['performance_revision'] == 1
+    monkeypatch.setenv('P111_ACCEPT_TRACKING_V1', 'false')
+    body['client_uuid'] = str(uuid4())
+    body['exercises'][0]['client_uuid'] = str(uuid4())
+    body['exercises'][0]['sets'][0]['client_uuid'] = str(uuid4())
+    assert (await client.post('/sync/workouts', json=body)).status_code == 409
+
+
 @pytest.fixture(autouse=True)
 def tracking_on(monkeypatch):
     monkeypatch.setenv('P111_TRACKING_ENABLED', 'true')
@@ -238,3 +257,36 @@ async def test_native_combinations_rejected_across_write_paths(client, seeded_hi
     draft['exercises'][0]['sets'][0].pop('performance_snapshot')
     denied_legacy = await client.patch(f"/workouts/{workout['id']}/history", json=draft)
     assert denied_legacy.status_code == 422, denied_legacy.text
+
+
+@pytest.mark.parametrize('metric', ['seconds','steps','reps'])
+async def test_saved_structural_role_sync_http_reload(client, db, seeded_history, metric):
+    value=sample();value['profile']['metric']=value['target']['metric']=metric
+    if metric=='reps': value['result'].update(actual_reps=30,actual_seconds=None)
+    body=snapshot(seeded_history.id,sets=[{'client_uuid':str(uuid4()),'set_number':1,'performance_snapshot':value,'expected_performance_revision':0}])
+    first=await client.post('/sync/workouts',json=body);assert first.status_code==200,first.text
+    workout=first.json()['workout'];row=workout['exercises'][0]['sets'][0]
+    body['base_version']=first.json()['sync_version']
+    body['exercises'][0]['sets'][0].update(set_type='warmup',expected_performance_revision=1)
+    response=await client.post('/sync/workouts',json=body);assert response.status_code==200,response.text
+    reloaded=await client.get(f"/workouts/{workout['id']}");assert reloaded.status_code==200
+    assert reloaded.json()['exercises'][0]['sets'][0]['set_type']=='warmup'
+    patch={'set_type':'normal',**({'is_max_reps':True} if metric=='reps' else {})}
+    restored=await client.patch(f"/workout-session-sets/{row['id']}",json=patch);assert restored.status_code==200,restored.text
+    db.expire_all();saved=await db.get(WorkoutSessionSet,row['id']);assert saved.set_type=='normal'
+    assert saved.performance_snapshot==row['performance_snapshot']
+    assert bool(saved.is_max_reps)==(metric=='reps')
+
+
+async def test_rollback_defaults_ownership_checked_before_disabled_gate(client, db, seeded_history, monkeypatch):
+    from api.services.models import AppUser, GymProfile
+    stranger=AppUser(firebase_uid=f'final-default-{uuid4()}',email=f'{uuid4()}@example.invalid')
+    db.add(stranger);await db.flush()
+    gym=GymProfile(id=uuid4(),app_user_id=stranger.id,name='Foreign',equipment=[],bars=[],discs=[],steps=[])
+    db.add(gym);await db.commit()
+    monkeypatch.setenv('P111_TRACKING_ENABLED','false');monkeypatch.setenv('P111_ACCEPT_TRACKING_V1','false')
+    body=snapshot(seeded_history.id,sets=[])
+    body['exercises'][0]['tracking_defaults']={'equipment':{'context':{'physical_key':'pullup','gym_profile_id':str(gym.id)}}}
+    response=await client.post('/sync/workouts',json=body)
+    assert response.status_code==404,response.text
+    await db.delete(stranger);await db.commit()

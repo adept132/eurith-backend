@@ -131,7 +131,7 @@ def _equipment_preference_view(row: ExerciseEquipmentPreference) -> EquipmentPre
     return EquipmentPreferenceView(
         id=row.id, gym_id=row.gym_id, exercise_source=row.exercise_source,
         exercise_id=row.exercise_id, context_key=row.context_key,
-        selected_bar=row.selected_bar, selected_collar_id=row.selected_collar_id,
+        added_loads=row.added_loads, selected_bar=row.selected_bar, selected_collar_id=row.selected_collar_id,
         revision=row.revision,
     )
 

@@ -71,14 +71,14 @@ async def replacement_prescription(db,row,workout,owner_id,environment):
     from api.services.progression import repository as repo
     from api.services.progression.engine import plan_exercise
     from api.services.progression.resolve import override_for
-    from api.services.exercise_tracking.current_equipment import assemble_tracking_defaults
+    from api.services.exercise_tracking.current_equipment import assemble_current_tracking_defaults
     from api.services.calculate_exercise_recommendation import calculate_exercise_recommendations
     profile,settings,gym,setups,bands=environment
     _,setup=replacement_eligibility(row.exercise,settings,gym,setups,bands)
     for field in ('prescription','live_prescription','tracking_defaults','analytics_load_defaults','active_load_mode','active_setup_id','recommended_weight','recommended_rep_min','recommended_rep_max','recommended_rir','warmup_group'):
         setattr(row,field,None)
     if row.exercise.tracking_profile:
-        row.tracking_defaults=assemble_tracking_defaults(row.exercise,gym,bands,setup=setup)
+        row.tracking_defaults=await assemble_current_tracking_defaults(db, row.exercise,gym,bands,setup=setup)
     recs=await calculate_exercise_recommendations(db,owner_id,single_exercise_id=row.exercise_id,single_fatigue_tier=row.exercise.fatigue_tier or 2)
     rec=recs[0] if recs else {}
     for field in ('recommended_rir','recommended_rep_min','recommended_rep_max'):
