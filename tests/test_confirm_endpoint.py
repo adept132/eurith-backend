@@ -25,6 +25,12 @@ class FakeSession:
         self._exec += 1
         rows = [self._profile] if self._exec == 1 else []  # 2nd exec: no active UserSplit
         return FakeResult(rows)
+    async def scalars(self, stmt):
+        from api.services.models import Exercise, BandSet
+        if stmt.column_descriptions[0]['entity'] is BandSet:
+            return FakeResult([]).scalars()
+        return FakeResult([Exercise(id=1,name='Жим',main_muscle_group='Грудь',
+            equipment_needed=[],tracking_profile=None)]).scalars()
     def add(self, obj):
         self.added.append(obj)
     async def flush(self):
@@ -44,7 +50,7 @@ def _day():
 
 
 def test_confirm_creates_plans_and_rebinds():
-    profile = SimpleNamespace(experience_level="beginner")
+    profile = SimpleNamespace(experience_level="beginner", settings={})
     sess = FakeSession(profile)
     req = ConfirmPlanRequest(days=[_day()])
     current_user = SimpleNamespace(id=1)
@@ -58,7 +64,7 @@ def test_confirm_creates_plans_and_rebinds():
 
 
 def test_confirm_preserves_prescription_and_never_rewrites_the_past():
-    profile = SimpleNamespace(experience_level="beginner")
+    profile = SimpleNamespace(experience_level="beginner", settings={})
     sess = FakeSession(profile)
     day = _day()
     day.exercises[0].override_reps = "6-8"
@@ -111,7 +117,7 @@ def test_partial_bind_keeps_unrelated_split_plans():
 
 
 def test_confirm_single_day_requires_exactly_one_day():
-    profile = SimpleNamespace(experience_level="beginner")
+    profile = SimpleNamespace(experience_level="beginner", settings={})
     sess = FakeSession(profile)
     req = ConfirmPlanRequest(
         days=[_day(), _day()],

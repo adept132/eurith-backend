@@ -364,8 +364,9 @@ def select_exercises(session_targets, pool, allowed_equipment_keys, prehab_flags
     ]
     if config.use_supersets:
         result = group_supersets(result, rng, max_size=config.max_superset_size)
-        source_by_id = {ex.id: ex for ex in filtered}
-        blocked = {row.superset_group_id for row in result if row.superset_group_id and not superset_eligible(source_by_id[row.exercise_id])}
+        blocked = {row.superset_group_id for row in result if row.superset_group_id
+                   and metadata_by_id[row.exercise_id] is not None
+                   and metadata_by_id[row.exercise_id].superset_policy != 'standard'}
         for row in result:
             if row.superset_group_id in blocked:
                 row.superset_group_id = None

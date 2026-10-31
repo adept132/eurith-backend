@@ -86,8 +86,10 @@ def test_schema_upgrade_and_init_db():
     url = guarded_url()
     asyncio.run(old_schema(url))
     command(url, 'stamp', '20261009_03')
-    command(url, 'upgrade', 'head')
-    command(url, 'upgrade', 'head')
+    # This fixture reconstructs pre-P1-08 metadata only. Newer P1-11 columns
+    # remain present in it and have their own isolated migration acceptance.
+    command(url, 'upgrade', '20261015_02')
+    command(url, 'upgrade', '20261015_02')
     asyncio.run(verify(url))
     env = dict(os.environ, DATABASE_URL=url.render_as_string(hide_password=False))
     result = subprocess.run([sys.executable, '-c',
@@ -97,4 +99,4 @@ def test_schema_upgrade_and_init_db():
         capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     command(url, 'downgrade', '20261009_03')
-    command(url, 'upgrade', 'head')
+    command(url, 'upgrade', '20261015_02')

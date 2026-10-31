@@ -134,3 +134,41 @@ def test_equal_achievement_frontier_keeps_first_set_regardless_uuid(uuids):
     first=tracking_point(row(id=10,workout_id=1,exercise_instance_id=1,set_number=1,set_uuid=uuids[0]))
     second=tracking_point(row(id=20,workout_id=1,exercise_instance_id=1,set_number=2,set_uuid=uuids[1]))
     assert tracking_record_frontier([second,first])==(first,)
+
+
+RECORDS_GOLDEN = json.loads((Path(__file__).parent/'fixtures/p111_records_golden.json').read_text())
+
+def test_numeric_fast_path_matches_all_pairs_including_ties_and_order(monkeypatch):
+    import random
+    from api.services.analytics import tracking_records as module
+    rng=random.Random(22)
+    for mode in ('external_weight','assistance_kg','added_weight','bodyweight'):
+        points=[]
+        for i in range(80):
+            weight=rng.randrange(0,10)
+            load={'mode':mode}
+            if mode=='assistance_kg': load['assistance_kg']=weight
+            elif mode!='bodyweight': load['weight_kg']=weight
+            points.append(point(rng.randrange(1,20),id=i+1,days=rng.randrange(0,5),load=load))
+        fast=tracking_record_history(points,as_of=NOW)
+        with monkeypatch.context() as scoped:
+            scoped.setattr(module,'_numeric_axes',lambda points:None)
+            original=tracking_record_history(points,as_of=NOW)
+        assert fast==original
+
+@pytest.mark.parametrize('case', RECORDS_GOLDEN['cases'], ids=lambda c:c['name'])
+def test_shared_record_expected_cases(case):
+    from api.services.analytics.tracking_records import TrackingRecordPoint
+    from api.schemas.exercise_tracking import TrackingSetSnapshot, TrackingLoad, ResolvedDose
+    points = [TrackingRecordPoint(**{**p,
+        'context':TrackingSetSnapshot.model_validate(p['context']),
+        'load':TrackingLoad.model_validate(p['load']) if p['load'] else None,
+        'dose':ResolvedDose.model_validate(p['dose']),
+        'at':datetime.fromisoformat(p['at'].replace('Z','+00:00')),
+        'chronology':tuple(p.get('chronology',()))}) for p in case['points']]
+    orders={(UUID(o['set_id']),o['order_revision']):tuple(UUID(i) for i in o['band_ids']) for o in case['band_orders']}
+    result=tracking_record_history(points,as_of=datetime.fromisoformat(case['as_of'].replace('Z','+00:00')),orders=orders)
+    assert [p.set_uuid for p in result['frontier']]==case['expectedFrontierIds']
+    for key in ('events','baselines'):
+        assert [p.set_uuid for p in result[key]]==case[key]
+    assert list(result['reasons'])==case['reasons']

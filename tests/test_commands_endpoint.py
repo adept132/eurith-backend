@@ -22,6 +22,7 @@ def test_apply_exclude_via_comment():
                  "superset_group_id": None, "fatigue_tier": 1,
                  "primary_muscle": "Грудь", "secondary_muscle": None},
             ]}
+    pool = [SimpleNamespace(id=e['exercise_id'], name=e['name'], equipment_needed=[], main_muscle_group=e['primary_muscle'], tracking_profile=None) for e in base['exercises']]
     req = ApplyCommandsRequest(base_draft=base, command_log=[], new_comment="убери выпады", context={})
     with patch.object(plans_mod, "_load_commands_context",
                       AsyncMock(return_value=(profile, pool))):
@@ -45,6 +46,7 @@ def test_apply_no_profile_does_not_crash():
                  "superset_group_id": None, "fatigue_tier": 1,
                  "primary_muscle": "Квадрицепсы", "secondary_muscle": None},
             ]}
+    pool = [SimpleNamespace(id=e['exercise_id'], name=e['name'], equipment_needed=[], main_muscle_group=e['primary_muscle'], tracking_profile=None) for e in base['exercises']]
     req = ApplyCommandsRequest(base_draft=base, command_log=[], new_comment="убери выпады", context={})
     with patch.object(plans_mod, "_load_commands_context",
                       AsyncMock(return_value=(None, pool))):
@@ -70,6 +72,7 @@ def test_apply_recomputes_coverage_after_exclude():
                  "superset_group_id": None, "fatigue_tier": 1,
                  "primary_muscle": "Грудь", "secondary_muscle": None},
             ]}
+    pool = [SimpleNamespace(id=e['exercise_id'], name=e['name'], equipment_needed=[], main_muscle_group=e['primary_muscle'], tracking_profile=None) for e in base['exercises']]
     req = ApplyCommandsRequest(base_draft=base, command_log=[], new_comment="убери выпады", context={})
     with patch.object(plans_mod, "_load_commands_context",
                       AsyncMock(return_value=(profile, pool))):
@@ -95,6 +98,7 @@ def test_apply_clarify_on_ambiguous_replace():
                  "superset_group_id": None, "fatigue_tier": 1,
                  "primary_muscle": "Грудь", "secondary_muscle": None},
             ]}
+    pool = [SimpleNamespace(id=e['exercise_id'], name=e['name'], equipment_needed=[], main_muscle_group=e['primary_muscle'], tracking_profile=None) for e in base['exercises']]
     req = ApplyCommandsRequest(base_draft=base, command_log=[],
                                new_comment="замени жим на изоляцию", context={})
     with patch.object(plans_mod, "_load_commands_context",

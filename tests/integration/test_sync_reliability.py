@@ -27,6 +27,9 @@ async def _exercise_id(client) -> int:
     resp = await client.post(
         "/exercises",
         json={
+            "tracking_profile": {"schema_version":1,"metric":"reps","load_family":"external",
+                "allowed_modes":["external_weight"],"weight_basis":"total","execution_kind":"dynamic",
+                "regional_profile":{"known":False,"regions":{},"source":"test","revision":1},"source":"user_confirmed","revision":1},
             "name": f"Тестовое {uuid.uuid4().hex[:8]}",
             "main_muscle_group": "Грудь",
             "client_uuid": uuid.uuid4().hex,

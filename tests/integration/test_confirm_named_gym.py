@@ -135,7 +135,9 @@ async def test_legacy_confirmation_keeps_context_nullable(scenario):
     plan = await s.db.get(WorkoutPlan, result.created_plan_ids[0])
     exercise = (await s.db.execute(select(WorkoutPlanExercise).where(
         WorkoutPlanExercise.plan_id == plan.id))).scalar_one()
-    assert plan.gym_profile_id is None and plan.gym_snapshot is None
+    assert plan.gym_profile_id is None
+    assert set(plan.gym_snapshot) == {'generator_config'}
+    assert plan.gym_snapshot['generator_config']['allowed_tracking_metrics'] == ['reps']
     assert exercise.load_mode is None and exercise.setup_id is None and exercise.load_snapshot is None
 
 

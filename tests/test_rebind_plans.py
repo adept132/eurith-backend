@@ -8,6 +8,7 @@ from api.services.scheduling_engine import SchedulingEngine
 class FakeResult:
     def __init__(self, rows): self._rows = rows
     def scalars(self): return SimpleNamespace(all=lambda: self._rows)
+    def scalar_one(self): return 1  # analytics invalidation RETURNING source_revision
 
 
 class FakeSession:

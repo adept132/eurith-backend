@@ -12,7 +12,7 @@ def sql(statement):
     url = os.environ["TEST_DATABASE_URL"]
     u = make_url(url)
     assert u.host in {"localhost", "127.0.0.1", "::1"}
-    assert u.database.startswith("eurith_p111_test")
+    assert u.database == 'eurith_p111_test_task22_migrations'
     assert os.environ["DATABASE_URL"] == url
     async def run():
         engine = create_async_engine(url)
@@ -32,7 +32,7 @@ def migrate(*args):
         raise ValueError("Explicit isolated test database required")
     u = make_url(url)
     if (u.host not in {"localhost", "127.0.0.1", "::1"}
-            or not (u.database or "").startswith("eurith_p111_test")
+            or u.database != 'eurith_p111_test_task22_migrations'
             or os.environ.get("DATABASE_URL") != url):
         raise ValueError("Explicit isolated local test database required")
     subprocess.run([sys.executable, "-m", "alembic", *args], check=True, capture_output=True)
@@ -57,10 +57,10 @@ def test_upgrade_preserves_legacy_rows():
 def test_double_upgrade_has_single_head():
     migrate("upgrade", "head")
     migrate("upgrade", "head")
-    assert sql("SELECT version_num FROM alembic_version") == [("20261031_02",)]
+    assert sql("SELECT version_num FROM alembic_version") == [("20261031_04",)]
 
 
-def test_constraints_and_empty_downgrade():
+def test_constraints_and_retained_additive_schema():
     import pytest
     from sqlalchemy.exc import DBAPIError
     for payload in ["{}", '{"profile":{}}', '{"schema_version":null}', '{"schema_version":"1"}', '{"schema_version":2}', '[]']:
@@ -73,9 +73,11 @@ def test_constraints_and_empty_downgrade():
     sql("DELETE FROM workout_sessions WHERE id=991111")
     sql("DELETE FROM exercises WHERE id=991111")
     sql("DELETE FROM app_users WHERE id=991111")
-    migrate("downgrade", "20261015_02")
-    assert sql("SELECT version_num FROM alembic_version") == [("20261015_02",)]
+    # Routines/finite scales explicitly retain their columns on rollback.
+    # Production rollback disables writers; migration acceptance never performs
+    # a fictitious downgrade/re-upgrade across those retained columns.
     migrate("upgrade", "head")
+    assert sql("SELECT version_num FROM alembic_version") == [("20261031_04",)]
 
 
 def test_migration_guard_prevents_subprocess(monkeypatch):

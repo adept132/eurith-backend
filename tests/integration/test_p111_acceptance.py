@@ -1,4 +1,4 @@
-"""Task 13 contracts; Task 22 extends this acceptance file."""
+"""Task 13 query budgets and Task 22 real HTTP/DB lifecycle acceptance."""
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 import pytest
@@ -11,6 +11,213 @@ from api.services.analytics.types import AnalyticsQuery
 from api.services.analytics.state import mark_dirty
 from api.services.analytics.rebuild import rebuild_user, active_records
 from tests.test_tracking_records import snapshot
+
+from copy import deepcopy
+from sqlalchemy import select, func
+from api.schemas.exercise_tracking import TrackingSetSnapshot
+from api.services.exercise_tracking.dose import resolve_dose
+from api.services.progression.metric_types import MetricContext
+from api.services.progression.metric_engine import plan_metric_positions
+from api.services.volume.measure import tracking_volume_contribution
+from api.services.fatigue.tracking import tracking_impulse
+from api.services.fatigue.regional import regional_impulse
+from api.services.analytics.tracking import tracking_point
+from api.services.analytics.tracking_records import tracking_record_frontier
+from tests.test_tracking_records import row
+from tests.test_metric_progression import GOLDEN
+from tests.integration.test_machine_mode_sync import snapshot as sync_snapshot
+
+SCENARIOS = [
+    ('new_plank_without_history', 'success'),
+    ('missed_hold', 'two_misses'),
+    ('early_stop_late_stop', 'success'),
+    ('carry', 'steps_40'),
+    ('one_hand', 'success'),
+    ('band_bodyweight_added_weight', 'weak_to_bw'),
+    ('personal_set_elsewhere', 'personal_band_new_gym'),
+    ('empty_sled', 'empty_sled'),
+    ('metric_replacement', 'no_basis'),
+    ('offline', 'success'),
+    ('legacy_plank_reps', 'success'),
+    ('incomplete_mechanics', 'steps_40'),
+]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('name,golden_name', SCENARIOS, ids=[s[0] for s in SCENARIOS])
+async def test_p111_twelve_scenarios(name, golden_name, client, db, seeded_history, monkeypatch):
+    monkeypatch.setenv('P111_TRACKING_ENABLED', 'true')
+    monkeypatch.setenv('P111_ACCEPT_TRACKING_V1', 'true')
+    case = deepcopy(next(c for c in GOLDEN if c['name'] == golden_name))
+    context = case['context']
+    facts = context['history']
+    if name in {'new_plank_without_history','missed_hold','early_stop_late_stop','legacy_plank_reps','offline'}:
+        context['profile'].update(load_family='bodyweight',allowed_modes=['bodyweight'],weight_basis='none')
+        context['equipment']['loads']=[{'mode':'bodyweight'}]
+        for fact in facts:
+            fact['snapshot']['profile']=deepcopy(context['profile'])
+            fact['snapshot']['target']['load']={'mode':'bodyweight'}
+            fact['snapshot']['result']['load']={'mode':'bodyweight'}
+    if name in {'carry','one_hand'}:
+        context=deepcopy(next(c['context'] for c in GOLDEN if c['name']=='steps_40'))
+        facts=context['history']
+        context['profile'].update(weight_basis='per_implement',implement_count=2 if name=='carry' else 1)
+        context['equipment']['loads']=[{'mode':'external_weight','weight_kg':24},{'mode':'external_weight','weight_kg':28}]
+        for fact in facts:
+            fact['snapshot']['profile']=deepcopy(context['profile'])
+            fact['snapshot']['target']['load']['weight_kg']=24
+            fact['snapshot']['result']['load']['weight_kg']=24
+        case['expected'].update(value=20,reason_code='load_up',misses=0)
+    if name in {'band_bodyweight_added_weight','personal_set_elsewhere'}:
+        context['profile']['metric']='reps'
+        context['range']={'minimum':6,'maximum':12,'increment':1}
+        for fact in facts:
+            snap=fact['snapshot'];snap['profile']['metric']='reps'
+            snap['target'].update(metric='reps',value=12)
+            snap['result'].update(actual_reps=12,actual_seconds=None)
+        case['expected']['value']=6
+    if name=='empty_sled':
+        context['profile'].update(metric='steps',weight_basis='plates_only')
+        context['range']={'minimum':20,'maximum':40,'increment':5}
+        for fact in facts:
+            fact['snapshot']['profile']=deepcopy(context['profile'])
+            fact['snapshot']['target']['metric']='steps'
+    submitted = deepcopy(facts[-1]['snapshot'] if facts else snapshot())
+    # Portable personal bands keep their identity; register the actual resource
+    # through HTTP so sync ownership checks are exercised, never mocked away.
+    bands = [f['snapshot']['target']['load']['band'] for f in facts
+             if f['snapshot'].get('target') and f['snapshot']['target']['load'].get('band')]
+    for band in {b['set_id']: b for b in bands}.values():
+        order = next(o for o in context['orders'] if o['set_id'] == band['set_id'])
+        response = await client.put('/bands/sets/' + band['set_id'], json={
+            'id': band['set_id'], 'name': 'Acceptance personal set', 'ownership': 'personal',
+            'expected_revision': 0, 'bands': [dict(id=bid, label='Acceptance band', position=i)
+                for i, bid in enumerate(order['band_ids'])]})
+        assert response.status_code == 200, response.text
+    # Keep historical rows untouched while recording a canonical fact alongside.
+    legacy_before = [(s.id, s.weight, s.reps, s.performance_snapshot) for s in
+        (await db.scalars(select(WorkoutSessionSet))).all()]
+    # Gym IDs in the golden are pure context identities. HTTP uses the portable
+    # physical key with no fabricated foreign gym membership.
+    submitted['equipment_context']['gym_profile_id'] = None
+    submitted['equipment_context']['setup_id'] = None
+    submitted = TrackingSetSnapshot.model_validate(submitted).model_dump(mode='json')
+    uuid = str(uuid4())
+    body = sync_snapshot(seeded_history.id, sets=[dict(client_uuid=uuid, set_number=1,
+        performance_snapshot=submitted, expected_performance_revision=0)])
+    response = await client.post('/sync/workouts', json=body)
+    assert response.status_code == 200, response.text
+    repeated = await client.post('/sync/workouts', json=body)
+    assert repeated.status_code == 200, repeated.text
+    db.expire_all()
+    stored = await db.scalar(select(WorkoutSessionSet).where(WorkoutSessionSet.client_uuid == uuid))
+    duplicate_count = await db.scalar(select(func.count()).select_from(WorkoutSessionSet).where(WorkoutSessionSet.client_uuid == uuid))
+    assert stored.performance_snapshot == submitted and duplicate_count == 1
+    for ident, weight, reps, old_snapshot in legacy_before:
+        old = await db.get(WorkoutSessionSet, ident)
+        assert (old.weight, old.reps, old.performance_snapshot) == (weight, reps, old_snapshot)
+    canonical = TrackingSetSnapshot.model_validate(stored.performance_snapshot)
+    dose = resolve_dose(canonical)
+    volume = tracking_volume_contribution(canonical, 'normal', False, 'chest', ['triceps', 'triceps'])
+    assert volume['chest'].effective == 1 and volume['triceps'].effective == .5
+    impulse = tracking_impulse(canonical, None, 1, {'chest': 1, 'triceps': .5})
+    assert impulse.quality.dose_source == dose.source
+    assert impulse.mechanical.status == 'unavailable'
+    assert impulse.mechanical.value is None
+    regional = regional_impulse(canonical, None, None, None)
+    assert regional and all(r.dose_source == dose.source for r in regional)
+    assert all(not r.profile_known and r.value_cu is None for r in regional)
+    if name=='empty_sled':
+        from api.services.fatigue.regional import RegionalReference
+        from api.schemas.exercise_tracking import RegionalProfile
+        success=deepcopy(submitted)
+        success['target']['value']=30
+        success['result']['goal_met']=True
+        success['profile']['regional_profile']={'known':True,'regions':{'shoulder':1},'source':'catalog','revision':1}
+        success=TrackingSetSnapshot.model_validate(success)
+        ref=RegionalReference(40,'catalog:p1-11-fatigue-v1:sled',datetime.now(timezone.utc),None,'p1-11-fatigue-v1',success.equipment_context.physical_key)
+        shoulder=next(r for r in regional_impulse(success,None,ref,None) if r.region=='shoulder')
+        assert shoulder.value_cu == .5
+        assert canonical.result.load.weight_kg==0 and impulse.systemic_au>0
+    if name=='carry':
+        assert canonical.profile.implement_count==2 and canonical.result.load.weight_kg==24
+        from api.services.fatigue.regional import reference_load_kg
+        assert reference_load_kg(canonical,None)==48
+        assert stored.reps is None  # steps never manufacture scalar tonnage/e1RM
+    if name=='one_hand':
+        assert canonical.profile.implement_count==1 and sum(v.direct for v in volume.values())==1
+    point = tracking_point(row(stored.performance_snapshot))
+    assert point.dose.source == dose.source
+    frontier = tracking_record_frontier([point])
+    assert bool(frontier) == (dose.value is not None)
+    result = plan_metric_positions(MetricContext.model_validate(context)).sets[0]
+    expected = case['expected']
+    assert result.reason_code == expected['reason_code']
+    assert (result.target.value if result.target else None) == expected['value']
+    assert result.misses == expected['misses']
+    if name in {'carry','one_hand'}:
+        assert result.target.load.weight_kg==28
+    if name=='early_stop_late_stop':
+        assert canonical.result.actual_seconds is None and dose.value==30 and dose.source=='credited_target'
+    if name=='new_plank_without_history':
+        empty=deepcopy(context);empty['history']=[]
+        first=plan_metric_positions(MetricContext.model_validate(empty)).sets[0]
+        assert first.target is None and first.reason_code=='no_basis'
+
+
+@pytest.mark.asyncio
+async def test_creation_disabled_still_accepts_supported_outbox(client, seeded_history, monkeypatch):
+    monkeypatch.setenv('P111_TRACKING_ENABLED', 'false')
+    monkeypatch.setenv('P111_ACCEPT_TRACKING_V1', 'true')
+    value = TrackingSetSnapshot.model_validate(snapshot()).model_dump(mode='json')
+    body = sync_snapshot(seeded_history.id, sets=[dict(client_uuid=str(uuid4()), set_number=1,
+        performance_snapshot=value, expected_performance_revision=0)])
+    # A new sync UUID is accepted after disable: client dates are not authority.
+    response = await client.post('/sync/workouts', json=body)
+    assert response.status_code == 200, response.text
+    exercise = response.json()['workout']['exercises'][0]
+    assert exercise['sets'][0]['performance_snapshot'] == value
+    create = await client.post(f"/workout-session-exercises/{exercise['id']}/sets", json={
+        'performance_snapshot': value, 'expected_performance_revision': 0})
+    assert create.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_historical_http_correction_changes_recommendation_and_frontier(client,db,test_user,fresh_exercise,monkeypatch):
+    monkeypatch.setenv('P111_TRACKING_ENABLED','true')
+    monkeypatch.setenv('P111_ACCEPT_TRACKING_V1','true')
+    value=snapshot(30,load={'mode':'bodyweight'},physical='floor')
+    value['profile']['allowed_modes']=['bodyweight']
+    fresh_exercise.tracking_profile=value['profile']
+    await db.commit()
+    config={'range':{'minimum':20,'maximum':60,'increment':5},
+        'equipment':{'context':value['equipment_context'],'loads':[{'mode':'bodyweight'}]}}
+    body=sync_snapshot(fresh_exercise.id,sets=[dict(client_uuid=str(uuid4()),set_number=1,
+        performance_snapshot=value,expected_performance_revision=0)])
+    body.update(status='finished',finished_at=datetime.now(timezone.utc).isoformat())
+    saved=await client.post('/sync/workouts',json=body)
+    assert saved.status_code==200,saved.text
+    wid=saved.json()['workout']['id']
+    routine=await client.post('/workout-routines',json={'name':'Acceptance correction','exercises':[
+        {'exercise_id':fresh_exercise.id,'order_index':0,'target_sets':1,'set_kinds':['normal'],'tracking_prescription':config}]})
+    assert routine.status_code==201,routine.text
+    started=await client.post(f"/workout-routines/{routine.json()['id']}/start")
+    assert started.status_code==201,started.text
+    assert started.json()['exercises'][0]['prescription']['sets'][0]['target']['value']==35
+    await client.post(f"/workouts/{started.json()['id']}/finish")
+    draft=(await client.get(f'/workouts/history/{wid}/draft')).json()
+    for ex in draft['exercises']: ex.pop('exercise_name',None)
+    changed=draft['exercises'][0]['sets'][0]['performance_snapshot']
+    changed['target'].update(assignment_id=str(uuid4()),value=40)
+    changed['result']['actual_seconds']=40
+    correction=await client.patch(f'/workouts/{wid}/history',json=draft)
+    assert correction.status_code==200,correction.text
+    next_workout=await client.post(f"/workout-routines/{routine.json()['id']}/start")
+    assert next_workout.status_code==201,next_workout.text
+    assert next_workout.json()['exercises'][0]['prescription']['sets'][0]['target']['value']==45
+    await rebuild_user(db,test_user.id)
+    records=await active_records(db,test_user.id,fresh_exercise.id,'all')
+    assert records['tracking']['frontier'][0]['dose']['value']==40
 
 
 @pytest.mark.asyncio

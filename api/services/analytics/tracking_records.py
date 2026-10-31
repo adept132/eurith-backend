@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime
 import json
 from typing import Sequence
+from bisect import bisect_left
 
 from api.schemas.exercise_tracking import TrackingLoad, TrackingSetSnapshot, ResolvedDose
 from api.services.exercise_tracking.compatibility import recommendation_key, compare_tracking_load
@@ -60,35 +61,111 @@ def _dominates(left, right, orders, *, strict=False):
             and (not strict or relation == 'harder' or left.dose.value > right.dose.value))
 
 
-def tracking_record_frontier(points: Sequence[TrackingRecordPoint], *, orders=None) -> tuple[TrackingRecordPoint, ...]:
+def _comparisons(points, orders):
+    # Scope serialization is immutable within this calculation. Computing it
+    # for every pair made a 1000-point native history take tens of seconds.
+    # Keep every original observation: band comparability is non-transitive.
+    keys = {id(point): _context_key(point) for point in points}
+    numeric = {id(point): (point.load.mode,
+        -point.load.assistance_kg if point.load.mode == 'assistance_kg' else point.load.weight_kg)
+        for point in points if point.load is not None and point.load.mode in
+        {'external_weight', 'added_weight', 'assistance_kg'}}
+    def compare(left, right):
+        if keys[id(left)] != keys[id(right)] or left.load is None or right.load is None:
+            return 'incomparable'
+        a, b = numeric.get(id(left)), numeric.get(id(right))
+        if a is not None and b is not None and a[0] == b[0]:
+            return 'equal' if a[1] == b[1] else 'harder' if a[1] > b[1] else 'easier'
+        return compare_tracking_load(left.load, right.load, orders)
+    return compare
+
+
+def _numeric_axes(points):
+    """Only a single proved transitive numeric scale admits the fast path.
+
+    Never infer transitivity from nominal band kg, revisions or physical scope.
+    """
+    if not points:
+        return None
+    mode = points[0].load.mode
+    if mode not in {'external_weight', 'added_weight', 'assistance_kg', 'bodyweight'}:
+        return None
+    key = _context_key(points[0])
+    if any(p.load.mode != mode or _context_key(p) != key for p in points):
+        return None
+    return [-p.load.assistance_kg if mode == 'assistance_kg' else
+            0 if mode == 'bodyweight' else p.load.weight_kg for p in points]
+
+
+def _numeric_frontier(points, axes):
+    # Highest load first, then dose, then original chronology for exact ties.
+    best, retained = float('-inf'), set()
+    for index in sorted(range(len(points)), key=lambda i:(-axes[i],-points[i].dose.value,i)):
+        if points[index].dose.value > best:
+            retained.add(index)
+            best = points[index].dose.value
+    return tuple(p for i,p in enumerate(points) if i in retained)
+
+
+def tracking_record_frontier(points: Sequence[TrackingRecordPoint], *, orders=None, _compare=None) -> tuple[TrackingRecordPoint, ...]:
     orders = orders or {}
     # Evaluate against every retained compatible observation, including those
     # outside the display period. Equal achievements retain their first source.
     candidates = sorted(filter(_numeric, points), key=_chronology)
+    axes = _numeric_axes(candidates)
+    if axes is not None:
+        return _numeric_frontier(candidates, axes)
+    compare = _compare or _comparisons(candidates, orders)
     # Compatibility is not transitive across band revisions. A discarded point
     # can still dominate a later observation of that same physical band.
     return tuple(point for index, point in enumerate(candidates) if not any(
-        _dominates(other, point, orders, strict=other_index > index)
+        compare(other, point) in {'equal', 'harder'} and other.dose.value >= point.dose.value
+        and (other_index < index or compare(other, point) == 'harder' or other.dose.value > point.dose.value)
         for other_index, other in enumerate(candidates) if other_index != index))
 
 
 def tracking_record_history(points, *, as_of: datetime, orders=None):
     orders = orders or {}
     history, events, baselines, reasons = [], [], [], set()
-    for point in sorted((p for p in points if _numeric(p) and p.at <= as_of), key=_chronology):
-        comparable = [p for p in history if _comparison(point, p, orders) != 'incomparable']
+    candidates = sorted((p for p in points if _numeric(p) and p.at <= as_of), key=_chronology)
+    axes = _numeric_axes(candidates)
+    if axes is not None:
+        # Prefix maximum on descending load coordinates answers whether any
+        # earlier equal/harder load already achieved at least this dose.
+        coordinates = sorted(set(-a for a in axes))
+        tree = [float('-inf')] * (len(coordinates)+1)
+        for index,point in enumerate(candidates):
+            position = bisect_left(coordinates,-axes[index])+1
+            cursor, best = position, float('-inf')
+            while cursor:
+                best = max(best,tree[cursor]);cursor -= cursor & -cursor
+            if index == 0:
+                baselines.append(point)
+            elif best < point.dose.value:
+                events.append(point)
+            cursor = position
+            while cursor < len(tree):
+                tree[cursor] = max(tree[cursor],point.dose.value);cursor += cursor & -cursor
+        return dict(frontier=_numeric_frontier(candidates,axes),events=events,baselines=baselines,reasons=())
+    compare = _comparisons(candidates, orders)
+    for point in candidates:
         # Keep incomparable observations as evidence: dropping them could
         # manufacture a PR after reorder/replacement or apparatus changes.
-        incomplete = any(_comparison(point, p, orders) == 'incomparable' for p in history
-                         if p.exercise_ref == point.exercise_ref and p.metric == point.metric)
+        incomplete, dominated, comparable = False, False, False
+        for previous in history:
+            relation = compare(previous, point)
+            if relation == 'incomparable':
+                incomplete |= previous.exercise_ref == point.exercise_ref and previous.metric == point.metric
+            else:
+                comparable = True
+                dominated |= relation in {'equal', 'harder'} and previous.dose.value >= point.dose.value
         if incomplete:
             reasons.add('incomparable_history')
-        dominated = any(_dominates(p, point, orders) for p in comparable)
         if not comparable or incomplete:
             if not dominated:
                 baselines.append(point)
         elif not dominated:
             events.append(point)
         history.append(point)
-    return dict(frontier=tracking_record_frontier(history, orders=orders), events=events,
+    return dict(frontier=tracking_record_frontier(history, orders=orders, _compare=compare), events=events,
                 baselines=baselines, reasons=tuple(sorted(reasons)))
