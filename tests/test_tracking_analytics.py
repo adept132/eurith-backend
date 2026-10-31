@@ -86,3 +86,37 @@ def test_baseline_only_metric_keeps_empty_series():
     series=tracking_series([],[],as_of=NOW,record_rows=[old])
     assert len(series)==1 and series[0].metric=='steps'
     assert series[0].record_frontier[0].dose.value==50
+
+def test_native_series_serializes_only_relevant_authoritative_band_order_proof():
+    from tests.test_tracking_records import band
+    from uuid import UUID
+    orders={(UUID(int=1),1):(UUID(int=11),UUID(int=12)),(UUID(int=9),1):(UUID(int=99),)}
+    old=row(snapshot(load=band(band_id=12,position=1)),id=1,days=3)
+    new=row(snapshot(load=band()),id=2,days=1)
+    native=tracking_series([new],[old,new],as_of=NOW,orders=orders)[0]
+    wire=native.model_dump(mode='json')
+    assert wire['band_orders']==[{'set_id':str(UUID(int=1)),'order_revision':1,'band_ids':[str(UUID(int=11)),str(UUID(int=12))]}]
+    assert len(wire['record_history'])==2
+    assert len(native.record_events)==1
+
+def test_report_adapter_exports_native_events_from_same_analytics_without_fake_e1rm():
+    from types import SimpleNamespace as N
+    from api.services.reports.metrics import from_analytics
+    from api.services.reports.service import build_payload
+    from tests.test_tracking_records import point
+    import json
+    p=point(40,id=2)
+    resource=N(scope=N(period=N(start=date(2026,10,1),end=date(2026,10,31)),timezone='UTC'),
+        volume=N(muscles={},work_sets=2,tonnage=N(value=None)),
+        adherence=N(planned_days=1,completed_days=1,missed_days=0,reason=None),
+        effort=N(mean_rir=N(value=2,coverage=N(used=2,total=2))),intensity=N(value=None),sessions=1,total_minutes=20,
+        exercises={101:N(points=[],record_events=[],tracking_series=[N(tracking_rules_version='p1-11-records-v1',record_events=[p])])})
+    metrics=from_analytics(resource,'month',None,{101:'Hold'})
+    assert len(metrics.records)==1
+    record=metrics.records[0]
+    assert record.record_type=='native_tracking' and record.value==40
+    payload=build_payload(metrics,[],analytics_meta={'data_revision':7})
+    native=payload['metrics']['records'][0]['tracking_record']
+    assert native['set_uuid']==p.set_uuid and native['dose']['source']=='actual'
+    assert native['context']['target']['value']==40
+    json.dumps(payload)

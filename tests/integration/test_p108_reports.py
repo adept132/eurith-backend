@@ -226,3 +226,29 @@ async def test_rest_only_calendar_report_keeps_unavailable_adherence(db, test_us
     assert row.rules_version == 3
     assert row.payload['metrics']['time']['sessions'] == 2
     assert row.payload['metrics']['adherence'] == dict(planned_days=0, completed_days=0, missed_days=0, rate=None)
+
+@pytest.mark.asyncio
+async def test_native_records_reach_report_http_without_replacing_p108(db, test_user, history, client, monkeypatch):
+    from tests.test_tracking_records import snapshot
+    from uuid import uuid4
+    monkeypatch.setenv('P108_ANALYTICS_ENABLED','true')
+    for stamp, quantity in [('2026-08-08T12:00:00',30),('2026-08-12T12:00:00',40)]:
+        finish=datetime.fromisoformat(stamp).replace(tzinfo=timezone.utc)
+        w=WorkoutSession(app_user_id=test_user.id,source='free',status='finished',started_at=finish-timedelta(hours=1),finished_at=finish)
+        db.add(w);await db.flush()
+        ex=WorkoutSessionExercise(workout_session_id=w.id,exercise_id=history,order_index=0)
+        db.add(ex);await db.flush()
+        db.add(WorkoutSessionSet(workout_session_exercise_id=ex.id,set_number=1,client_uuid=str(uuid4()),is_completed=False,
+            performance_snapshot=snapshot(quantity,metric='seconds')))
+    await db.commit()
+    await rebuild_user(db,test_user.id)
+    await service.ensure_reports(db,test_user.id,TODAY);await db.commit()
+    response=await client.get('/reports/week/2026-08-10')
+    assert response.status_code==200
+    records=response.json()['metrics']['records']
+    native=[r for r in records if r['record_type']=='native_tracking']
+    assert len(native)==1 and native[0]['value']==40
+    assert native[0]['tracking_rules_version']=='p1-11-records-v1'
+    assert native[0]['tracking_record']['dose']['source']=='actual'
+    assert native[0]['tracking_record']['metric']=='seconds'
+    assert any(r['record_type']=='e1rm_lombardi_v1' for r in records)

@@ -161,7 +161,15 @@ class Exclusion(DTO):
     set_id: int | None = None
 
 
+class TrackingBandOrder(DTO):
+    set_id: str
+    order_revision: int
+    band_ids: list[str]
+
+
 class TrackingSeries(DTO):
+    band_orders: list[TrackingBandOrder] = Field(default_factory=list)
+    record_history: list[TrackingRecordPoint] = Field(default_factory=list)
     metric: Literal['reps', 'seconds', 'steps']
     points: list[TrackingRecordPoint]
     coverage: Coverage

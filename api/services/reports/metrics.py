@@ -124,6 +124,8 @@ class RecordItem:
     record_type: str
     value: float
     achieved_on: date
+    tracking_record: dict | None = None
+    tracking_rules_version: str | None = None
 
 
 @dataclass(frozen=True)
@@ -427,6 +429,15 @@ def from_analytics(resource, period_type: str, level: str | None, names: dict[in
         record_type='e1rm_lombardi_v1', value=event.e1rm,
         achieved_on=event.at.astimezone(ZoneInfo(resource.scope.timezone)).date())
         for eid, ex in resource.exercises.items() for event in ex.record_events]
+    from pydantic_core import to_jsonable_python
+    records.extend(RecordItem(exercise_id=eid, exercise_name=names.get(eid, ''),
+        record_type='native_tracking', value=event.dose.value,
+        achieved_on=event.at.astimezone(ZoneInfo(resource.scope.timezone)).date(),
+        tracking_record=to_jsonable_python(event), tracking_rules_version=series.tracking_rules_version)
+        for eid, ex in resource.exercises.items() for series in ex.tracking_series
+        if series.tracking_rules_version == 'p1-11-records-v1'
+        for event in series.record_events
+        if event.dose.value is not None and not (event.metric == 'reps' and event.context.profile.load_family == 'external'))
     records.sort(key=lambda r: (r.achieved_on, r.exercise_id))
     return ReportMetrics(period_type=period_type, period_start=period.start, period_end=period.end,
         adherence=AdherenceMetric(adherence.planned_days, adherence.completed_days, adherence.missed_days,

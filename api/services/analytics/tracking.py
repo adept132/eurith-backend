@@ -44,7 +44,15 @@ def tracking_series(rows, history_rows, *, as_of, orders=None, record_rows=None,
             reasons.add('unknown_dose')
         if any(p.load is None for p in points):
             reasons.add('unknown_load')
+        relevant_bands = {(p.load.band.set_id, p.load.band.order_revision)
+            for p in [*history[metric], *baseline[metric], *points]
+            if p.load is not None and p.load.band is not None}
+        band_orders = [dict(set_id=str(set_id), order_revision=revision,
+            band_ids=[str(band_id) for band_id in identities])
+            for (set_id, revision), identities in sorted((orders or {}).items(), key=lambda item: (str(item[0][0]), item[0][1]))
+            if (set_id, revision) in relevant_bands]
         result.append(TrackingSeries(metric=metric, points=points,
+            band_orders=band_orders, record_history=baseline[metric],
             coverage=Coverage(sum(p.dose.value is not None and p.load is not None for p in points), len(points)),
             reasons=tuple(sorted(reasons)), tracking_rules_version=P111_RECORD_RULES_VERSION,
             record_frontier=prior['frontier'], record_events=[p for p in records['events'] if p.set_uuid in ids],

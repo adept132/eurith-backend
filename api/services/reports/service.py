@@ -50,6 +50,9 @@ def build_payload(metrics: ReportMetrics, actions: list[Action], *,
     data["period_end"] = metrics.period_end.isoformat()
     for record in data["records"]:
         record["achieved_on"] = record["achieved_on"].isoformat()
+        if record.get('tracking_record') is None:
+            record.pop('tracking_record', None)
+            record.pop('tracking_rules_version', None)
     payload = {
         "shape_version": REPORT_SHAPE_VERSION if analytics_meta else LEGACY_SHAPE_VERSION,
         "rules_version": RULES_VERSION if analytics_meta else LEGACY_RULES_VERSION,
