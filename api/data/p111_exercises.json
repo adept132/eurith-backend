@@ -682,7 +682,15 @@
     "systemic_cost": 0.7,
     "axial": false,
     "superset_policy": "standard",
-    "media_family_key": null
+    "media_family_key": null,
+    "regional_reference": {
+      "value_kg": 40,
+      "model_version": "p1-11-fatigue-v1",
+      "source": "catalog:p1-11-fatigue-v1:sled_added_plates",
+      "observed_at": "2026-10-31T00:00:00Z",
+      "metric": "steps",
+      "weight_basis": "plates_only"
+    }
   },
   {
     "catalog_key": "sled_drag",
@@ -729,7 +737,15 @@
     "systemic_cost": 0.6,
     "axial": false,
     "superset_policy": "standard",
-    "media_family_key": null
+    "media_family_key": null,
+    "regional_reference": {
+      "value_kg": 40,
+      "model_version": "p1-11-fatigue-v1",
+      "source": "catalog:p1-11-fatigue-v1:sled_added_plates",
+      "observed_at": "2026-10-31T00:00:00Z",
+      "metric": "steps",
+      "weight_basis": "plates_only"
+    }
   },
   {
     "catalog_key": "band_pull_apart",

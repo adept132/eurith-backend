@@ -154,3 +154,15 @@ PARAM_REGISTRY: dict[str, Param] = {
 }
 
 DEFAULT_PARAMS = FatigueParams(**{name: p.value for name, p in PARAM_REGISTRY.items()})
+
+
+@dataclass(frozen=True)
+class RegionalParams:
+    """Versioned scale priors, separate from A/B and automatic guidance."""
+    k_f: float = 1.0
+    rho: float = 0.5
+    tau_h: float = 84.0
+    model_version: str = TRACKING_MODEL_VERSION
+
+
+DEFAULT_REGIONAL_PARAMS = RegionalParams()

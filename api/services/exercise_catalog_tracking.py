@@ -3,11 +3,22 @@ import json
 from functools import lru_cache
 from pathlib import Path
 from typing import Sequence, Literal
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, AwareDatetime
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from api.schemas.exercise_tracking import TrackingProfile
 from api.services.exercise_pattern_tags import ExerciseAction, ExerciseVector, ExerciseLaterality
+
+
+class CatalogRegionalReference(BaseModel):
+    """Scale prior; never an initial user load or exercise prescription."""
+    model_config = ConfigDict(extra='forbid', frozen=True, allow_inf_nan=False)
+    value_kg: float = Field(gt=0)
+    model_version: str
+    source: str = Field(min_length=1)
+    observed_at: AwareDatetime
+    metric: Literal['steps']
+    weight_basis: Literal['plates_only']
 
 
 class CatalogTrackingEntry(BaseModel):
@@ -28,6 +39,7 @@ class CatalogTrackingEntry(BaseModel):
     axial: bool
     superset_policy: Literal['standard', 'avoid_shared_grip']
     media_family_key: str | None = None
+    regional_reference: CatalogRegionalReference | None = None
 
 
 class CatalogIssue(BaseModel):

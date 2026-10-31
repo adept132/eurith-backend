@@ -12724,5 +12724,684 @@
       "tier": 2,
       "total_au": 10.123941
     }
+  ],
+  "regional": [
+    {
+      "name": "spec_11_7_1",
+      "snapshot": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "seconds",
+          "load_family": "external",
+          "allowed_modes": [
+            "external_weight"
+          ],
+          "weight_basis": "total",
+          "implement_count": null,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": true,
+            "regions": {
+              "shoulder": 1
+            },
+            "source": "test-verified",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": null,
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "dumbbell:total"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "seconds",
+          "value": 30.0,
+          "load": {
+            "mode": "external_weight",
+            "weight_kg": 20.0,
+            "assistance_kg": null,
+            "band": null
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "external_weight",
+            "weight_kg": 20.0,
+            "assistance_kg": null,
+            "band": null
+          },
+          "actual_reps": null,
+          "actual_seconds": 30.0,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "reference_kg": 20,
+      "body_mass": null,
+      "load_context": null,
+      "value_cu": 1
+    },
+    {
+      "name": "spec_11_7_2",
+      "snapshot": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "seconds",
+          "load_family": "external",
+          "allowed_modes": [
+            "external_weight"
+          ],
+          "weight_basis": "total",
+          "implement_count": null,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": true,
+            "regions": {
+              "shoulder": 1
+            },
+            "source": "test-verified",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": null,
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "dumbbell:total"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "seconds",
+          "value": 35.0,
+          "load": {
+            "mode": "external_weight",
+            "weight_kg": 20.0,
+            "assistance_kg": null,
+            "band": null
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "external_weight",
+            "weight_kg": 20.0,
+            "assistance_kg": null,
+            "band": null
+          },
+          "actual_reps": null,
+          "actual_seconds": 35.0,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "reference_kg": 20,
+      "body_mass": null,
+      "load_context": null,
+      "value_cu": 1.166667
+    },
+    {
+      "name": "spec_11_7_3",
+      "snapshot": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "steps",
+          "load_family": "external",
+          "allowed_modes": [
+            "external_weight"
+          ],
+          "weight_basis": "per_implement",
+          "implement_count": 2,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": true,
+            "regions": {
+              "shoulder": 1
+            },
+            "source": "test-verified",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": null,
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "dumbbell:total"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "steps",
+          "value": 30.0,
+          "load": {
+            "mode": "external_weight",
+            "weight_kg": 20.0,
+            "assistance_kg": null,
+            "band": null
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "external_weight",
+            "weight_kg": 20.0,
+            "assistance_kg": null,
+            "band": null
+          },
+          "actual_reps": null,
+          "actual_seconds": null,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "reference_kg": 40,
+      "body_mass": null,
+      "load_context": null,
+      "value_cu": 1
+    },
+    {
+      "name": "spec_11_7_4",
+      "snapshot": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "steps",
+          "load_family": "external",
+          "allowed_modes": [
+            "external_weight"
+          ],
+          "weight_basis": "per_implement",
+          "implement_count": 2,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": true,
+            "regions": {
+              "shoulder": 1
+            },
+            "source": "test-verified",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": null,
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "dumbbell:total"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "steps",
+          "value": 30.0,
+          "load": {
+            "mode": "external_weight",
+            "weight_kg": 24.0,
+            "assistance_kg": null,
+            "band": null
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "external_weight",
+            "weight_kg": 24.0,
+            "assistance_kg": null,
+            "band": null
+          },
+          "actual_reps": null,
+          "actual_seconds": null,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "reference_kg": 40,
+      "body_mass": null,
+      "load_context": null,
+      "value_cu": 1.1
+    },
+    {
+      "name": "spec_11_7_5",
+      "snapshot": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "steps",
+          "load_family": "external",
+          "allowed_modes": [
+            "external_weight"
+          ],
+          "weight_basis": "per_implement",
+          "implement_count": 2,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": true,
+            "regions": {
+              "shoulder": 1
+            },
+            "source": "test-verified",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": null,
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "dumbbell:total"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "steps",
+          "value": 35.0,
+          "load": {
+            "mode": "external_weight",
+            "weight_kg": 24.0,
+            "assistance_kg": null,
+            "band": null
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "external_weight",
+            "weight_kg": 24.0,
+            "assistance_kg": null,
+            "band": null
+          },
+          "actual_reps": null,
+          "actual_seconds": null,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "reference_kg": 40,
+      "body_mass": null,
+      "load_context": null,
+      "value_cu": 1.283333
+    },
+    {
+      "name": "spec_11_7_6",
+      "snapshot": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "steps",
+          "load_family": "external",
+          "allowed_modes": [
+            "external_weight"
+          ],
+          "weight_basis": "plates_only",
+          "implement_count": null,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": true,
+            "regions": {
+              "shoulder": 1
+            },
+            "source": "test-verified",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": null,
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "dumbbell:total"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "steps",
+          "value": 30.0,
+          "load": {
+            "mode": "external_weight",
+            "weight_kg": 0.0,
+            "assistance_kg": null,
+            "band": null
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "external_weight",
+            "weight_kg": 0.0,
+            "assistance_kg": null,
+            "band": null
+          },
+          "actual_reps": null,
+          "actual_seconds": null,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "reference_kg": 40,
+      "body_mass": null,
+      "load_context": null,
+      "value_cu": 0.5
+    },
+    {
+      "name": "spec_11_7_7",
+      "snapshot": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "steps",
+          "load_family": "external",
+          "allowed_modes": [
+            "external_weight"
+          ],
+          "weight_basis": "plates_only",
+          "implement_count": null,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": true,
+            "regions": {
+              "shoulder": 1
+            },
+            "source": "test-verified",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": null,
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "dumbbell:total"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "steps",
+          "value": 30.0,
+          "load": {
+            "mode": "external_weight",
+            "weight_kg": 50.0,
+            "assistance_kg": null,
+            "band": null
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "external_weight",
+            "weight_kg": 50.0,
+            "assistance_kg": null,
+            "band": null
+          },
+          "actual_reps": null,
+          "actual_seconds": null,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "reference_kg": 40,
+      "body_mass": null,
+      "load_context": null,
+      "value_cu": 1.125
+    },
+    {
+      "name": "spec_11_7_8",
+      "snapshot": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "reps",
+          "load_family": "bodyweight",
+          "allowed_modes": [
+            "assistance_kg"
+          ],
+          "weight_basis": "body_components",
+          "implement_count": null,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": true,
+            "regions": {
+              "shoulder": 1
+            },
+            "source": "test-verified",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": null,
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "dumbbell:total"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "reps",
+          "value": 10.0,
+          "load": {
+            "mode": "assistance_kg",
+            "weight_kg": null,
+            "assistance_kg": 30.0,
+            "band": null
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "assistance_kg",
+            "weight_kg": null,
+            "assistance_kg": 30.0,
+            "band": null
+          },
+          "actual_reps": 10,
+          "actual_seconds": null,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "reference_kg": 60,
+      "body_mass": {
+        "weight_kg": 80,
+        "measured_on": "2026-10-01",
+        "source": "manual",
+        "captured_at": "2026-10-01T00:00:00Z"
+      },
+      "load_context": {
+        "schema_version": 1,
+        "model": "bodyweight",
+        "input_basis": "body_components"
+      },
+      "value_cu": 0.833333
+    },
+    {
+      "name": "spec_11_7_9",
+      "snapshot": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "reps",
+          "load_family": "bodyweight",
+          "allowed_modes": [
+            "assistance_kg"
+          ],
+          "weight_basis": "body_components",
+          "implement_count": null,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": true,
+            "regions": {
+              "shoulder": 1
+            },
+            "source": "test-verified",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": null,
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "dumbbell:total"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "reps",
+          "value": 10.0,
+          "load": {
+            "mode": "assistance_kg",
+            "weight_kg": null,
+            "assistance_kg": 10.0,
+            "band": null
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "assistance_kg",
+            "weight_kg": null,
+            "assistance_kg": 10.0,
+            "band": null
+          },
+          "actual_reps": 10,
+          "actual_seconds": null,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "reference_kg": 60,
+      "body_mass": {
+        "weight_kg": 80,
+        "measured_on": "2026-10-01",
+        "source": "manual",
+        "captured_at": "2026-10-01T00:00:00Z"
+      },
+      "load_context": {
+        "schema_version": 1,
+        "model": "bodyweight",
+        "input_basis": "body_components"
+      },
+      "value_cu": 1.166667
+    },
+    {
+      "name": "spec_11_7_10",
+      "snapshot": {
+        "schema_version": 1,
+        "profile": {
+          "schema_version": 1,
+          "metric": "reps",
+          "load_family": "bodyweight",
+          "allowed_modes": [
+            "bodyweight"
+          ],
+          "weight_basis": "body_components",
+          "implement_count": null,
+          "execution_kind": "static",
+          "pattern_variant": null,
+          "equipment_requirements": [],
+          "regional_profile": {
+            "known": true,
+            "regions": {
+              "shoulder": 1
+            },
+            "source": "test-verified",
+            "revision": 1
+          },
+          "source": "catalog",
+          "revision": 1
+        },
+        "equipment_context": {
+          "gym_profile_id": null,
+          "setup_id": null,
+          "load_mode": null,
+          "physical_key": "dumbbell:total"
+        },
+        "target": {
+          "assignment_id": "00000000-0000-4000-8000-000000000001",
+          "metric": "reps",
+          "value": 10.0,
+          "load": {
+            "mode": "bodyweight",
+            "weight_kg": null,
+            "assistance_kg": null,
+            "band": null
+          },
+          "target_rir": 2
+        },
+        "result": {
+          "state": "performed",
+          "load": {
+            "mode": "bodyweight",
+            "weight_kg": null,
+            "assistance_kg": null,
+            "band": null
+          },
+          "actual_reps": 10,
+          "actual_seconds": null,
+          "goal_met": true,
+          "effort_level": "medium",
+          "effort_source": "mode_default"
+        }
+      },
+      "reference_kg": 60,
+      "body_mass": {
+        "weight_kg": 80,
+        "measured_on": "2026-10-01",
+        "source": "manual",
+        "captured_at": "2026-10-01T00:00:00Z"
+      },
+      "load_context": {
+        "schema_version": 1,
+        "model": "bodyweight",
+        "input_basis": "body_components"
+      },
+      "value_cu": 1.333333
+    }
   ]
 }
