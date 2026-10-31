@@ -16,7 +16,7 @@ def resolve_technique_media(key, registry):
     if binding is None:
         return None
     empty = dict(image_urls=[], image_approx=False, image_difference_note=None,
-                 media_revision=binding["media_revision"], media_attribution=None)
+                 media_revision=binding["media_revision"], media_attribution=None, image_difference_notes=None)
     if validate_media_release(registry["licenses"], [binding], []):
         return empty
     assets = {a["asset_id"]: a for a in registry["licenses"]}
@@ -26,6 +26,7 @@ def resolve_technique_media(key, registry):
         return empty
     return dict(image_urls=paths, image_approx=bool(binding["approximate"]),
                 image_difference_note=binding.get("difference_note"),
+                image_difference_notes=binding.get("difference_notes"),
                 media_revision=binding["media_revision"],
                 media_attribution="\n".join(dict.fromkeys(a["attribution"] for a in selected)))
 

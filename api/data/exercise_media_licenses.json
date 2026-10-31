@@ -1,7 +1,156 @@
 {
   "schema_version": 1,
   "scope": "P1-11 only; candidate grouping is not catalog metadata or media approval",
-  "licenses": [],
+  "licenses": [
+    {
+      "asset_id": "jaykayfit-side-plank-original",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Side_Plank.jpg",
+      "creator": "Jaykayfit",
+      "license_id": "CC-BY-SA-3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "checked_at": "2026-10-31T13:09:42.066341+00:00",
+      "evidence_path": "media-evidence/side-plank-jaykayfit.json",
+      "permitted_uses": [
+        "commercial",
+        "offline",
+        "self_host",
+        "derivatives"
+      ],
+      "attribution": "Side Plank — Jaykayfit — https://commons.wikimedia.org/wiki/File:Side_Plank.jpg — CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/ — unmodified. No endorsement. Image/derivatives retain CC BY-SA 3.0; no additional restrictions on image.",
+      "restrictions": {
+        "people": "Recognizable person and incidental Nike sports mark. Neutral exercise instruction in exercise detail only, no advertising/model endorsement claim. No private setting/sensitive personal information identified. Separate publicity/model release not supplied; copyright license is not universal personality clearance. Do not reuse as promotion or imply affiliation.",
+        "brands": "Incidental sports marks only; no endorsement or promotional reuse.",
+        "rights_duration": "CC license perpetual subject to compliance; no subscription",
+        "payment": "none; zero upfront and recurring"
+      },
+      "review_status": "approved",
+      "visual_review": "approved",
+      "source_version": "2013-11-21T22:36:00Z / sha1:1932128aa44ad4412eb4aa6ad480a95264da7f72",
+      "frame": "Original complete two-panel photograph; lower panel is the static hold.",
+      "asset_sha256": "b59358d501bcfb4e0fce5efe19da28ffb93da0e7a0ea57310ed429a8fca9af73",
+      "media_path": "licensed/side-plank-jaykayfit.jpg",
+      "share_alike_notice": "Original and any image derivative remain CC BY-SA 3.0; no implication that application code is SA."
+    },
+    {
+      "asset_id": "andrea-stage-parent",
+      "source_url": "https://commons.wikimedia.org/wiki/File:STAGE_RUNNING4YOU.jpg",
+      "creator": "Andrea Coach G (Andrea Gornati)",
+      "license_id": "CC-BY-SA-4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "checked_at": "2026-10-31T13:17:33.566122+00:00",
+      "evidence_path": "media-evidence/andrea-stage-parent.json",
+      "permitted_uses": [
+        "commercial",
+        "offline",
+        "self_host",
+        "derivatives"
+      ],
+      "attribution": "STAGE_RUNNING4YOU.jpg — Andrea Coach G (Andrea Gornati) — https://commons.wikimedia.org/wiki/File:STAGE_RUNNING4YOU.jpg — CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/ — no additional changes; no endorsement.",
+      "restrictions": {
+        "people": "Public outdoor exercise class; nearest demonstrators face down/away. Some other participants identifiable and sports marks visible. Neutral instructional demonstration only, no implied endorsement, no promotion. No separate personality/brand releases asserted.",
+        "brands": "Incidental sports marks; neutral instruction only, no promotional use/endorsement.",
+        "rights_duration": "CC license perpetual subject to compliance; no subscription",
+        "payment": "none; zero upfront and recurring"
+      },
+      "review_status": "approved",
+      "visual_review": "approved",
+      "source_version": "sha1:d1dade845a9142ae685d3c433aa500664ccb5642",
+      "frame": "Original outdoor class group photograph",
+      "asset_sha256": "4c32e69b12a4f5f353f54b32120ee0267859fc46f1ff9377d560c738bbda3e8a",
+      "media_path": "licensed/forearm-plank-parent.jpg",
+      "share_alike_notice": "Image/derivatives remain CC BY-SA 4.0, application code is not relicensed."
+    },
+    {
+      "asset_id": "andrea-forearm-crop",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Forearm_Plank_Phalakasana_variant_(outdoor_class).jpg",
+      "creator": "Andrea Coach G (Andrea Gornati); crop by Chiswick Chap",
+      "license_id": "CC-BY-SA-4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "checked_at": "2026-10-31T13:17:33.566122+00:00",
+      "evidence_path": "media-evidence/andrea-forearm-crop.json",
+      "permitted_uses": [
+        "commercial",
+        "offline",
+        "self_host",
+        "derivatives"
+      ],
+      "attribution": "Forearm_Plank_Phalakasana_variant_(outdoor_class).jpg — Andrea Coach G (Andrea Gornati); crop by Chiswick Chap — https://commons.wikimedia.org/wiki/File:Forearm_Plank_Phalakasana_variant_(outdoor_class).jpg — CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/ — no additional changes; no endorsement. Existing crop of https://commons.wikimedia.org/wiki/File:STAGE_RUNNING4YOU.jpg by Chiswick Chap.",
+      "restrictions": {
+        "people": "Public outdoor exercise class; nearest demonstrators face down/away. Some other participants identifiable and sports marks visible. Neutral instructional demonstration only, no implied endorsement, no promotion. No separate personality/brand releases asserted.",
+        "brands": "Incidental sports marks; neutral instruction only, no promotional use/endorsement.",
+        "rights_duration": "CC license perpetual subject to compliance; no subscription",
+        "payment": "none; zero upfront and recurring"
+      },
+      "review_status": "approved",
+      "visual_review": "approved",
+      "source_version": "sha1:a94250123da0010d6e7cc8213d0b80825c6400a9",
+      "frame": "Existing Commons crop; nearest participant demonstrates static forearm plank",
+      "asset_sha256": "442d9660d653248efb4859dec950ca5170026fc3d7ca057c8ddd4a768a5ab391",
+      "media_path": "licensed/forearm-plank-andrea.jpg",
+      "share_alike_notice": "Image/derivatives remain CC BY-SA 4.0, application code is not relicensed.",
+      "derivative_of": "andrea-stage-parent"
+    },
+    {
+      "asset_id": "rose-sled-original",
+      "source_url": "https://commons.wikimedia.org/wiki/File:District_Crossfit_Class_Warfare-28_(15160360945).jpg",
+      "creator": "Rose Physical Therapy Group",
+      "license_id": "CC-BY-2.0",
+      "license_url": "https://creativecommons.org/licenses/by/2.0/",
+      "checked_at": "2026-10-31T13:22:56.380895+00:00",
+      "evidence_path": "media-evidence/rose-sled-original.json",
+      "permitted_uses": [
+        "commercial",
+        "offline",
+        "self_host",
+        "derivatives"
+      ],
+      "attribution": "Rose Physical Therapy Group — District Crossfit Class Warfare-28.jpg — https://commons.wikimedia.org/wiki/File:District_Crossfit_Class_Warfare-28_(15160360945).jpg — CC BY 2.0 https://creativecommons.org/licenses/by/2.0/ — original unmodified; no endorsement.",
+      "restrictions": {
+        "people": "Несколько узнаваемых взрослых участников и зрителей, логотипы одежды/обуви/инвентаря и настенная групповая фотография в зале. Гражданский контекст; отдельные model/property/brand releases не представлены. Описательное изображение движения, без утверждения поддержки приложения этими лицами/организациями. Accepted only for neutral instructional exercise detail; no endorsement/advertising claim. Separate personality/brand releases unknown; not universal clearance.",
+        "brands": "Competition/gym signage, clothing/equipment marks and incidental background artwork retained in documentary context; no promotional reuse, affiliation or endorsement implied.",
+        "rights_duration": "CC license perpetual subject to compliance; no subscription",
+        "payment": "none; zero upfront and recurring"
+      },
+      "review_status": "approved",
+      "visual_review": "approved",
+      "source_version": "sha1:9fed11b0a9224f56694b17acc4dd0c036a717f5f",
+      "frame": "Complete original photograph; Оригинал: в гражданском зале участники тянут сани вперёд ремнями у плеч; сами сани, ремни, ноги и фаза движения видны. Наклон/шаг похожи на бег или разгон. Это не ходьба назад и не неподвижная тяга каната.",
+      "asset_sha256": "895a59241631638559a2771c028869b2780bbb303677c83acb1bfb59a8e8f7c0",
+      "media_path": "licensed/rose-sled-original.jpg",
+      "primary_source": "https://www.flickr.com/photos/damonbowe/15160360945/",
+      "copyright_provenance": "Primary Flickr photo page HTTP200; its ImageObject JSON-LD and visible rel=license link both say CC BY 2.0; Commons FlickreviewR confirmed original license 2015-04-28."
+    },
+    {
+      "asset_id": "farmer-short-original",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Farmer%27s_Walk_short.JPG",
+      "creator": "Johann van den Bergh",
+      "license_id": "CC-BY-3.0",
+      "license_url": "https://creativecommons.org/licenses/by/3.0/",
+      "checked_at": "2026-10-31T13:22:56.380895+00:00",
+      "evidence_path": "media-evidence/farmer-short-original.json",
+      "permitted_uses": [
+        "commercial",
+        "offline",
+        "self_host",
+        "derivatives"
+      ],
+      "attribution": "Johann van den Bergh — Farmer's Walk short.JPG — https://commons.wikimedia.org/wiki/File:Farmer%27s_Walk_short.JPG — CC BY 3.0 https://creativecommons.org/licenses/by/3.0/ — original unmodified; no endorsement. Copyright:Broodforce.com.",
+      "restrictions": {
+        "people": "Узнаваемый взрослый спортсмен и зрители; видны логотипы/реклама на снарядах, футболке, обуви и зданиях. Copyright:Broodforce.com сохранён в атрибуции. Отдельные релизы не представлены; использовать только как описательное изображение упражнения, не как endorsement/рекламу от лица спортсмена или брендов. Accepted only for neutral instructional exercise detail; no endorsement/advertising claim. Separate personality/brand releases unknown; not universal clearance.",
+        "brands": "Competition/gym signage, clothing/equipment marks and incidental background artwork retained in documentary context; no promotional reuse, affiliation or endorsement implied.",
+        "rights_duration": "CC license perpetual subject to compliance; no subscription",
+        "payment": "none; zero upfront and recurring"
+      },
+      "review_status": "approved",
+      "visual_review": "approved",
+      "source_version": "sha1:a27ac456c13ffbeab0b814ba08a4cb145fdc5523",
+      "frame": "Complete original photograph; Оригинал: человек несёт ДВА тяжёлых strongman-снаряда с рукоятками у бёдер, виден шаг и опорная стопа; вторую стопу/часть ноги скрывает снаряд. Для обычных гантелей/гирь другое оборудование; для suitcase другое число снарядов.",
+      "asset_sha256": "5b7903a0207f2ec3646fe9d40feb3c1c81c0bd0682066b410505a905834741f6",
+      "media_path": "licensed/farmer-short-original.jpg",
+      "primary_source": "https://picasaweb.google.com/117141739380112648485/StrongmanLifestyle20Aug2011#5642957863953249218",
+      "copyright_provenance": "Commons trusted reviewer Hoangquan hientrang confirmed original Picasa CC BY 3.0 on 2011-09-16. Original Picasa link currently redirects to unavailable Google Album Archive; current primary page independently unavailable."
+    }
+  ],
   "bindings": [
     {
       "exercise_key": "pushup",
@@ -62,18 +211,26 @@
     {
       "exercise_key": "forearm_plank",
       "family_key": "plank",
-      "asset_ids": [],
+      "asset_ids": [
+        "andrea-forearm-crop"
+      ],
       "approximate": false,
       "difference_note": "",
-      "media_revision": 1
+      "media_revision": 2
     },
     {
       "exercise_key": "side_plank",
       "family_key": "side-plank",
-      "asset_ids": [],
-      "approximate": false,
-      "difference_note": "",
-      "media_revision": 1
+      "asset_ids": [
+        "jaykayfit-side-plank-original"
+      ],
+      "approximate": true,
+      "difference_note": "The photo shows setup and hold. Use the lower, lifted position for the timed hold.",
+      "media_revision": 2,
+      "difference_notes": {
+        "en": "The photo shows setup and hold. Use the lower, lifted position for the timed hold.",
+        "ru": "На фото показаны исходное положение и удержание. Для удержания по времени используйте нижнее положение с поднятым тазом."
+      }
     },
     {
       "exercise_key": "hang",
@@ -94,18 +251,30 @@
     {
       "exercise_key": "farmer_carry",
       "family_key": "carry",
-      "asset_ids": [],
-      "approximate": false,
-      "difference_note": "",
-      "media_revision": 1
+      "asset_ids": [
+        "farmer-short-original"
+      ],
+      "approximate": true,
+      "difference_note": "The photo shows two strongman implements. Your equipment may differ.",
+      "media_revision": 2,
+      "difference_notes": {
+        "en": "The photo shows two strongman implements. Your equipment may differ.",
+        "ru": "Пример: на фото переноска двух strongman-снарядов; используемое оборудование может отличаться."
+      }
     },
     {
       "exercise_key": "suitcase_carry",
       "family_key": "carry",
-      "asset_ids": [],
-      "approximate": false,
-      "difference_note": "",
-      "media_revision": 1
+      "asset_ids": [
+        "farmer-short-original"
+      ],
+      "approximate": true,
+      "difference_note": "The photo shows two implements. In this exercise hold an implement in only one hand.",
+      "media_revision": 2,
+      "difference_notes": {
+        "en": "The photo shows two implements. In this exercise hold an implement in only one hand.",
+        "ru": "Пример: на фото два снаряда. В этом упражнении снаряд удерживается только в одной руке."
+      }
     },
     {
       "exercise_key": "sled_push",
@@ -118,10 +287,16 @@
     {
       "exercise_key": "sled_drag",
       "family_key": "sled-drag",
-      "asset_ids": [],
-      "approximate": false,
-      "difference_note": "",
-      "media_revision": 1
+      "asset_ids": [
+        "rose-sled-original"
+      ],
+      "approximate": true,
+      "difference_note": "The photo shows forward sled towing with shoulder straps and a running phase. Walking direction and grip may differ.",
+      "media_revision": 2,
+      "difference_notes": {
+        "en": "The photo shows forward sled towing with shoulder straps and a running phase. Walking direction and grip may differ.",
+        "ru": "Пример: на фото буксировка саней вперёд с ремнями у плеч и фаза бега. Для ходьбы и другого хвата изображение приблизительное."
+      }
     },
     {
       "exercise_key": "band_pull_apart",

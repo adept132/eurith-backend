@@ -7,20 +7,20 @@
       "family_key": "pushup",
       "owner": null,
       "status": "handoff_required",
-      "last_checked_at": "2026-10-31T00:00:00Z",
+      "last_checked_at": "2026-10-31T13:25:25.582952+00:00",
       "candidates": [
-        "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/active-search.json"
+        "https://commons.wikimedia.org/wiki/File:Press-up.jpg"
       ],
       "rejection_reasons": [
-        "No precise frame with complete rights and visual review has been approved for this binding."
+        "Primary own-work CC BY-SA4 and original reviewed; embedded author/copyright Dr Qingwei Chen differs from uploader pseudonym Uzltt123. Source relationship/attribution under assessment; only upper phase reviewed."
       ],
-      "next_action": "Assign a real search owner for pushup; inspect a primary photograph and verify exact version, attribution, commercial/offline/derivative rights.",
+      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active.",
       "process": {
-        "state": "stopped",
+        "state": "handoff_required",
         "owner": null,
-        "checked_at": "2026-10-31T00:00:00Z",
-        "evidence_path": "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/followup-3/REPORT.ru.md",
-        "last_action": "Read completed research handoff; no approved new photo.",
+        "checked_at": "2026-10-31T13:25:25.582952+00:00",
+        "evidence_path": "media-evidence/search-handoff.json",
+        "last_action": "Read root concrete source-check/visual handoff. Primary own-work CC BY-SA4 and original reviewed; embedded author/copyright Dr Qingwei Chen differs from uploader pseudonym Uzltt123. Source relationship/attribution under assessment; only upper phase reviewed.",
         "handoff_to": null
       }
     },
@@ -29,20 +29,20 @@
       "family_key": "pullup",
       "owner": null,
       "status": "handoff_required",
-      "last_checked_at": "2026-10-31T00:00:00Z",
+      "last_checked_at": "2026-10-31T13:25:25.582952+00:00",
       "candidates": [
-        "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/active-search.json"
+        "https://commons.wikimedia.org/wiki/File:Girl_doing_pull_up_bottom_position.jpg"
       ],
       "rejection_reasons": [
-        "No precise frame with complete rights and visual review has been approved for this binding."
+        "Original bottom-position photo cuts off below hips; stance/foot support and full technique unverified."
       ],
-      "next_action": "Assign a real search owner for pullup; inspect a primary photograph and verify exact version, attribution, commercial/offline/derivative rights.",
+      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active.",
       "process": {
-        "state": "stopped",
+        "state": "handoff_required",
         "owner": null,
-        "checked_at": "2026-10-31T00:00:00Z",
-        "evidence_path": "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/followup-3/REPORT.ru.md",
-        "last_action": "Read completed research handoff; no approved new photo.",
+        "checked_at": "2026-10-31T13:25:25.582952+00:00",
+        "evidence_path": "media-evidence/search-handoff.json",
+        "last_action": "Read root concrete source-check/visual handoff. Original bottom-position photo cuts off below hips; stance/foot support and full technique unverified.",
         "handoff_to": null
       }
     },
@@ -51,20 +51,20 @@
       "family_key": "pullup",
       "owner": null,
       "status": "handoff_required",
-      "last_checked_at": "2026-10-31T00:00:00Z",
+      "last_checked_at": "2026-10-31T13:25:25.582952+00:00",
       "candidates": [
-        "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/active-search.json"
+        "https://commons.wikimedia.org/wiki/File:Girl_doing_pull_up_bottom_position.jpg"
       ],
       "rejection_reasons": [
-        "No precise frame with complete rights and visual review has been approved for this binding."
+        "Candidate overhand grip differs from underhand chinup; lower body cropped. Needs precise difference/visual decision."
       ],
-      "next_action": "Assign a real search owner for pullup; inspect a primary photograph and verify exact version, attribution, commercial/offline/derivative rights.",
+      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active.",
       "process": {
-        "state": "stopped",
+        "state": "handoff_required",
         "owner": null,
-        "checked_at": "2026-10-31T00:00:00Z",
-        "evidence_path": "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/followup-3/REPORT.ru.md",
-        "last_action": "Read completed research handoff; no approved new photo.",
+        "checked_at": "2026-10-31T13:25:25.582952+00:00",
+        "evidence_path": "media-evidence/search-handoff.json",
+        "last_action": "Read root concrete source-check/visual handoff. Candidate overhand grip differs from underhand chinup; lower body cropped. Needs precise difference/visual decision.",
         "handoff_to": null
       }
     },
@@ -73,20 +73,21 @@
       "family_key": "dip",
       "owner": null,
       "status": "handoff_required",
-      "last_checked_at": "2026-10-31T00:00:00Z",
+      "last_checked_at": "2026-10-31T13:25:25.582952+00:00",
       "candidates": [
-        "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/active-search.json"
+        "https://commons.wikimedia.org/wiki/File:Tricep_Dip_Exercise.jpg",
+        "https://commons.wikimedia.org/wiki/File:Girl_doing_dips_Exercise.jpg"
       ],
       "rejection_reasons": [
-        "No precise frame with complete rights and visual review has been approved for this binding."
+        "Girl_doing_dips is bench dip with feet grounded, rejected for parallel bars. Alternative Tricep_Dip_Exercise not yet approved."
       ],
-      "next_action": "Assign a real search owner for dip; inspect a primary photograph and verify exact version, attribution, commercial/offline/derivative rights.",
+      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active.",
       "process": {
-        "state": "stopped",
+        "state": "handoff_required",
         "owner": null,
-        "checked_at": "2026-10-31T00:00:00Z",
-        "evidence_path": "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/followup-3/REPORT.ru.md",
-        "last_action": "Read completed research handoff; no approved new photo.",
+        "checked_at": "2026-10-31T13:25:25.582952+00:00",
+        "evidence_path": "media-evidence/search-handoff.json",
+        "last_action": "Read root concrete source-check/visual handoff. Girl_doing_dips is bench dip with feet grounded, rejected for parallel bars. Alternative Tricep_Dip_Exercise not yet approved.",
         "handoff_to": null
       }
     },
@@ -95,20 +96,20 @@
       "family_key": "hanging-leg-raise",
       "owner": null,
       "status": "handoff_required",
-      "last_checked_at": "2026-10-31T00:00:00Z",
+      "last_checked_at": "2026-10-31T13:25:25.582952+00:00",
       "candidates": [
-        "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/active-search.json"
+        "https://commons.wikimedia.org/wiki/File:Leg_raises_-_exercise_demonstration_video.webm"
       ],
       "rejection_reasons": [
-        "No precise frame with complete rights and visual review has been approved for this binding."
+        "Named demonstration video needs exact lawful frame, license/version and visual review; not approved by video name."
       ],
-      "next_action": "Assign a real search owner for hanging-leg-raise; inspect a primary photograph and verify exact version, attribution, commercial/offline/derivative rights.",
+      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active.",
       "process": {
-        "state": "stopped",
+        "state": "handoff_required",
         "owner": null,
-        "checked_at": "2026-10-31T00:00:00Z",
-        "evidence_path": "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/followup-3/REPORT.ru.md",
-        "last_action": "Read completed research handoff; no approved new photo.",
+        "checked_at": "2026-10-31T13:25:25.582952+00:00",
+        "evidence_path": "media-evidence/search-handoff.json",
+        "last_action": "Read root concrete source-check/visual handoff. Named demonstration video needs exact lawful frame, license/version and visual review; not approved by video name.",
         "handoff_to": null
       }
     },
@@ -117,20 +118,20 @@
       "family_key": "assisted-pullup",
       "owner": null,
       "status": "handoff_required",
-      "last_checked_at": "2026-10-31T00:00:00Z",
+      "last_checked_at": "2026-10-31T13:25:25.582952+00:00",
       "candidates": [
-        "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/active-search.json"
+        "https://commons.wikimedia.org/wiki/File:6154132.jpg"
       ],
       "rejection_reasons": [
-        "No precise frame with complete rights and visual review has been approved for this binding."
+        "Military PD machine candidate needs actual frame/rights and no-endorsement review; not approved by title."
       ],
-      "next_action": "Assign a real search owner for assisted-pullup; inspect a primary photograph and verify exact version, attribution, commercial/offline/derivative rights.",
+      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active.",
       "process": {
-        "state": "stopped",
+        "state": "handoff_required",
         "owner": null,
-        "checked_at": "2026-10-31T00:00:00Z",
-        "evidence_path": "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/followup-3/REPORT.ru.md",
-        "last_action": "Read completed research handoff; no approved new photo.",
+        "checked_at": "2026-10-31T13:25:25.582952+00:00",
+        "evidence_path": "media-evidence/search-handoff.json",
+        "last_action": "Read root concrete source-check/visual handoff. Military PD machine candidate needs actual frame/rights and no-endorsement review; not approved by title.",
         "handoff_to": null
       }
     },
@@ -139,64 +140,20 @@
       "family_key": "assisted-dip",
       "owner": null,
       "status": "handoff_required",
-      "last_checked_at": "2026-10-31T00:00:00Z",
+      "last_checked_at": "2026-10-31T13:25:25.582952+00:00",
       "candidates": [
-        "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/active-search.json"
+        "https://commons.wikimedia.org/wiki/File:Tricep_Dip_Exercise.jpg"
       ],
       "rejection_reasons": [
-        "No precise frame with complete rights and visual review has been approved for this binding."
+        "Parallel bars are not the assisted machine; no approved source showing appropriate support."
       ],
-      "next_action": "Assign a real search owner for assisted-dip; inspect a primary photograph and verify exact version, attribution, commercial/offline/derivative rights.",
+      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active.",
       "process": {
-        "state": "stopped",
+        "state": "handoff_required",
         "owner": null,
-        "checked_at": "2026-10-31T00:00:00Z",
-        "evidence_path": "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/followup-3/REPORT.ru.md",
-        "last_action": "Read completed research handoff; no approved new photo.",
-        "handoff_to": null
-      }
-    },
-    {
-      "exercise_key": "forearm_plank",
-      "family_key": "plank",
-      "owner": null,
-      "status": "handoff_required",
-      "last_checked_at": "2026-10-31T00:00:00Z",
-      "candidates": [
-        "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/active-search.json"
-      ],
-      "rejection_reasons": [
-        "No precise frame with complete rights and visual review has been approved for this binding."
-      ],
-      "next_action": "Assign a real search owner for plank; inspect a primary photograph and verify exact version, attribution, commercial/offline/derivative rights.",
-      "process": {
-        "state": "stopped",
-        "owner": null,
-        "checked_at": "2026-10-31T00:00:00Z",
-        "evidence_path": "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/followup-3/REPORT.ru.md",
-        "last_action": "Read completed research handoff; no approved new photo.",
-        "handoff_to": null
-      }
-    },
-    {
-      "exercise_key": "side_plank",
-      "family_key": "side-plank",
-      "owner": null,
-      "status": "handoff_required",
-      "last_checked_at": "2026-10-31T00:00:00Z",
-      "candidates": [
-        "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/active-search.json"
-      ],
-      "rejection_reasons": [
-        "No precise frame with complete rights and visual review has been approved for this binding."
-      ],
-      "next_action": "Assign a real search owner for side-plank; inspect a primary photograph and verify exact version, attribution, commercial/offline/derivative rights.",
-      "process": {
-        "state": "stopped",
-        "owner": null,
-        "checked_at": "2026-10-31T00:00:00Z",
-        "evidence_path": "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/followup-3/REPORT.ru.md",
-        "last_action": "Read completed research handoff; no approved new photo.",
+        "checked_at": "2026-10-31T13:25:25.582952+00:00",
+        "evidence_path": "media-evidence/search-handoff.json",
+        "last_action": "Read root concrete source-check/visual handoff. Parallel bars are not the assisted machine; no approved source showing appropriate support.",
         "handoff_to": null
       }
     },
@@ -205,20 +162,20 @@
       "family_key": "pullup",
       "owner": null,
       "status": "handoff_required",
-      "last_checked_at": "2026-10-31T00:00:00Z",
+      "last_checked_at": "2026-10-31T13:25:25.582952+00:00",
       "candidates": [
-        "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/active-search.json"
+        "https://commons.wikimedia.org/wiki/File:Girl_doing_pull_up_bottom_position.jpg"
       ],
       "rejection_reasons": [
-        "No precise frame with complete rights and visual review has been approved for this binding."
+        "Bottom-position candidate crops legs and support; no approved hanging technique binding."
       ],
-      "next_action": "Assign a real search owner for pullup; inspect a primary photograph and verify exact version, attribution, commercial/offline/derivative rights.",
+      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active.",
       "process": {
-        "state": "stopped",
+        "state": "handoff_required",
         "owner": null,
-        "checked_at": "2026-10-31T00:00:00Z",
-        "evidence_path": "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/followup-3/REPORT.ru.md",
-        "last_action": "Read completed research handoff; no approved new photo.",
+        "checked_at": "2026-10-31T13:25:25.582952+00:00",
+        "evidence_path": "media-evidence/search-handoff.json",
+        "last_action": "Read root concrete source-check/visual handoff. Bottom-position candidate crops legs and support; no approved hanging technique binding.",
         "handoff_to": null
       }
     },
@@ -227,64 +184,20 @@
       "family_key": "wall-sit",
       "owner": null,
       "status": "handoff_required",
-      "last_checked_at": "2026-10-31T00:00:00Z",
+      "last_checked_at": "2026-10-31T13:25:25.582952+00:00",
       "candidates": [
-        "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/active-search.json"
+        "https://www.pexels.com/photo/woman-leaning-on-the-wall-with-a-ball-6740055/"
       ],
       "rejection_reasons": [
-        "No precise frame with complete rights and visual review has been approved for this binding."
+        "Medical-ball side-view candidate is approximate; applicable Pexels conditions and real equipment differences not finalized."
       ],
-      "next_action": "Assign a real search owner for wall-sit; inspect a primary photograph and verify exact version, attribution, commercial/offline/derivative rights.",
+      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active.",
       "process": {
-        "state": "stopped",
+        "state": "handoff_required",
         "owner": null,
-        "checked_at": "2026-10-31T00:00:00Z",
-        "evidence_path": "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/followup-3/REPORT.ru.md",
-        "last_action": "Read completed research handoff; no approved new photo.",
-        "handoff_to": null
-      }
-    },
-    {
-      "exercise_key": "farmer_carry",
-      "family_key": "carry",
-      "owner": null,
-      "status": "handoff_required",
-      "last_checked_at": "2026-10-31T00:00:00Z",
-      "candidates": [
-        "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/active-search.json"
-      ],
-      "rejection_reasons": [
-        "No precise frame with complete rights and visual review has been approved for this binding."
-      ],
-      "next_action": "Assign a real search owner for carry; inspect a primary photograph and verify exact version, attribution, commercial/offline/derivative rights.",
-      "process": {
-        "state": "stopped",
-        "owner": null,
-        "checked_at": "2026-10-31T00:00:00Z",
-        "evidence_path": "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/followup-3/REPORT.ru.md",
-        "last_action": "Read completed research handoff; no approved new photo.",
-        "handoff_to": null
-      }
-    },
-    {
-      "exercise_key": "suitcase_carry",
-      "family_key": "carry",
-      "owner": null,
-      "status": "handoff_required",
-      "last_checked_at": "2026-10-31T00:00:00Z",
-      "candidates": [
-        "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/active-search.json"
-      ],
-      "rejection_reasons": [
-        "No precise frame with complete rights and visual review has been approved for this binding."
-      ],
-      "next_action": "Assign a real search owner for carry; inspect a primary photograph and verify exact version, attribution, commercial/offline/derivative rights.",
-      "process": {
-        "state": "stopped",
-        "owner": null,
-        "checked_at": "2026-10-31T00:00:00Z",
-        "evidence_path": "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/followup-3/REPORT.ru.md",
-        "last_action": "Read completed research handoff; no approved new photo.",
+        "checked_at": "2026-10-31T13:25:25.582952+00:00",
+        "evidence_path": "media-evidence/search-handoff.json",
+        "last_action": "Read root concrete source-check/visual handoff. Medical-ball side-view candidate is approximate; applicable Pexels conditions and real equipment differences not finalized.",
         "handoff_to": null
       }
     },
@@ -311,46 +224,24 @@
       }
     },
     {
-      "exercise_key": "sled_drag",
-      "family_key": "sled-drag",
-      "owner": null,
-      "status": "handoff_required",
-      "last_checked_at": "2026-10-31T00:00:00Z",
-      "candidates": [
-        "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/active-search.json"
-      ],
-      "rejection_reasons": [
-        "No precise frame with complete rights and visual review has been approved for this binding."
-      ],
-      "next_action": "Assign a real search owner for sled-drag; inspect a primary photograph and verify exact version, attribution, commercial/offline/derivative rights.",
-      "process": {
-        "state": "stopped",
-        "owner": null,
-        "checked_at": "2026-10-31T00:00:00Z",
-        "evidence_path": "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/followup-3/REPORT.ru.md",
-        "last_action": "Read completed research handoff; no approved new photo.",
-        "handoff_to": null
-      }
-    },
-    {
       "exercise_key": "band_pull_apart",
       "family_key": "band-pull-apart",
       "owner": null,
       "status": "handoff_required",
-      "last_checked_at": "2026-10-31T00:00:00Z",
+      "last_checked_at": "2026-10-31T13:25:25.582952+00:00",
       "candidates": [
-        "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/active-search.json"
+        "https://commons.wikimedia.org/wiki/File:Back-flyes-with-resistance-bands-1.png"
       ],
       "rejection_reasons": [
-        "No precise frame with complete rights and visual review has been approved for this binding."
+        "Candidate is an illustration fallback, not a photo; actual movement/rights still require review."
       ],
-      "next_action": "Assign a real search owner for band-pull-apart; inspect a primary photograph and verify exact version, attribution, commercial/offline/derivative rights.",
+      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active.",
       "process": {
-        "state": "stopped",
+        "state": "handoff_required",
         "owner": null,
-        "checked_at": "2026-10-31T00:00:00Z",
-        "evidence_path": "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/followup-3/REPORT.ru.md",
-        "last_action": "Read completed research handoff; no approved new photo.",
+        "checked_at": "2026-10-31T13:25:25.582952+00:00",
+        "evidence_path": "media-evidence/search-handoff.json",
+        "last_action": "Read root concrete source-check/visual handoff. Candidate is an illustration fallback, not a photo; actual movement/rights still require review.",
         "handoff_to": null
       }
     }

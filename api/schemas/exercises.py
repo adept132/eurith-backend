@@ -41,6 +41,7 @@ class ExerciseDetailResponse(BaseModel):
     description: str | None = None
     source: str | None = None
     video_url: str | None = None
+    image_difference_notes: dict[str, str] | None = None
     image_difference_note: str | None = None
     media_revision: int | None = None
     media_attribution: str | None = None

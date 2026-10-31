@@ -1,0 +1,118 @@
+{
+  "checked_at": "2026-10-31T13:27:51.500501+00:00",
+  "primary_audit": "D:/Eurith/.p111-qa/media-candidates/REVIEW.ru.md",
+  "note": "Factual Task21 handoff snapshot, not a claim of ongoing background work. Process ownership must be accepted and reconciled live before release.",
+  "cases": [
+    {
+      "exercise_key": "pushup",
+      "candidates": [
+        "https://commons.wikimedia.org/wiki/File:Press-up.jpg"
+      ],
+      "review_findings": [
+        "Primary own-work CC BY-SA4 and original reviewed; embedded author/copyright Dr Qingwei Chen differs from uploader pseudonym Uzltt123. Source relationship/attribution under assessment; only upper phase reviewed."
+      ],
+      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active."
+    },
+    {
+      "exercise_key": "pullup",
+      "candidates": [
+        "https://commons.wikimedia.org/wiki/File:Girl_doing_pull_up_bottom_position.jpg"
+      ],
+      "review_findings": [
+        "Original bottom-position photo cuts off below hips; stance/foot support and full technique unverified."
+      ],
+      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active."
+    },
+    {
+      "exercise_key": "chinup",
+      "candidates": [
+        "https://commons.wikimedia.org/wiki/File:Girl_doing_pull_up_bottom_position.jpg"
+      ],
+      "review_findings": [
+        "Candidate overhand grip differs from underhand chinup; lower body cropped. Needs precise difference/visual decision."
+      ],
+      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active."
+    },
+    {
+      "exercise_key": "dip",
+      "candidates": [
+        "https://commons.wikimedia.org/wiki/File:Tricep_Dip_Exercise.jpg",
+        "https://commons.wikimedia.org/wiki/File:Girl_doing_dips_Exercise.jpg"
+      ],
+      "review_findings": [
+        "Girl_doing_dips is bench dip with feet grounded, rejected for parallel bars. Alternative Tricep_Dip_Exercise not yet approved."
+      ],
+      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active."
+    },
+    {
+      "exercise_key": "hanging_leg_raise",
+      "candidates": [
+        "https://commons.wikimedia.org/wiki/File:Leg_raises_-_exercise_demonstration_video.webm"
+      ],
+      "review_findings": [
+        "Named demonstration video needs exact lawful frame, license/version and visual review; not approved by video name."
+      ],
+      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active."
+    },
+    {
+      "exercise_key": "assisted_pullup",
+      "candidates": [
+        "https://commons.wikimedia.org/wiki/File:6154132.jpg"
+      ],
+      "review_findings": [
+        "Military PD machine candidate needs actual frame/rights and no-endorsement review; not approved by title."
+      ],
+      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active."
+    },
+    {
+      "exercise_key": "assisted_dip",
+      "candidates": [
+        "https://commons.wikimedia.org/wiki/File:Tricep_Dip_Exercise.jpg"
+      ],
+      "review_findings": [
+        "Parallel bars are not the assisted machine; no approved source showing appropriate support."
+      ],
+      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active."
+    },
+    {
+      "exercise_key": "hang",
+      "candidates": [
+        "https://commons.wikimedia.org/wiki/File:Girl_doing_pull_up_bottom_position.jpg"
+      ],
+      "review_findings": [
+        "Bottom-position candidate crops legs and support; no approved hanging technique binding."
+      ],
+      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active."
+    },
+    {
+      "exercise_key": "wall_sit",
+      "candidates": [
+        "https://www.pexels.com/photo/woman-leaning-on-the-wall-with-a-ball-6740055/"
+      ],
+      "review_findings": [
+        "Medical-ball side-view candidate is approximate; applicable Pexels conditions and real equipment differences not finalized."
+      ],
+      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active."
+    },
+    {
+      "exercise_key": "sled_push",
+      "candidates": [
+        "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/active-search.json"
+      ],
+      "review_findings": [
+        "No precise frame with complete rights and visual review has been approved for this binding."
+      ],
+      "next_action": "Assign a real search owner for sled-push; inspect a primary photograph and verify exact version, attribution, commercial/offline/derivative rights."
+    },
+    {
+      "exercise_key": "band_pull_apart",
+      "candidates": [
+        "https://commons.wikimedia.org/wiki/File:Back-flyes-with-resistance-bands-1.png"
+      ],
+      "review_findings": [
+        "Candidate is an illustration fallback, not a photo; actual movement/rights still require review."
+      ],
+      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active."
+    }
+  ]
+}

@@ -178,6 +178,7 @@ async def get_exercise_detail(
         video_url=exercise.video_url,
         image_urls=image_urls,
         image_approx=reviewed["image_approx"] if reviewed is not None else bool(exercise.image_approx),
+        image_difference_notes=reviewed["image_difference_notes"] if reviewed else None,
         image_difference_note=reviewed["image_difference_note"] if reviewed else None,
         media_revision=reviewed["media_revision"] if reviewed else None,
         media_attribution=reviewed["media_attribution"] if reviewed else None,

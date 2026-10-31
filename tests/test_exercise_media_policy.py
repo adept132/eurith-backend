@@ -56,7 +56,9 @@ def test_stale_search_is_not_active():
 
 def test_registered_catalog_never_falls_back_to_legacy_images():
     from api.services.exercise_media import technique_media
-    assert technique_media("farmer_carry")["image_urls"] == []
+    from api.services.exercise_media import resolve_technique_media
+    empty=binding();empty["asset_ids"]=[]
+    assert resolve_technique_media("plank", {"licenses":[],"bindings":[empty]})["image_urls"] == []
     assert technique_media("not-p111") is None
 
 
@@ -79,7 +81,10 @@ def test_real_api_thumbnail_helper_blocks_legacy_for_registered_keys():
     from api.services.exercise_media import technique_media
     source=ast.parse(Path("api/routers/exercises.py").read_text(encoding="utf-8"))
     helper=next(n for n in source.body if isinstance(n,ast.FunctionDef) and n.name=="_thumb_url")
-    ns={"Request":object,"Optional":__import__("typing").Optional,"technique_media":technique_media}
+    from api.services.exercise_media import resolve_technique_media
+    placeholder=dict(binding(), exercise_key="farmer_carry", asset_ids=[])
+    lookup=lambda key: resolve_technique_media(key,{"licenses":[],"bindings":[placeholder]})
+    ns={"Request":object,"Optional":__import__("typing").Optional,"technique_media":lookup}
     exec(compile(ast.Module(body=[helper],type_ignores=[]),"route-helper","exec"),ns)
     req=SimpleNamespace(base_url="https://app.example/")
     assert ns["_thumb_url"](req,["legacy.jpg"],True,"farmer_carry") == (None,False)
@@ -121,7 +126,10 @@ def test_actual_list_search_detail_bodies_use_reviewed_registry_without_db():
     for n in nodes:
         n.decorator_list=[];n.returns=None;n.args.defaults=[]
         for arg in n.args.args: arg.annotation=None
-    ns=dict(technique_media=technique_media,ExerciseListItemResponse=ExerciseListItemResponse,ExerciseSearchItem=ExerciseSearchItem,ExerciseDetailResponse=ExerciseDetailResponse,select=MagicMock(),UserExerciseNote=MagicMock(),UserExercisePreference=MagicMock(),Exercise=MagicMock(),get_base_exercise_query=MagicMock())
+    from api.services.exercise_media import resolve_technique_media
+    placeholder=dict(binding(), exercise_key="farmer_carry", asset_ids=[])
+    lookup=lambda key: resolve_technique_media(key,{"licenses":[],"bindings":[placeholder]})
+    ns=dict(technique_media=lookup,ExerciseListItemResponse=ExerciseListItemResponse,ExerciseSearchItem=ExerciseSearchItem,ExerciseDetailResponse=ExerciseDetailResponse,select=MagicMock(),UserExerciseNote=MagicMock(),UserExercisePreference=MagicMock(),Exercise=MagicMock(),get_base_exercise_query=MagicMock())
     exec(compile(ast.Module(body=nodes,type_ignores=[]),"real-exercise-routes","exec"),ns)
     request=SimpleNamespace(base_url="https://app.example/")
     user=SimpleNamespace(id=1)
@@ -137,3 +145,12 @@ def test_actual_list_search_detail_bodies_use_reviewed_registry_without_db():
         assert detail.image_urls==[] and detail.image_approx is False
         assert detail.media_revision==1
     asyncio.run(run())
+
+
+def test_cc_by_sa_3_requires_notice_and_localized_phase_note():
+    a=asset();a.update(license_id="CC-BY-SA-3.0",license_url="https://creativecommons.org/licenses/by-sa/3.0/",media_path="licensed/photo.jpg")
+    row=binding();row.update(approximate=True,difference_note="Lower lifted phase",difference_notes={"ru":"Нижняя фаза удержания","en":"Lower lifted phase"})
+    a["share_alike_notice"]="Image remains CC BY-SA 3.0"
+    assert validate_media_release([a],[row],[]) == []
+    from api.services.exercise_media import resolve_technique_media
+    assert resolve_technique_media("plank",{"licenses":[a],"bindings":[row]})["image_difference_notes"] == row["difference_notes"]
