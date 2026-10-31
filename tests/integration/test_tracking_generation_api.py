@@ -9,6 +9,27 @@ from api.services.models import Exercise
 from tests.test_select_exercises import ex
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize('added', [[], [{'weight':5,'unit':'kg'}]])
+async def test_custom_bodyweight_current_assembly_keeps_both_numeric_modes(client, db, test_user, fresh_exercise, added):
+    from api.services.models import GymProfile, GymExerciseSetup
+    from api.services.exercise_catalog_tracking import load_tracking_catalog
+    from api.services.exercise_tracking.current_equipment import assemble_current_tracking_defaults
+    profile=next(c.profile.model_dump(mode='json') for c in load_tracking_catalog() if c.catalog_key=='pullup')
+    # Exact mode/basis/count choice emitted by the production custom bodyweight editor.
+    profile.update(allowed_modes=['bodyweight','added_weight','assistance_kg','band_assistance'],source='user_confirmed',implement_count=None,equipment_requirements=['assisted_machine'])
+    fresh_exercise.tracking_profile=profile;await db.commit()
+    gym_id,setup_id=uuid.uuid4(),uuid.uuid4()
+    assert (await client.put(f'/gym-profiles/{gym_id}',json=dict(name='Own assistance',equipment=['assisted_machine'],expected_revision=0))).status_code==200
+    setup=await client.put(f'/gym-profiles/{gym_id}/exercise-setups/user/{fresh_exercise.id}/stack',json=dict(id=str(setup_id),is_available=True,is_preferred=True,step_value=5,step_unit='kg',loading_sides=1,weight_basis='displayed',expected_revision=0,load_values=[10,20,30]))
+    assert setup.status_code==200,setup.text
+    preference=await client.put(f'/gym-profiles/{gym_id}/equipment-preferences/user/{fresh_exercise.id}',json=dict(id=str(uuid.uuid4()),context_key=f'p111-added:setup:{setup_id}',selected_bar=None,selected_collar_id=None,expected_revision=0,added_loads=added))
+    assert preference.status_code==200,preference.text
+    db.expire_all();await db.refresh(fresh_exercise)
+    defaults=await assemble_current_tracking_defaults(db,fresh_exercise,await db.get(GymProfile,gym_id),setup=await db.get(GymExerciseSetup,setup_id))
+    assert [l['assistance_kg'] for l in defaults['equipment']['loads'] if l['mode']=='assistance_kg']==[10,20,30]
+    assert [l['weight_kg'] for l in defaults['equipment']['loads'] if l['mode']=='added_weight']==[x['weight'] for x in added]
+
+@pytest.mark.asyncio
 async def test_all_automatic_paths_obey_tracking_gate(client, db, test_user, monkeypatch):
     legacy = Exercise(name='gate-reps', main_muscle_group='Грудь', fatigue_tier=2, difficulty='beginner', category='Изолирующее', equipment_needed=[], secondary_muscle_groups=[], source='custom', app_user_id=test_user.id)
     hold = Exercise(name='gate-seconds', main_muscle_group='Грудь', fatigue_tier=3, difficulty='beginner', category='Изолирующее', equipment_needed=[], secondary_muscle_groups=[], source='custom', app_user_id=test_user.id)
