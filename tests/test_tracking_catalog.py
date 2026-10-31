@@ -143,3 +143,44 @@ async def test_catalog_alias_search_retains_tracking_semantics():
                 await db.rollback()
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_preserved_english_alias_row_is_searchable_by_canonical_russian_name():
+    import os
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
+    from api.services.models import Exercise
+    from api.services.exercise_catalog_tracking import apply_tracking_catalog
+    from api.services.exercise_matcher import ExerciseMatcher
+    from api.services.exercise_search_service import ExerciseSearchService
+    engine = create_async_engine(os.environ['TEST_DATABASE_URL'])
+    try:
+        async with AsyncSession(engine) as db:
+            async with db.begin():
+                entry = next(e for e in catalog() if e.catalog_key == 'hang')
+                row = (await db.execute(select(Exercise).where(Exercise.catalog_key == entry.catalog_key))).scalar_one_or_none()
+                if row is None:
+                    row = Exercise(name='Dead Hang', category='base', source='catalog', main_muscle_group='Предплечья',
+                                   secondary_muscle_groups=[], equipment_needed=[], difficulty='beginner')
+                    db.add(row)
+                else:
+                    row.name = 'Dead Hang'
+                    row.catalog_key = None
+                    row.tracking_profile = None
+                await db.flush()
+                original_id = row.id
+                report = await apply_tracking_catalog(db, [entry], dry_run=False)
+                assert not report.issues and report.mappings['hang'] == original_id
+                assert row.name == 'Dead Hang'
+                best, _ = await ExerciseMatcher.find_or_create_exercise(db, 0, entry.name)
+                assert best and best['id'] == original_id
+                assert best['tracking_profile']['metric'] == 'seconds'
+                # Both full catalog ORM and query-result dictionary paths export
+                # this alias for offline search without renaming the stored row.
+                await ExerciseSearchService.attach_aliases(db, 0, [row, best])
+                assert entry.name in row.aliases and entry.name in best['aliases']
+                assert 'Dead Hang' not in row.aliases
+                await db.rollback()
+    finally:
+        await engine.dispose()

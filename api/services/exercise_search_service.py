@@ -176,7 +176,7 @@ class ExerciseSearchService:
 
             key = item.get("catalog_key") if isinstance(item, dict) else getattr(item, "catalog_key", None)
             entry = catalog_by_key.get(key)
-            reviewed_aliases = set(entry.aliases) if entry else set()
+            reviewed_aliases = {entry.name, *entry.aliases} if entry else set()
             aliases = ExerciseSearchService._deduplicate_aliases(
                 canonical_aliases=canonical_by_name.get(display_name, set()) | reviewed_aliases,
                 display_name=display_name,

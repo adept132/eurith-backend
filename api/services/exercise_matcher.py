@@ -117,7 +117,7 @@ class ExerciseMatcher:
         catalog_by_key = {e.catalog_key: e for e in load_tracking_catalog()}
         for exercise in all_exercises:
             reviewed = catalog_by_key.get(exercise.catalog_key)
-            names = (exercise.name, *reviewed.aliases) if reviewed else (exercise.name,)
+            names = (exercise.name, reviewed.name, *reviewed.aliases) if reviewed else (exercise.name,)
             similarity = 0.0
             for name in names:
                 normalized_name = ExerciseMatcher._normalize_string(name)
