@@ -1,5 +1,5 @@
 from __future__ import annotations
-from api.services.exercise_tracking.writes import apply_tracking_payload
+from api.services.exercise_tracking.writes import apply_tracking_payload, apply_tracking_defaults
 
 from api.services.analytics.writes import apply_field, apply_set_context, apply_session_context, fingerprint, json_value
 from api.services.analytics.state import mark_dirty
@@ -407,6 +407,11 @@ async def _apply_snapshot(
                 detail="Cannot reassign an exercise with recorded sets",
             )
 
+        if exercise_changed:
+            # This row has no facts. A new identity gets a fresh assignment;
+            # write-once still governs the unchanged identity everywhere else.
+            for field in ('prescription','live_prescription','tracking_defaults','analytics_load_defaults','active_load_mode','active_setup_id','warmup_group'):
+                setattr(exercise, field, None)
         exercise.exercise_id = ex_snap.exercise_id
         exercise.order_index = target_order_by_snapshot[id(ex_snap)]
         exercise.superset_group = ex_snap.superset_group
@@ -420,6 +425,7 @@ async def _apply_snapshot(
                 and json_value(ex_snap.analytics_load_defaults) != exercise.analytics_load_defaults):
             raise HTTPException(409, {'error': 'history_revision_required'})
         apply_field(exercise, ex_snap, "analytics_load_defaults")
+        apply_tracking_defaults(exercise, ex_snap)
         if "warmup_group" in ex_snap.model_fields_set:
             exercise.warmup_group = snapshot_json(ex_snap.warmup_group)
         previous_mode = exercise.active_load_mode
@@ -436,14 +442,27 @@ async def _apply_snapshot(
         # уже прошёл валидацию SyncPrescriptionSnapshot на границе (P0-06 C3) —
         # в JSONB кладём готовый dict через model_dump, а не сырой payload.
         if not exercise.prescription and ex_snap.prescription:
-            exercise.prescription = ex_snap.prescription.model_dump()
+            exercise.prescription = ex_snap.prescription.model_dump(mode="json")
         # P0-11: живая цель перезаписывается всегда — она производная и
         # обязана отражать последний известный факт. Ветка `if not ...`,
         # что стоит выше у prescription, здесь была бы багом: цель
         # первого подхода застыла бы навсегда.
         if ex_snap.live_prescription:
-            exercise.live_prescription = ex_snap.live_prescription.model_dump()
+            exercise.live_prescription = ex_snap.live_prescription.model_dump(mode="json")
         await db.flush()
+        if exercise_changed:
+            from api.services.exercise_tracking.replacements import replacement_environment, replacement_eligibility, replacement_prescription
+            from api.services.models import Exercise
+            from api.services.exercise_utils import get_base_exercise_query
+            new_exercise = (await db.execute(get_base_exercise_query(app_user_id).where(Exercise.id == exercise.exercise_id))).scalar_one_or_none()
+            environment = await replacement_environment(db, app_user_id, workout)
+            _, settings, gym, setups, bands = environment
+            from api.services.exercise_search_service import ExerciseSearchService
+            preferences = await ExerciseSearchService.preference_map(db, app_user_id)
+            if preferences.get(exercise.exercise_id) == 'disliked' or new_exercise is None or not replacement_eligibility(new_exercise, settings, gym, setups, bands)[0]:
+                raise HTTPException(400, 'Replacement is unavailable')
+            exercise.exercise = new_exercise
+            await replacement_prescription(db, exercise, workout, app_user_id, environment)
         if (exercise.active_load_mode != previous_mode
                 or exercise.active_setup_id != previous_setup_id
                 or exercise_changed or gym_changed):

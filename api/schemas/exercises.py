@@ -141,6 +141,9 @@ class ExercisePersonalAlias(BaseModel):
 
 
 class ExerciseSearchItem(BaseModel):
+    action: str | None = None
+    vector: str | None = None
+    laterality: str | None = None
     catalog_key: str | None = None
     tracking_profile: TrackingProfile | None = None
     id: int
@@ -176,6 +179,11 @@ class LastWorkoutResponse(BaseModel):
     exercises: List[LastWorkoutExerciseItem]
 
 class ExerciseAlternativeResponse(BaseModel):
+    tracking_profile: dict | None = None
+    action: str | None = None
+    vector: str | None = None
+    laterality: str | None = None
+    matched_features: List[str] = []
     id: int
     name: str
     main_muscle_group: str

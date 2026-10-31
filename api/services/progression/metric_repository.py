@@ -49,8 +49,9 @@ async def build_metric_context(db, exercise, owner_id, history_batch=None):
     session_id = getattr(exercise, 'workout_session_id', None)
     current_session = await db.get(WorkoutSession, session_id) if session_id else None
     overrides = {UUID(str(key)):value for key,value in (current_session.band_availability_overrides or {}).items()} if current_session is not None and current_session.app_user_id == owner_id else {}
-    bands = resolve_available_bands(await list_band_sets(db, owner_id), context.gym_profile_id,
+    bands = (resolve_available_bands(await list_band_sets(db, owner_id), context.gym_profile_id,
         {row.set_id:row.default_bring for row in defaults_rows}, overrides)
+        if any(mode in ('band_assistance','band_resistance') for mode in profile.allowed_modes) else ())
     if context.gym_profile_id is None and any(mode in ('band_assistance','band_resistance') for mode in profile.allowed_modes):
         from api.services.exercise_tracking.current_equipment import assemble_tracking_defaults
         current = assemble_tracking_defaults(exercise.exercise, None, bands)

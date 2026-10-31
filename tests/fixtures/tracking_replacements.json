@@ -1,0 +1,73 @@
+{
+  "source": {
+    "action": "hold",
+    "vector": "horizontal",
+    "laterality": "bilateral",
+    "tracking_profile": {
+      "metric": "seconds",
+      "execution_kind": "static",
+      "pattern_variant": "plank"
+    }
+  },
+  "candidates": [
+    {
+      "id": 4,
+      "name": "Z",
+      "action": "flex",
+      "vector": "unknown",
+      "laterality": "unknown",
+      "tracking_profile": {
+        "metric": "seconds",
+        "execution_kind": "static",
+        "pattern_variant": "plank"
+      }
+    },
+    {
+      "id": 3,
+      "name": "B",
+      "action": "hold",
+      "vector": "unknown",
+      "laterality": "unknown"
+    },
+    {
+      "id": 2,
+      "name": "A",
+      "action": "hold",
+      "vector": "unknown",
+      "laterality": "unknown"
+    },
+    {
+      "id": 1,
+      "name": "A",
+      "action": "hold",
+      "vector": "unknown",
+      "laterality": "unknown"
+    },
+    {
+      "action": "hold",
+      "vector": "horizontal",
+      "laterality": "bilateral",
+      "tracking_profile": {
+        "metric": "seconds",
+        "execution_kind": "static",
+        "pattern_variant": "plank"
+      },
+      "id": 5,
+      "name": "Exact"
+    }
+  ],
+  "expected_ids": [
+    5,
+    1,
+    2,
+    3,
+    4
+  ],
+  "expected_scores": [
+    77,
+    40,
+    40,
+    40,
+    3
+  ]
+}

@@ -104,7 +104,12 @@ class SyncPrescriptionSnapshot(BaseModel):
     provisional: bool = False
 
 
+from api.schemas.tracking_configuration import TrackingConfigurationJSON
+from api.services.progression.metric_types import MetricPrescription
+
+
 class SyncExerciseSnapshot(BaseModel):
+    tracking_defaults: TrackingConfigurationJSON | None = None
     analytics_load_defaults: SetLoadSnapshot | None = None
     """Снимок упражнения сессии со всеми подходами."""
     client_uuid: str
@@ -122,12 +127,12 @@ class SyncExerciseSnapshot(BaseModel):
     # пусто, — пользователь тренировался против того, что видел на экране.
     # P0-06 C3: типизировано SyncPrescriptionSnapshot вместо сырого dict —
     # мусор отвергается на границе с понятной 422, а не долетает до JSONB.
-    prescription: SyncPrescriptionSnapshot | None = None
+    prescription: MetricPrescription | SyncPrescriptionSnapshot | None = None
     # P0-11. НЕ write-once, в отличие от prescription выше: это показанная
     # по факту цель, которую внутрисессионная петля обновляет после
     # каждого подхода. Значение производное — чистая функция от
     # (предписание, факты, шаг), — поэтому last-write-wins безопасен.
-    live_prescription: SyncPrescriptionSnapshot | None = None
+    live_prescription: MetricPrescription | SyncPrescriptionSnapshot | None = None
     deleted: bool = False
     updated_at: datetime | None = None
     active_load_mode: LoadMode | None = None

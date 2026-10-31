@@ -554,6 +554,7 @@ async def search_exercises(
             )
             items.append(ExerciseSearchItem(
                 catalog_key=it.get("catalog_key"), tracking_profile=it.get("tracking_profile"),
+                action=it.get("action"), vector=it.get("vector"), laterality=it.get("laterality"),
                 id=it.get("id"),
                 name=it.get("name"),
                 main_muscle_group=it.get("main_muscle_group") or "unknown",
@@ -574,6 +575,7 @@ async def search_exercises(
             )
             items.append(ExerciseSearchItem(
                 catalog_key=getattr(it, "catalog_key", None), tracking_profile=getattr(it, "tracking_profile", None),
+                action=it.action, vector=it.vector, laterality=it.laterality,
                 id=it.id,
                 name=it.name,
                 main_muscle_group=it.main_muscle_group,
@@ -644,73 +646,35 @@ async def get_last_for_context(
 @router.get("/{exercise_id}/alternatives", response_model=List[ExerciseAlternativeResponse])
 async def get_exercise_alternatives(
     exercise_id: int,
+    context_workout_id: int | None = Query(None),
     db: AsyncSession = Depends(get_db),
     app_user: AppUser = Depends(get_current_app_user),
 ):
-    # 1. Находим исходное упражнение
-    target_ex = await db.get(Exercise, exercise_id)
-    if not target_ex:
-        raise HTTPException(status_code=404, detail="Упражнение не найдено")
-
-    # 2. Формируем логику начисления баллов (Scoring Model) прямо в SQL
-    score_column = (
-        case((Exercise.action == target_ex.action, 40), else_=0) +
-        case((Exercise.vector == target_ex.vector, 20), else_=0) +
-        case((Exercise.laterality == target_ex.laterality, 10), else_=0)
-    ).label("match_score")
-
-    # 3. Строим запрос:
-    # - Жесткий фильтр по main_muscle_group
-    # - Исключаем само исходное упражнение
-    query = (
-        select(Exercise, score_column)
-        .where(
-            Exercise.main_muscle_group == target_ex.main_muscle_group,
-            Exercise.id != target_ex.id
-        )
-        .order_by(desc("match_score"), Exercise.name)
-        .limit(15) # Ограничиваем выдачу топ-15 кандидатами
-    )
-
-    result = await db.execute(query)
-    rows = result.all()
-
-    # 4. Формируем ответ, склеивая объект Exercise и вычисленный score.
-    #    Причины совпадения выводим из полей (мышца — жёсткий фильтр, поэтому
-    #    в match_reasons не дублируется; её фронт берёт из main_muscle_group).
-    #    unknown исключаем: два неклассифицированных упражнения не образуют
-    #    осмысленного совпадения, хотя в score их равенство и даёт баллы.
-    target_equipment = set(target_ex.equipment_needed or [])
-
+    from api.services.exercise_tracking.replacements import (replacement_score, replacement_sort_key, replacement_environment, replacement_eligibility)
+    target_ex = (await db.execute(get_base_exercise_query(app_user.id).where(Exercise.id == exercise_id))).scalar_one_or_none()
+    if target_ex is None:
+        raise HTTPException(404, 'Exercise not found')
+    workout = None
+    if context_workout_id is not None:
+        workout = (await db.scalars(select(WorkoutSession).where(WorkoutSession.id == context_workout_id, WorkoutSession.app_user_id == app_user.id))).first()
+        if workout is None:
+            raise HTTPException(404, 'Workout not found')
+    _, settings, gym, setups, bands = await replacement_environment(db, app_user.id, workout)
     preferences = await ExerciseSearchService.preference_map(db, app_user.id)
+    pool = (await db.scalars(get_base_exercise_query(app_user.id).where(Exercise.main_muscle_group == target_ex.main_muscle_group, Exercise.id != target_ex.id))).all()
+    pool = [e for e in pool if preferences.get(e.id) != 'disliked' and replacement_eligibility(e, settings, gym, setups, bands)[0]]
     alternatives = []
-    for ex_obj, score in rows:
-        if preferences.get(ex_obj.id) == "disliked":
-            continue
-        # Enum'ы наследуют str, поэтому сравнение со строкой "unknown" работает
-        # и для enum-инстанса, и для сырой строки — не зависим от десериализации.
-        reasons = []
-        if ex_obj.action == target_ex.action and ex_obj.action != "unknown":
-            reasons.append("pattern")
-        if ex_obj.vector == target_ex.vector and ex_obj.vector != "unknown":
-            reasons.append("direction")
-        if target_equipment and target_equipment & set(ex_obj.equipment_needed or []):
-            reasons.append("equipment")
-
-        alt_data = ExerciseAlternativeResponse(
-            id=ex_obj.id,
-            name=ex_obj.name,
-            main_muscle_group=ex_obj.main_muscle_group,
-            equipment_needed=ex_obj.equipment_needed,
-            fatigue_tier=ex_obj.fatigue_tier,
-            secondary_muscle_groups=ex_obj.secondary_muscle_groups or [],
-            match_score=score,
-            match_reasons=reasons,
-            preference=preferences.get(ex_obj.id),
-        )
-        alternatives.append(alt_data)
-
-    return sorted(alternatives, key=lambda item: (-item.match_score, 0 if item.preference == "favorite" else 1, item.name))
+    for e in sorted(pool, key=lambda e: replacement_sort_key(target_ex, e))[:15]:
+        score = replacement_score(target_ex, e)
+        reasons = [reason for feature, reason in (('action','pattern'),('vector','direction')) if feature in score.matched_features]
+        if set(target_ex.equipment_needed or []) & set(e.equipment_needed or []):
+            reasons.append('equipment')
+        alternatives.append(ExerciseAlternativeResponse(id=e.id, name=e.name, main_muscle_group=e.main_muscle_group,
+            equipment_needed=e.equipment_needed or [], fatigue_tier=e.fatigue_tier or 2,
+            secondary_muscle_groups=e.secondary_muscle_groups or [], match_score=score.total,
+            match_reasons=reasons, matched_features=list(score.matched_features), tracking_profile=e.tracking_profile,
+            action=e.action, vector=e.vector, laterality=e.laterality, preference=preferences.get(e.id)))
+    return alternatives
 
 
 @router.post("/sessions/{session_id}/exercises/{session_ex_id}/replace")
@@ -718,8 +682,14 @@ async def replace_session_exercise(
         session_id: int,
         session_ex_id: int,
         payload: ReplaceExerciseRequest,
-        db: AsyncSession = Depends(get_db)
+        db: AsyncSession = Depends(get_db),
+        app_user: AppUser = Depends(get_current_app_user),
 ):
+    workout = (await db.scalars(select(WorkoutSession).where(WorkoutSession.id == session_id, WorkoutSession.app_user_id == app_user.id).with_for_update())).first()
+    if workout is None:
+        raise HTTPException(404, "Workout not found")
+    if workout.status != "active":
+        raise HTTPException(409, "Workout is not active")
     # 1. Загружаем текущее упражнение в сессии вместе с его подходами
     query = (
         select(WorkoutSessionExercise)
@@ -736,9 +706,16 @@ async def replace_session_exercise(
         raise HTTPException(status_code=404, detail="Упражнение в сессии не найдено")
 
     # 2. Проверяем, существует ли новое упражнение в БД
-    new_ex = await db.get(Exercise, payload.new_exercise_id)
+    new_ex = (await db.execute(get_base_exercise_query(app_user.id).where(Exercise.id == payload.new_exercise_id))).scalar_one_or_none()
     if not new_ex:
         raise HTTPException(status_code=404, detail="Новое упражнение не найдено в БД")
+
+    from api.services.exercise_tracking.replacements import replacement_environment, replacement_eligibility, replacement_prescription
+    environment = await replacement_environment(db, app_user.id, workout)
+    _, settings, gym, setups, bands = environment
+    preferences = await ExerciseSearchService.preference_map(db, app_user.id)
+    if preferences.get(new_ex.id) == 'disliked' or not replacement_eligibility(new_ex, settings, gym, setups, bands)[0]:
+        raise HTTPException(400, 'Replacement is unavailable')
 
     # === Защита от дубликатов ===
     duplicate_check = await db.execute(
@@ -761,20 +738,8 @@ async def replace_session_exercise(
     # ЛОГИКА ЗАМЕНЫ В СЕССИИ
     # ==========================================
     if not all_sets:
-        # Нет подходов -> свап на месте. order_index и superset_group не трогаем.
-        #
-        # P0-06 C1, осознанно отложено: движок здесь НЕ пересчитывается.
-        # target_session_ex.exercise_id меняется на другое упражнение, но
-        # write-once в persist_prescription не даёт переписать уже
-        # сохранённое prescription — если оно было посчитано для старого
-        # упражнения (add_exercise_to_workout вызывает движок сразу при
-        # добавлении), после свапа оно останется привязанным к строке, но
-        # будет описывать УЖЕ НЕ ТО упражнение. Корректная починка требует
-        # решения, как именно инвалидировать/пересчитать prescription при
-        # замене (сбросить и пересчитать заново, что противоречит духу
-        # write-once, или завести отдельное поле версии упражнения в
-        # предписании) — отдельная задача, не C1/C2/C3 этого захода.
         target_session_ex.exercise_id = payload.new_exercise_id
+        replacement_row = target_session_ex
         session_mode = "full_replace"
         session_status = "replaced"
     else:
@@ -799,21 +764,6 @@ async def replace_session_exercise(
             .values(order_index=WorkoutSessionExercise.order_index + OFFSET)
         )
 
-        # 2. Вставляем новое упражнение в освободившийся слот сразу после старого.
-        #
-        # P0-06 C1, осознанно отложено: движок здесь НЕ вызывается, у
-        # new_session_ex prescription остаётся пустым. Отличие от свободного
-        # добавления (add_exercise_to_workout, workouts.py) в том, что это
-        # "замена в середине тренировки" — нет загруженного профиля
-        # (experience_level/settings) и нет резолва фазы мезоцикла в этом
-        # месте кода, оба надо тащить сюда так же, как в C1 для start_workout.
-        # Решение: отложить, а не тихо оставить как есть — пользователь,
-        # которому заменили упражнение НЕ в конце тренировки (веток
-        # "keep_and_add"), увидит его без цели до следующего раза, когда его
-        # добавят явно через add_exercise_to_workout или до финиша сессии
-        # (finish_workout считает next_prescription, но не prescription
-        # текущей сессии). Зафиксировано как известный разрыв для отдельной
-        # задачи, а не тихий пропуск.
         new_session_ex = WorkoutSessionExercise(
             workout_session_id=session_id,
             exercise_id=payload.new_exercise_id,
@@ -835,8 +785,12 @@ async def replace_session_exercise(
             .values(order_index=WorkoutSessionExercise.order_index - (OFFSET - 1))
         )
 
+        replacement_row = new_session_ex
         session_mode = "keep_and_add"
         session_status = "added"
+
+    replacement_row.exercise = new_ex
+    await replacement_prescription(db, replacement_row, workout, app_user.id, environment)
 
     # ==========================================
     # ЗАМЕНА В ПЛАНЕ (опционально)
@@ -862,8 +816,13 @@ async def replace_session_exercise(
             )
             if old_plan_ex and not already_in_plan:
                 old_plan_ex.exercise_id = payload.new_exercise_id
+                old_plan_ex.tracking_prescription = replacement_row.tracking_defaults
+                for field in ('load_mode','setup_id','load_snapshot','override_reps','override_rir'):
+                    setattr(old_plan_ex, field, None)
                 plan_updated = True
 
+    from api.services.analytics.state import mark_dirty
+    await mark_dirty(db, app_user.id)
     await db.commit()
     return {"status": session_status, "mode": session_mode, "plan_updated": plan_updated}
 
