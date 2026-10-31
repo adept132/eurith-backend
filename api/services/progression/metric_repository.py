@@ -9,7 +9,7 @@ from api.services.exercise_tracking.compatibility import recommendation_key
 
 
 async def build_metric_context(db, exercise, owner_id, history_batch=None):
-    from api.schemas.exercise_tracking import TrackingProfile, TrackingRange, EquipmentContext, TrackingTarget
+    from api.schemas.exercise_tracking import TrackingProfile, TrackingRange, EquipmentContext, TrackingTarget, TrackingLoad
     from api.services.progression.metric_types import MetricContext, MetricEquipment, BandOrder
     from api.services.progression.dispatch import uses_metric_progression
     raw = getattr(exercise.exercise, 'tracking_profile', None)
@@ -40,6 +40,23 @@ async def build_metric_context(db, exercise, owner_id, history_batch=None):
     from api.services.models import GymExerciseSetup, BandSetOrderVersion, BandSet, Band
     from fastapi import HTTPException
     context = equipment.context
+    from api.services.bands import list_band_sets, resolve_available_bands
+    from api.services.models import BandAvailabilityDefault
+    from uuid import UUID
+    defaults_rows = (await db.scalars(select(BandAvailabilityDefault).where(
+        BandAvailabilityDefault.app_user_id == owner_id,
+        BandAvailabilityDefault.gym_id == context.gym_profile_id))).all() if context.gym_profile_id else []
+    session_id = getattr(exercise, 'workout_session_id', None)
+    current_session = await db.get(WorkoutSession, session_id) if session_id else None
+    overrides = {UUID(str(key)):value for key,value in (current_session.band_availability_overrides or {}).items()} if current_session is not None and current_session.app_user_id == owner_id else {}
+    bands = resolve_available_bands(await list_band_sets(db, owner_id), context.gym_profile_id,
+        {row.set_id:row.default_bring for row in defaults_rows}, overrides)
+    if context.gym_profile_id is None and any(mode in ('band_assistance','band_resistance') for mode in profile.allowed_modes):
+        from api.services.exercise_tracking.current_equipment import assemble_tracking_defaults
+        current = assemble_tracking_defaults(exercise.exercise, None, bands)
+        band_loads = [load for load in current['equipment']['loads'] if load.get('band')]
+        equipment = equipment.model_copy(update={'loads': tuple(load for load in equipment.loads if load.band is None) +
+            tuple(TrackingLoad.model_validate(load) for load in band_loads)})
     # Refresh only the new session context; the confirmed template remains immutable.
     # Current stock and availability are authoritative over a saved generator snapshot.
     if context.gym_profile_id is not None:
@@ -52,14 +69,6 @@ async def build_metric_context(db, exercise, owner_id, history_batch=None):
                 setup.exercise_source != ('user' if exercise.exercise.app_user_id is not None else 'global') or
                 setup.deleted_at is not None or not setup.is_available):
             raise HTTPException(404, 'Setup not found')
-        defaults_rows = (await db.scalars(select(BandAvailabilityDefault).where(
-            BandAvailabilityDefault.app_user_id == owner_id, BandAvailabilityDefault.gym_id == gym.id))).all()
-        session_id = getattr(exercise, 'workout_session_id', None)
-        current_session = await db.get(WorkoutSession, session_id) if session_id else None
-        from uuid import UUID
-        overrides = {UUID(str(key)):value for key,value in (current_session.band_availability_overrides or {}).items()} if current_session is not None and current_session.app_user_id == owner_id else {}
-        bands = resolve_available_bands(await list_band_sets(db, owner_id), gym.id,
-            {row.set_id:row.default_bring for row in defaults_rows}, overrides)
         previous = dict(defaults)
         manual_targets = previous.pop('manual_targets', {})
         fresh = assemble_tracking_defaults(exercise.exercise, gym, bands, previous, setup)

@@ -60,6 +60,8 @@ def apply_inplace(draft: list, command: Command):
                 if e["exercise_id"] != to["exercise_id"]:
                     e.pop("tracking_prescription", None)
                     e.pop("tracking_metric", None)
+                    e.pop("tracking_exercise_id", None)
+                    e.pop("selection_origin", None)
                 e.update({"exercise_id": to["exercise_id"], "name": to["name"],
                           "fatigue_tier": to.get("fatigue_tier", e["fatigue_tier"]),
                           "primary_muscle": to.get("primary_muscle", e["primary_muscle"]),

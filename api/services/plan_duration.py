@@ -102,9 +102,9 @@ def estimate_duration_seconds(
         total += setup if block_index == 0 else max(previous_rest, setup)
         if len(block) == 1:
             row = block[0]
-            execution = _row_execution(row, pool_by_id[row.exercise_id], config)
+            execution = sum(_row_execution(row, pool_by_id[row.exercise_id], config, ordinal) for ordinal in range(1,row.sets+1))
             rest = rest_seconds(row.fatigue_tier, config)
-            total += row.sets * execution + max(0, row.sets - 1) * rest
+            total += execution + max(0, row.sets - 1) * rest
             previous_rest = rest
             continue
 
@@ -113,7 +113,7 @@ def estimate_duration_seconds(
             active = [row for row in block if row.sets > round_index]
             block_rest = max(rest_seconds(row.fatigue_tier, config) for row in active)
             total += sum(
-                _row_execution(row, pool_by_id[row.exercise_id], config) for row in active)
+                _row_execution(row, pool_by_id[row.exercise_id], config, round_index+1) for row in active)
             total += max(0, len(active) - 1) * SUPERSET_SWITCH_SECONDS
             if round_index < rounds - 1:
                 total += block_rest
@@ -229,11 +229,11 @@ def tracking_set_execution_seconds(profile, target=None):
     return DurationEstimate(40, True)
 
 
-def _row_execution(row, exercise, config):
+def _row_execution(row, exercise, config, ordinal=1):
     profile = getattr(exercise, 'tracking_profile', None) or {}
     if profile.get('metric') not in ('seconds','steps'):
         return set_execution_seconds(row.fatigue_tier, config.day_effort)
     prescription = getattr(row, 'tracking_prescription', None) or getattr(exercise, 'tracking_prescription', None) or {}
     targets = prescription.get('retained_targets', {})
-    target = targets.get('1', targets.get(1))
+    target = targets.get(str(ordinal), targets.get(ordinal))
     return tracking_set_execution_seconds(profile, target).seconds

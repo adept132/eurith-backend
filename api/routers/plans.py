@@ -101,7 +101,7 @@ def _allowed_equipment(locations) -> _Optional[set]:
     return allowed or None
 
 
-async def _tracking_generation_pool(db, owner_id, pool, gym_id, config, settings):
+async def _tracking_generation_pool(db, owner_id, pool, gym_id, config, settings, manual_ids=()):
     from types import SimpleNamespace
     from api.services.bands import list_band_sets, resolve_available_bands
     from api.services.models import BandAvailabilityDefault
@@ -126,7 +126,9 @@ async def _tracking_generation_pool(db, owner_id, pool, gym_id, config, settings
         from api.services.equipment import CANONICAL
         allowed = _allowed_equipment((settings or {}).get('locations'))
         gym = SimpleNamespace(id=None, equipment=list(allowed if allowed is not None else CANONICAL - {'sled','sled_harness','assisted_machine'}), equipment_counts={}, implements=[])
-    return filter_tracking_pool(pool, config.allowed_tracking_metrics, {'gym':gym,'setups':setups}, bands), bands
+    allowed = set(config.allowed_tracking_metrics)
+    eligible = filter_tracking_pool(pool, ('reps','seconds','steps'), {'gym':gym,'setups':setups}, bands)
+    return [ex for ex in eligible if ex.id in manual_ids or (getattr(ex,'tracking_profile',None) or {}).get('metric','reps') in allowed], bands
 
 
 async def _named_gym_context(db, user_id, gym_id, pool, available_bands=()):
@@ -671,7 +673,7 @@ async def preview_generated_plan(
     )
     original_pool = pool
     allowed = _allowed_equipment((profile.settings or {}).get("locations"))
-    pool, available_bands = await _tracking_generation_pool(db, current_user.id, pool, request.gym_profile_id, request.config, profile.settings)
+    pool, available_bands = await _tracking_generation_pool(db, current_user.id, pool, request.gym_profile_id, request.config, profile.settings, {row.exercise_id for day in request.days for row in day.exercises if row.selection_origin == "manual"})
     gym, gym_decisions, load_contexts = await _named_gym_context(
         db, current_user.id, request.gym_profile_id, pool, available_bands)
     if gym is not None:
@@ -1303,13 +1305,24 @@ async def apply_commands(request: ApplyCommandsRequest, db: AsyncSession = Depen
         config = GenerateConfig.model_validate(request.context.get('config') or {'allowed_tracking_metrics': request.context.get('allowed_tracking_metrics', ['reps'])})
     except ValidationError as exc:
         raise HTTPException(422, 'Invalid generator configuration') from exc
+    command_candidates = pool
     pool, available_bands = await _tracking_generation_pool(db, current_user.id, pool, request.context.get('gym_profile_id'), config, settings)
     gym, decisions, contexts = await _named_gym_context(db, current_user.id, request.context.get('gym_profile_id'), pool, available_bands)
     if gym:
         pool = [ex for ex in pool if decisions[ex.id].eligible]
         ctx['allowed_equipment'] = None
     eligible_ids = {ex.id for ex in pool}
-    draft_ex = [ex for ex in draft_ex if ex['exercise_id'] in eligible_ids]
+    manual_ids = {row.exercise_id for row in request.base_draft.exercises if row.selection_origin == 'manual'}
+    assembly_pool = pool
+    if manual_ids:
+        manual_pool, _ = await _tracking_generation_pool(db, current_user.id, command_candidates, request.context.get('gym_profile_id'), config, settings, manual_ids)
+        _, manual_decisions, manual_contexts = await _named_gym_context(db, current_user.id, request.context.get('gym_profile_id'), manual_pool, available_bands)
+        manual_pool = [ex for ex in manual_pool if not gym or manual_decisions[ex.id].eligible]
+        manual_ids &= {ex.id for ex in manual_pool}
+        assembly_pool = manual_pool
+        decisions.update(manual_decisions)
+        contexts.update(manual_contexts)
+    draft_ex = [ex for ex in draft_ex if ex['exercise_id'] in eligible_ids | manual_ids]
     log = [cmd for cmd in log if cmd.type != CommandType.REPLACE_EXERCISE or cmd.params.get('to', {}).get('exercise_id') in (None, *eligible_ids)]
     final_ex, _summaries, warns = apply_commands_exec(draft_ex, log, pool, ctx, exp)
 
@@ -1337,7 +1350,11 @@ async def apply_commands(request: ApplyCommandsRequest, db: AsyncSession = Depen
     final_draft = GeneratedDayOut(
         day_tag=request.base_draft.day_tag, day_name=request.base_draft.day_name,
         coverage=coverage, exercises=final_ex, warnings=warns)
-    final_draft = (await _assemble_tracking_days(db, [final_draft], pool, gym, available_bands))[0]
+    if gym:
+        final_draft = _gym_day_context(final_draft, decisions, contexts, validate=True)
+    elif any(row.setup_id or row.load_mode or row.load_snapshot for row in final_draft.exercises):
+        raise HTTPException(400, "Select a gym to validate physical equipment")
+    final_draft = (await _assemble_tracking_days(db, [final_draft], assembly_pool, gym, available_bands))[0]
     reply = clarify.question if clarify else ("Готово: " + "; ".join(c.summary for c in parsed) if parsed else "Ок.")
     return ApplyCommandsResponse(
         final_draft=final_draft,
@@ -1493,7 +1510,7 @@ async def confirm_generated_plan(request: ConfirmPlanRequest,
     exercise_ids = {e.exercise_id for day in days for e in day.exercises}
     all_candidates = list((await db.scalars(select(Exercise).where(Exercise.id.in_(exercise_ids),
         ((Exercise.app_user_id.is_(None) & (Exercise.source == 'default')) | (Exercise.app_user_id == current_user.id))))).all())
-    eligible, available_bands = await _tracking_generation_pool(db, current_user.id, all_candidates, request.gym_profile_id, request.config, profile.settings if profile else {})
+    eligible, available_bands = await _tracking_generation_pool(db, current_user.id, all_candidates, request.gym_profile_id, request.config, profile.settings if profile else {}, {row.exercise_id for day in days for row in day.exercises if row.selection_origin == "manual"})
     if {ex.id for ex in eligible} != exercise_ids:
         raise HTTPException(400, 'Exercise metric or equipment is not allowed for generation')
     if request.gym_profile_id is not None:
@@ -1623,8 +1640,14 @@ async def _assemble_tracking_days(db, days, pool, gym, bands):
     for day in days:
         for row in day.exercises:
             source = by_id.get(row.exercise_id)
+            if source is not None and not getattr(source, 'tracking_profile', None):
+                row.tracking_prescription = None
+                row.tracking_metric = 'reps'
+                row.tracking_exercise_id = source.id
             if source is not None and getattr(source, 'tracking_profile', None):
                 row.tracking_metric = source.tracking_profile['metric']
                 setup = await db.get(GymExerciseSetup, row.setup_id) if row.setup_id else None
-                row.tracking_prescription = assemble_tracking_defaults(source, gym, bands, row.tracking_prescription, setup)
+                previous = row.tracking_prescription if row.tracking_exercise_id == source.id else None
+                row.tracking_prescription = assemble_tracking_defaults(source, gym, bands, previous, setup)
+                row.tracking_exercise_id = source.id
     return days

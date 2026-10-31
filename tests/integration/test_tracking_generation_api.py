@@ -185,3 +185,64 @@ def test_disabled_metrics_are_not_reported_as_missing_gym_equipment():
     from api.routers.plans import _gym_issues
     day=NS(day_tag='push',coverage={'chest':{'target':4,'filled':0}})
     assert _gym_issues([day],[NS(id=1,main_muscle_group='Грудь')],{})==[]
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('metric',['seconds','steps'])
+async def test_manual_metric_off_preview_and_confirm(client,db,test_user,fresh_exercise,monkeypatch,metric):
+    from api.services.exercise_catalog_tracking import load_tracking_catalog
+    fresh_exercise.tracking_profile=next(c.profile.model_dump(mode='json') for c in load_tracking_catalog() if c.profile.metric==metric)
+    fresh_exercise.tracking_profile={**fresh_exercise.tracking_profile,'equipment_requirements':[]}
+    fresh_exercise.equipment_needed=[];await db.commit()
+    profile=NS(experience_level='intermediate',settings={},volume_budget={})
+    blueprint=NS(id=uuid.uuid4(),name='Split',length_days=1,slots=[])
+    monkeypatch.setattr(plans,'_load_generation_context',AsyncMock(return_value=(profile,blueprint,[fresh_exercise],None)))
+    monkeypatch.setattr(plans,'_generation_comparison',AsyncMock(return_value=GenerationComparison(applied_from=date.today(),mode='full')))
+    day={'day_tag':'push','day_name':'Push','coverage':{},'exercises':[{'exercise_id':fresh_exercise.id,'name':fresh_exercise.name,'selection_origin':'manual','target_sets':2,'order_index':0,'fatigue_tier':2,'primary_muscle':fresh_exercise.main_muscle_group}]}
+    # Simulate an old exercise's retained assignment accidentally arriving on a replacement.
+    day['exercises'][0].update(tracking_exercise_id=fresh_exercise.id+10000,
+        tracking_prescription={'range':{'minimum':10,'maximum':80,'increment':5},'retained_targets':{'1':{
+            'assignment_id':str(uuid.uuid4()),'metric':metric,'value':30,'load':{'mode':'external_weight','weight_kg':10},'target_rir':2}}})
+    preview=await client.post('/plans/generate/preview',json={'days':[day]})
+    assert preview.status_code==200,preview.text
+    replacement=preview.json()['days'][0]['exercises'][0]
+    assert replacement['tracking_exercise_id']==fresh_exercise.id
+    assert replacement['tracking_prescription']['retained_targets']=={}
+    assert replacement['tracking_prescription']['range']['minimum']==20
+    assert preview.json()['inputs']['allowed_tracking_metrics']==['reps']
+    monkeypatch.setattr(plans,'_load_commands_context',AsyncMock(return_value=(profile,[fresh_exercise])))
+    comment=await client.post('/plans/commands/apply',json={'base_draft':preview.json()['days'][0],'command_log':[]})
+    assert comment.status_code==200,comment.text
+    assert comment.json()['final_draft']['exercises'][0]['selection_origin']=='manual'
+    confirmed=await client.post('/plans/generate/confirm',json={'days':preview.json()['days']})
+    assert confirmed.status_code==200,confirmed.text
+    fresh_exercise.tracking_profile={**fresh_exercise.tracking_profile,'equipment_requirements':['sled']};await db.commit()
+    unavailable=await client.post('/plans/generate/preview',json={'days':[day]})
+    assert unavailable.status_code==400,unavailable.text
+
+@pytest.mark.asyncio
+async def test_portable_band_current_session_overrides_without_gym(client,db,test_user,fresh_exercise):
+    from copy import deepcopy
+    from api.services.exercise_catalog_tracking import load_tracking_catalog
+    from api.services.bands import list_band_sets
+    from api.services.exercise_tracking.current_equipment import assemble_tracking_defaults
+    from api.services.progression.metric_repository import build_metric_context
+    from api.services.models import WorkoutSession
+    fresh_exercise.tracking_profile=next(c.profile.model_dump(mode='json') for c in load_tracking_catalog() if c.profile.load_family=='band_resistance')
+    await db.commit()
+    sid,bid=uuid.uuid4(),uuid.uuid4()
+    created=await client.put('/bands/sets',json={'id':str(sid),'name':'Portable','ownership':'personal','expected_revision':0,'bands':[{'id':str(bid),'label':'Light','position':0}]})
+    assert created.status_code==200,created.text
+    defaults=assemble_tracking_defaults(fresh_exercise,None,await list_band_sets(db,test_user.id))
+    saved=deepcopy(defaults)
+    started=await client.post('/workouts/start',json={'source':'free'})
+    assert started.status_code==200,started.text
+    session=await db.get(WorkoutSession,started.json()['id'])
+    item=NS(exercise=fresh_exercise,exercise_id=fresh_exercise.id,tracking_defaults=defaults,target_sets=1,recommended_rir=2,workout_session_id=session.id)
+    session.band_availability_overrides={str(sid):False};await db.commit()
+    ctx=await build_metric_context(db,item,test_user.id,{})
+    assert not ctx.equipment.loads
+    session.band_availability_overrides={str(sid):True};await db.commit()
+    ctx=await build_metric_context(db,item,test_user.id,{})
+    assert [l.band.band_id for l in ctx.equipment.loads]==[bid]
+    assert defaults==saved
+    await db.commit()

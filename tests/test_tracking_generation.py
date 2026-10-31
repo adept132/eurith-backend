@@ -136,4 +136,10 @@ def test_duration_preserves_explicit_target_when_fitting_preview():
     e=tracked(1)
     row=SelectedExercise(1,'hold',2,0,None,2,'Грудь',None)
     row.tracking_prescription={'retained_targets':{'1':{'value':31}}}
-    assert fit_to_duration([row],{1:e},None,DurationConfig()).estimated_seconds==302
+    assert fit_to_duration([row],{1:e},None,DurationConfig()).estimated_seconds==311
+
+def test_duration_uses_each_working_position_seconds_target():
+    from api.services.plan_duration import estimate_duration_seconds, DurationConfig
+    from api.services.exercise_selection_engine import SelectedExercise
+    row=SelectedExercise(1,'hold',2,0,None,2,'Грудь',None,{'retained_targets':{'1':{'value':20},'2':{'value':60}}})
+    assert estimate_duration_seconds([row],{1:tracked(1)},DurationConfig())==320

@@ -93,6 +93,8 @@ class GeneratePlanRequest(BaseModel):
 
 
 class GeneratedExerciseOut(BaseModel):
+    selection_origin: Literal["automatic", "manual"] = "automatic"
+    tracking_exercise_id: int | None = None
     tracking_prescription: TrackingTemplateJSON | None = None
     tracking_metric: TrackingMetric = "reps"
     load_mode: Optional[Literal["stack", "plate_loaded"]] = None
