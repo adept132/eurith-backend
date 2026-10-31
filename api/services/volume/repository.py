@@ -30,6 +30,7 @@ from api.services.volume.measure import (
     accumulate,
     apply_adjustments,
     contribution,
+    is_volume_row,
 )
 
 logger = logging.getLogger(__name__)
@@ -463,7 +464,6 @@ async def performed_for(
         WorkoutSession.app_user_id == app_user_id,
         func.date(WorkoutSession.started_at) >= window.start_date,
         func.date(WorkoutSession.started_at) <= window.end_date,
-        WorkoutSessionSet.is_completed.is_(True),
         WorkoutSessionSet.set_type.in_(["normal", "drop"]),
         WorkoutSessionSet.is_anomalous.is_(False),
     ]
@@ -475,7 +475,7 @@ async def performed_for(
         select(
             Exercise.main_muscle_group,
             Exercise.secondary_muscle_groups,
-            func.count(WorkoutSessionSet.id),
+            WorkoutSessionSet,
         )
         .select_from(WorkoutSessionSet)
         .join(
@@ -488,12 +488,12 @@ async def performed_for(
         )
         .join(Exercise, WorkoutSessionExercise.exercise_id == Exercise.id)
         .where(*conditions)
-        .group_by(Exercise.main_muscle_group, Exercise.secondary_muscle_groups)
     )).all()
 
     total: dict[str, MuscleContribution] = {}
-    for main, secondary, sets_count in rows:
-        total = accumulate(total, contribution(main, secondary, int(sets_count)))
+    for main, secondary, row in rows:
+        if is_volume_row(row):
+            total = accumulate(total, contribution(main, secondary, 1))
     return total
 
 
@@ -529,8 +529,8 @@ async def physical_set_totals(
                 for item in apply_adjustments(compiled, day.volume_adjustments)
             )
 
-    completed = int((await session.execute(
-        select(func.count(WorkoutSessionSet.id))
+    completed_rows = (await session.execute(
+        select(WorkoutSessionSet)
         .select_from(WorkoutSessionSet)
         .join(WorkoutSessionExercise)
         .join(WorkoutSession)
@@ -538,11 +538,11 @@ async def physical_set_totals(
             WorkoutSession.app_user_id == app_user_id,
             func.date(WorkoutSession.started_at) >= window.start_date,
             func.date(WorkoutSession.started_at) <= window.end_date,
-            WorkoutSessionSet.is_completed.is_(True),
             WorkoutSessionSet.set_type.in_(["normal", "drop"]),
             WorkoutSessionSet.is_anomalous.is_(False),
         )
-    )).scalar_one() or 0)
+    )).scalars().all()
+    completed = sum(is_volume_row(row) for row in completed_rows)
     return planned, completed
 
 

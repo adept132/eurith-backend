@@ -131,6 +131,12 @@ def normalize_set(raw: RawSetFact, *, comparison_cache: dict | None = None) -> N
         comparison_key = json.dumps(comparison_context, sort_keys=True, separators=(',',':'), default=str)
         if token is not None:
             comparison_cache[token] = comparison_key
+    # P1-11 timed/step and elastic facts never inherit stale scalar projections.
+    tracking = raw.performance_snapshot
+    if tracking is not None and (tracking['profile']['metric'] != 'reps'
+            or (tracking.get('result', {}).get('load') or {}).get('mode') in {'band_assistance', 'band_resistance'}):
+        weight = tonnage = e1rm_reps = None
+        reasons.append('unsupported_tracking_load_or_metric')
     return NormalizedSetFact(**{name:getattr(raw,name) for name in _RAW_FIELD_NAMES},
         e1rm_weight_kg=weight, tonnage_kg=tonnage,
         rir=EFFORT_TO_RIR.get(raw.effort_level), comparison_key=comparison_key,

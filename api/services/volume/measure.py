@@ -11,7 +11,10 @@ statistics_service) и давала три разных ответа на оди
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
+from typing import Optional, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from api.schemas.exercise_tracking import TrackingSetSnapshot
 
 from api.services.muscle_keys import to_system_key
 
@@ -133,3 +136,39 @@ def accumulate(
                 indirect=have.indirect + add.indirect,
             )
     return merged
+
+
+def is_working_attempt(snapshot: TrackingSetSnapshot | dict, set_type: str,
+                       anomalous: bool) -> bool:
+    """Canonical admission, independent of dose, goal success or resistance.
+
+    Caller supplies a validated snapshot; row adapters additionally check parent.
+    """
+    state = (snapshot.get('result', {}).get('state') if isinstance(snapshot, dict)
+             else snapshot.result.state)
+    return set_type == 'normal' and not anomalous and state == 'performed'
+
+
+def is_working_row(row) -> bool:
+    """Working root for ORM/analytics rows. Legacy completion stays explicit."""
+    if getattr(row, 'parent_set_id', None) is not None:
+        return False
+    snapshot = getattr(row, 'performance_snapshot', None)
+    if snapshot is not None:
+        return is_working_attempt(snapshot, row.set_type, row.is_anomalous)
+    return bool(row.is_completed and not row.is_anomalous and row.set_type == 'normal')
+
+
+def is_volume_row(row) -> bool:
+    """Volume windows preserve legacy drops; canonical volume is roots only."""
+    if getattr(row, 'performance_snapshot', None) is not None:
+        return is_working_row(row)
+    return bool(row.is_completed and not row.is_anomalous and row.set_type in {'normal', 'drop'})
+
+
+def tracking_volume_contribution(snapshot: TrackingSetSnapshot | dict, set_type: str,
+                                 anomalous: bool, main_muscle_group: Optional[str],
+                                 secondary_muscle_groups: Optional[list[str]], *,
+                                 parent_set_id=None) -> dict[str, MuscleContribution]:
+    return contribution(main_muscle_group, secondary_muscle_groups,
+                        int(parent_set_id is None and is_working_attempt(snapshot, set_type, anomalous)))

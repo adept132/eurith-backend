@@ -1,5 +1,5 @@
 """Normal/drop volume channels from normalized facts and catalog mappings."""
-from api.services.volume.measure import MuscleContribution, accumulate, contribution
+from api.services.volume.measure import MuscleContribution, accumulate, contribution, tracking_volume_contribution
 
 from .policy import eligible, finite_number
 from .load import load_basis
@@ -45,8 +45,13 @@ def volume_summary(rows: list[NormalizedSetFact], muscles_by_exercise: dict[int,
     mapped = 0
     for row in admitted:
         mapping = muscles_by_exercise.get(row.exercise_id) or {}
-        part = contribution(mapping.get('main_muscle_group'),
-                            mapping.get('secondary_muscle_groups'), 1)
+        if row.performance_snapshot is not None and row.set_type == 'normal':
+            part = tracking_volume_contribution(row.performance_snapshot, row.set_type, row.is_anomalous,
+                mapping.get('main_muscle_group'), mapping.get('secondary_muscle_groups'),
+                parent_set_id=row.parent_set_id)
+        else:
+            part = contribution(mapping.get('main_muscle_group'),
+                                mapping.get('secondary_muscle_groups'), 1)
         if part:
             mapped += 1
         name = 'normal' if row.set_type == 'normal' else 'drop'

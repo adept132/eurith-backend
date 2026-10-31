@@ -1,6 +1,7 @@
 """Metric admission and numerical comparison, independent of equipment steps."""
 import math
 from .types import RawSetFact
+from api.services.volume.measure import is_working_row
 
 RULES_VERSION = 'p1-08-v1'
 FORMULA_ID = 'lombardi-v1'
@@ -31,13 +32,24 @@ def strictly_greater(a: float, b: float) -> bool:
 
 
 def eligible(raw: RawSetFact, metric: str) -> bool:
-    if (not raw.is_completed or raw.finished_at is None or raw.is_anomalous
+    if raw.performance_snapshot is not None:
+        if raw.finished_at is None or raw.is_anomalous:
+            return False
+        if metric == 'work_sets':
+            return is_working_row(raw)
+        # Drops retain their separate P1-08 channel, never become roots.
+        performed_drop = raw.set_type == 'drop' and raw.performance_snapshot.get('result', {}).get('state') == 'performed'
+        if metric == 'drop_sets':
+            return performed_drop
+        if not (is_working_row(raw) or (metric == 'tonnage' and performed_drop)):
+            return False
+    elif (not raw.is_completed or raw.finished_at is None or raw.is_anomalous
             or raw.set_type not in {'normal', 'drop'}):
         return False
     if metric in {'drop_sets', 'work_sets'}:
         return raw.set_type == ('drop' if metric == 'drop_sets' else 'normal')
     if metric == 'reps':
-        return positive_reps(raw.reps)
+        return (raw.performance_snapshot is None or raw.performance_snapshot['profile']['metric'] == 'reps') and positive_reps(raw.reps)
     if metric not in {'e1rm', 'pr', 'tonnage', 'intensity', 'rir'}:
         return False
     if raw.set_type == 'drop' and metric != 'tonnage':

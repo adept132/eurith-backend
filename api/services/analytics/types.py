@@ -7,6 +7,8 @@ from typing import Any, TypedDict
 
 @dataclass(frozen=True)
 class RawSetFact:
+    performance_snapshot: dict[str, Any] | None = field(default=None, kw_only=True)
+    parent_set_id: int | None = field(default=None, kw_only=True)
     workout_id: int
     exercise_id: int
     exercise_instance_id: int
