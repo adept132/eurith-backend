@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Mapping
 
 from api.services.fatigue.params import FatigueParams
 
@@ -294,3 +295,13 @@ def ewma_progression(daily_loads: list[float], p: FatigueParams) -> Progression:
         chronic_level=chronic,
         flag=flag,
     )
+
+
+def normalized_muscle_loads(internal: float, muscles: Mapping[str, float]) -> dict[str, float]:
+    """Normalize the shared unique 1/.5 contributions for the P1-11 A channel.
+
+    Legacy split_to_compartments intentionally retains its original behavior.
+    """
+    weights = {key: value for key, value in muscles.items() if key and value > 0}
+    total = sum(weights.values())
+    return {key: internal * value / total for key, value in weights.items()} if total else {}

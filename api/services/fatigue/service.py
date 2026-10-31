@@ -8,13 +8,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
+from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.services.autoprogression import effort_to_rir
 from api.services.fatigue import core
-from api.services.fatigue.params import DEFAULT_PARAMS, MODEL_VERSION, FatigueParams
+from api.services.fatigue.params import DEFAULT_PARAMS, MODEL_VERSION, TRACKING_MODEL_VERSION, FatigueParams
 from api.services.models import (
     Exercise,
     WorkoutSession,
@@ -22,6 +23,9 @@ from api.services.models import (
     WorkoutSessionSet,
 )
 from api.services.muscle_keys import to_system_key
+
+if TYPE_CHECKING:
+    from api.services.fatigue.tracking import TrackingFatigueImpulse
 
 CONFIDENCE_COLD_START = "cold_start"
 CONFIDENCE_LOW = "low"
@@ -265,3 +269,74 @@ async def compute_readiness(
         effort_labeled_pct=round(labeled_pct, 1),
         imported_pct=round(imported_pct, 1),
     )
+
+
+@dataclass(frozen=True)
+class TimedTrackingImpulse:
+    at: datetime
+    impulse: "TrackingFatigueImpulse"
+    source_revision: int
+
+
+@dataclass
+class LoadedTrackingImpulses:
+    impulses: list[TimedTrackingImpulse] = field(default_factory=list)
+    total: int = 0
+    labeled: int = 0
+    total_sessions: int = 0
+    imported_sessions: int = 0
+    model_version: str = TRACKING_MODEL_VERSION
+
+
+async def load_tracking_impulses(
+    db: AsyncSession, app_user_id: int, now: datetime,
+    p: FatigueParams = DEFAULT_PARAMS,
+) -> LoadedTrackingImpulses:
+    """Explicit canonical-only scale, not consumed by legacy compute_readiness.
+
+    Saved body mass only; never resolve today's journal or current exercise
+    profile into historical load. Admission is independent of projected scalars.
+    """
+    from api.schemas.exercise_tracking import TrackingSetSnapshot
+    from api.schemas.analytics_context import WorkoutAnalyticsSnapshot
+    from api.services.volume.measure import is_working_row, contribution
+    from api.services.fatigue.tracking import tracking_impulse
+
+    since = now - timedelta(days=p.window_days)
+    stmt = (select(
+        WorkoutSession.id, WorkoutSession.started_at, WorkoutSession.import_source,
+        WorkoutSession.analytics_snapshot,
+        WorkoutSessionSet.performance_snapshot, WorkoutSessionSet.performance_revision,
+        WorkoutSessionSet.analytics_load_snapshot,
+        WorkoutSessionSet.set_type, WorkoutSessionSet.parent_set_id,
+        WorkoutSessionSet.is_anomalous, WorkoutSessionSet.is_completed,
+        Exercise.main_muscle_group, Exercise.secondary_muscle_groups, Exercise.fatigue_tier,
+    ).select_from(WorkoutSessionSet)
+      .join(WorkoutSessionExercise, WorkoutSessionSet.workout_session_exercise_id == WorkoutSessionExercise.id)
+      .join(WorkoutSession, WorkoutSessionExercise.workout_session_id == WorkoutSession.id)
+      .join(Exercise, WorkoutSessionExercise.exercise_id == Exercise.id)
+      .where(WorkoutSession.app_user_id == app_user_id,
+             WorkoutSession.started_at >= since, WorkoutSession.started_at <= now,
+             WorkoutSessionSet.performance_snapshot.isnot(None)))
+    out = LoadedTrackingImpulses()
+    sessions = {}
+    for row in (await db.execute(stmt)).all():
+        if not (since <= row.started_at <= now) or row.performance_snapshot is None or not is_working_row(row):
+            continue
+        snapshot = TrackingSetSnapshot.model_validate(row.performance_snapshot)
+        saved = (WorkoutAnalyticsSnapshot.model_validate(row.analytics_snapshot)
+                 if row.analytics_snapshot is not None else None)
+        mass = saved.body_mass if saved else None
+        # The persisted capture has already validated local workout date. Do not
+        # re-resolve or substitute any measurement while reading this history.
+        muscles = {key: value.effective for key, value in contribution(
+            row.main_muscle_group, row.secondary_muscle_groups, 1).items()}
+        impulse = tracking_impulse(snapshot, mass, int(row.fatigue_tier or 2), muscles, p,
+                                   load_context=row.analytics_load_snapshot)
+        out.impulses.append(TimedTrackingImpulse(row.started_at, impulse, row.performance_revision))
+        out.total += 1
+        out.labeled += snapshot.result.effort_source == 'user'
+        sessions[row.id] = bool(row.import_source)
+    out.total_sessions = len(sessions)
+    out.imported_sessions = sum(sessions.values())
+    return out

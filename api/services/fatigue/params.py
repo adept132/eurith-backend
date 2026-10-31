@@ -19,6 +19,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from api.schemas.exercise_tracking import P111_FATIGUE_MODEL_VERSION as TRACKING_MODEL_VERSION
+
+# Legacy entrypoints retain their baseline; new observations use TRACKING_MODEL_VERSION.
 MODEL_VERSION = "fatigue-v0.2-gym-1"
 
 LIT = "[ЛИТ]"
