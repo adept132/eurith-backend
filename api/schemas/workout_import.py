@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 from api.schemas.actual_numbers import actual_weight, actual_reps
 from typing import Annotated, Literal
 
@@ -81,6 +82,19 @@ class WorkoutImportMlRequest(StrictWorkoutImportModel):
 
 
 PatchValue = str | int | float | bool
+
+
+@dataclass
+class ParsedTrackingFact:
+    """Validated source fact; raw input is retained rather than reconstructed."""
+    raw: dict
+    performance_snapshot: dict | None
+    reasons: tuple[str, ...] = ()
+
+
+@dataclass
+class AmbiguousTrackingImport(ParsedTrackingFact):
+    pass
 
 
 class MlWorkoutPatch(StrictWorkoutImportModel):

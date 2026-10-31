@@ -83,7 +83,7 @@ async def _strength(db: AsyncSession, user_id: int, start: date, end: date) -> l
     rows = (await db.execute(
         select(WorkoutSession.id, WorkoutSession.finished_at,
                WorkoutSessionExercise.exercise_id, Exercise.name,
-               WorkoutSessionSet.weight, WorkoutSessionSet.reps)
+               WorkoutSessionSet.weight, WorkoutSessionSet.reps, WorkoutSessionSet.performance_snapshot)
         .select_from(WorkoutSessionSet)
         .join(WorkoutSessionExercise)
         .join(WorkoutSession)
@@ -103,7 +103,11 @@ async def _strength(db: AsyncSession, user_id: int, start: date, end: date) -> l
         .order_by(WorkoutSession.finished_at, WorkoutSession.id)
     )).all()
     workouts = {}
-    for workout_id, finished_at, exercise_id, name, weight, reps in rows:
+    for row in rows:
+        from api.services.exercise_tracking.legacy import legacy_scalar_eligible
+        if len(row) > 6 and not legacy_scalar_eligible(row[6]):
+            continue
+        workout_id, finished_at, exercise_id, name, weight, reps = row[:6]
         estimate = brzycki_e1rm(float(weight), int(reps))
         if estimate is None:
             continue

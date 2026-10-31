@@ -20,7 +20,7 @@ from api.schemas.data_io import (
     UnmatchedExercise,
 )
 from api.services.app_user_service import get_current_app_user
-from api.services.csv_export import collect_export_rows, columns_for, iter_csv
+from api.services.csv_export import collect_export_rows, columns_for, iter_csv, validate_export_columns
 from api.services.csv_format import UNIT_KG, normalize_unit
 from api.services.csv_import import CsvParseError, ParseResult, parse_csv
 from api.services.import_service import (
@@ -81,6 +81,10 @@ async def export_csv(
     resolved_unit = await _resolve_export_unit(db, current_app_user.id, unit)
     tz_name = await _user_timezone(db, current_app_user.id)
     rows = await collect_export_rows(db, current_app_user.id, resolved_unit, tz_name)
+    try:
+        validate_export_columns(rows, columns_for(export_format))
+    except ValueError as exc:
+        raise HTTPException(422, {'error': 'unsupported_tracking_export', 'supported_format': 'full', 'format_version': 2}) from exc
 
     filename = f"eurith-export-{date.today().isoformat()}.csv"
     return StreamingResponse(

@@ -1,11 +1,11 @@
 from __future__ import annotations
-from api.schemas.exercise_tracking import TrackingSetSnapshot, TrackingProfile
+from api.schemas.exercise_tracking import TrackingSetSnapshot, TrackingProfile, TrackingValidationError
 from datetime import datetime, date
 from typing import Optional, List, Literal
 
 ExercisePreferenceValue = Literal["favorite", "disliked"]
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator, field_validator
 from api.schemas.warmups import WarmupGroupSnapshot, WarmupRowSnapshot
 
 
@@ -231,6 +231,15 @@ class ExerciseFullHistoryResponse(BaseModel):
     history: List[ExerciseHistoryPoint]
 
 class CustomExerciseCreate(BaseModel):
+    tracking_profile: TrackingProfile
+
+    @field_validator('tracking_profile', mode='before')
+    @classmethod
+    def validate_profile(cls, value):
+        try:
+            return TrackingProfile.model_validate(value)
+        except TrackingValidationError as exc:
+            raise ValueError(str(exc)) from exc
     name: str = Field(..., min_length=2, max_length=200)
     main_muscle_group: str
     secondary_muscle_groups: Optional[List[str]] = []
@@ -239,12 +248,21 @@ class CustomExerciseCreate(BaseModel):
     # Идемпотентный ключ offline-создания (дедуп повтора).
     client_uuid: Optional[str] = None
 
+    @model_validator(mode='after')
+    def explicit_carry_count(self):
+        profile = self.tracking_profile
+        if (profile.metric == 'steps' and profile.load_family == 'external'
+                and profile.weight_basis != 'plates_only' and profile.implement_count is None):
+            raise ValueError('implement_count is required for custom loaded steps')
+        return self
+
 
 class ExerciseClassifyRequest(BaseModel):
     name: str = Field(..., min_length=2, max_length=200)
 
 
 class ExerciseClassifyResponse(BaseModel):
+    tracking_profile_suggestion: TrackingProfile | None = None
     # Предложение для авто-заполнения (поля редактируемые на клиенте).
     main_muscle_group: str | None = None
     secondary_muscle_groups: List[str] = []

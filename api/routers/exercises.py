@@ -313,6 +313,7 @@ async def get_exercise_history(
             WorkoutSessionSet.reps,
             WorkoutSessionSet.is_completed,
             WorkoutSessionSet.set_type,
+            WorkoutSessionSet.performance_snapshot,
         )
         .join(
             WorkoutSessionExercise,
@@ -351,7 +352,9 @@ async def get_exercise_history(
         if row.is_completed and row.set_type != "warmup":
             grouped[workout_id]["sets_count"] += 1
             grouped[workout_id]["total_reps"] += row.reps or 0
-            grouped[workout_id]["total_volume"] += float((row.weight or 0) * (row.reps or 0))
+            from api.services.exercise_tracking.legacy import legacy_scalar_eligible
+            if legacy_scalar_eligible(row.performance_snapshot):
+                grouped[workout_id]["total_volume"] += float((row.weight or 0) * (row.reps or 0))
 
     return [ExerciseHistoryItemResponse(**item) for item in grouped.values()]
 
@@ -394,7 +397,8 @@ async def get_exercise_history_workout_detail(
     all_sets = [s for item in movements for s in item.sets]
     completed_sets = [s for s in all_sets if s.is_completed and s.set_type != "warmup"]
     total_reps = sum(s.reps or 0 for s in completed_sets)
-    total_volume = sum(float((s.weight or 0) * (s.reps or 0)) for s in completed_sets)
+    from api.services.exercise_tracking.legacy import legacy_scalar_eligible
+    total_volume = sum(float((s.weight or 0) * (s.reps or 0)) for s in completed_sets if legacy_scalar_eligible(s.performance_snapshot))
 
     return ExerciseHistoryWorkoutDetailResponse(
         workout_id=workout.id,
@@ -906,6 +910,7 @@ async def create_custom_exercise(
 
     # === СОЗДАНИЕ ОБЪЕКТА ===
     new_exercise = Exercise(
+        tracking_profile=payload.tracking_profile.model_copy(update={'source': 'user_confirmed'}).model_dump(mode='json'),
         name=payload.name,
         source="custom",
         client_uuid=getattr(payload, "client_uuid", None),

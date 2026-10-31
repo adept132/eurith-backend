@@ -12,6 +12,9 @@
 """
 
 from api.schemas.actual_numbers import actual_reps, actual_weight
+from copy import deepcopy
+from api.schemas.exercise_tracking import TrackingSetSnapshot, TrackingValidationError
+from api.schemas.workout_import import ParsedTrackingFact, AmbiguousTrackingImport
 import csv
 import math
 import hashlib
@@ -69,6 +72,9 @@ class ParsedSet:
     superset_round: Optional[int] = None
     analytics_load_snapshot: Optional[dict] = None
     anomaly_review: Optional[dict] = None
+    performance_snapshot: Optional[dict] = None
+    performance_revision: int = 0
+    client_uuid: Optional[str] = None
 
 
 @dataclass
@@ -78,6 +84,7 @@ class ParsedExercise:
     superset_group: Optional[str] = None
     sets: List[ParsedSet] = field(default_factory=list)
     analytics_load_defaults: Optional[dict] = None
+    tracking_defaults: Optional[dict] = None
 
 
 @dataclass
@@ -119,6 +126,28 @@ class ParseResult:
 
 class CsvParseError(Exception):
     """Файл невозможно разобрать (не CSV / нет обязательных колонок)."""
+
+
+def parse_tracking_import(raw, format_version):
+    """Validate versioned facts without filling history from catalog or names."""
+    version = str(format_version or '').strip()
+    value = raw.get('performance_snapshot_json') or raw.get('performance_snapshot')
+    if version not in ('', '1', '2'):
+        raise CsvParseError('unsupported_tracking_format')
+    if value:
+        if version != '2':
+            raise CsvParseError('unsupported_tracking_format: version 2 required')
+        try:
+            snapshot = json.loads(value) if isinstance(value, str) else value
+            TrackingSetSnapshot.model_validate(snapshot)
+        except (ValueError, TypeError, TrackingValidationError) as exc:
+            raise CsvParseError('invalid_performance_snapshot') from exc
+        # Retain exact optional-field presence; validation is not normalization.
+        return ParsedTrackingFact(deepcopy(raw), deepcopy(snapshot))
+    reasons = ['legacy_tracking_unknown']
+    if (_to_float(raw.get(COL_WEIGHT)) or 0) < 0:
+        reasons.append('negative_legacy_weight')
+    return AmbiguousTrackingImport(deepcopy(raw), None, tuple(reasons))
 
 
 def sniff_delimiter(text: str) -> str:
@@ -220,6 +249,8 @@ def parse_csv(text: str, default_unit: str = UNIT_KG) -> ParseResult:
     exercise_metadata = {}
 
     for line_number, row in enumerate(reader, start=2):  # 1 — это шапка
+        tracking = parse_tracking_import({name: col(row, name) for name in (COL_WEIGHT, COL_REPS, COL_SECONDS, 'performance_snapshot_json')}, col(row, 'format_version'))
+        performance = tracking.performance_snapshot
         date_raw = _clean(col(row, COL_DATE))
         name_raw = _clean(col(row, COL_EXERCISE_NAME))
 
@@ -256,7 +287,7 @@ def parse_csv(text: str, default_unit: str = UNIT_KG) -> ParseResult:
 
         # Кардио: есть дистанция/время, но нет веса и повторов — наша модель
         # такое не хранит, честно сообщаем в отчёте вместо тихой потери.
-        if not weight_raw and not reps:
+        if not weight_raw and not reps and performance is None:
             distance = _to_float(col(row, COL_DISTANCE)) or 0
             seconds = _to_float(col(row, COL_SECONDS)) or 0
             reason = (
@@ -285,6 +316,16 @@ def parse_csv(text: str, default_unit: str = UNIT_KG) -> ParseResult:
         defaults = _snapshot(col(row, 'analytics_load_defaults_json'), SetLoadSnapshot, 'analytics_load_defaults_json')
         load = _snapshot(col(row, 'analytics_load_snapshot_json'), SetLoadSnapshot, 'analytics_load_snapshot_json')
         review = _snapshot(col(row, 'anomaly_review_json'), AnomalyReview, 'anomaly_review_json')
+        tracking_defaults = None
+        if _clean(col(row, 'tracking_defaults_json')):
+            if _clean(col(row, 'format_version')) != '2':
+                raise CsvParseError('unsupported_tracking_format: version 2 required')
+            try:
+                tracking_defaults = json.loads(col(row, 'tracking_defaults_json'))
+                if not isinstance(tracking_defaults, dict):
+                    raise ValueError()
+            except (ValueError, TypeError) as exc:
+                raise CsvParseError('invalid_tracking_defaults') from exc
         # Repeated object columns must agree, including explicit unknown vs known.
         metadata = (started_at, workout_name, parse_duration(col(row, COL_DURATION)),
                     _clean(col(row, COL_WORKOUT_NOTES)) or None, session_context)
@@ -307,9 +348,9 @@ def parse_csv(text: str, default_unit: str = UNIT_KG) -> ParseResult:
 
         ekey = (wkey, ('source', instance_key) if instance_key else ('legacy', name_raw))
         metadata = (name_raw, _to_int(col(row, COL_EXERCISE_ID)),
-                    _clean(col(row, COL_SUPERSET_GROUP)) or None, defaults)
+                    _clean(col(row, COL_SUPERSET_GROUP)) or None, defaults, tracking_defaults)
         if not instance_key:
-            metadata = (defaults,)
+            metadata = (defaults, tracking_defaults)
         if ekey in exercise_metadata and exercise_metadata[ekey] != metadata:
             raise CsvParseError('Contradictory exercise context')
         exercise_metadata[ekey] = metadata
@@ -319,6 +360,7 @@ def parse_csv(text: str, default_unit: str = UNIT_KG) -> ParseResult:
                 exercise_id=_to_int(col(row, COL_EXERCISE_ID)),
                 superset_group=_clean(col(row, COL_SUPERSET_GROUP)) or None,
                 analytics_load_defaults=defaults,
+                tracking_defaults=tracking_defaults,
             )
             exercises[ekey] = exercise
             workouts[wkey].exercises.append(exercise)
@@ -345,6 +387,9 @@ def parse_csv(text: str, default_unit: str = UNIT_KG) -> ParseResult:
                 superset_round=_to_int(col(row, COL_SUPERSET_ROUND)),
                 analytics_load_snapshot=load,
                 anomaly_review=review,
+                performance_snapshot=performance,
+                performance_revision=_to_int(col(row, 'performance_revision')) or 0,
+                client_uuid=_clean(col(row, 'set_source_uuid')) or None,
             )
         )
 

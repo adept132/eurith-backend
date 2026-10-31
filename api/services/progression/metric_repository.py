@@ -130,6 +130,9 @@ async def load_metric_history_batch(db, owner_id, exercise_refs):
         WorkoutSessionSet.workout_session_exercise_id == WorkoutSessionExercise.id).join(
         WorkoutSession, WorkoutSessionExercise.workout_session_id == WorkoutSession.id).where(
         WorkoutSession.app_user_id == owner_id, WorkoutSession.status == 'finished',
+        # Foreign setup/band identities are descriptive provenance. They need
+        # explicit local verification before establishing recommendation basis.
+        WorkoutSession.import_source.is_(None),
         WorkoutSessionExercise.exercise_id.in_(exercise_refs)).order_by(
         WorkoutSession.finished_at, WorkoutSession.id, WorkoutSessionExercise.id,
         WorkoutSessionSet.set_number, WorkoutSessionSet.id))).all()

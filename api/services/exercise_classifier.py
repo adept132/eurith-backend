@@ -374,7 +374,7 @@ def classify(name: str) -> Dict:
     if entry:
         return {"main_muscle_group": entry.main_muscle, "secondary_muscle_groups": list(entry.secondary_muscles),
                 "equipment_needed": list(entry.profile.equipment_requirements), "confidence": 1.0,
-                "source": "p111_verified_catalog"}
+                "source": "inferred", "tracking_profile_suggestion": entry.profile.model_copy(update={'source': 'inferred'}).model_dump(mode='json')}
     if not name:
         return {"main_muscle_group": None, "secondary_muscle_groups": [],
                 "equipment_needed": [], "confidence": 0.0, "source": "empty"}

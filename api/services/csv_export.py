@@ -146,12 +146,17 @@ async def collect_export_rows(
                 # (target_sets создаёт их пустыми), — это не история. Strong
                 # такие не экспортирует, и наш импорт их всё равно отбрасывает:
                 # пропускаем здесь, чтобы экспорт и импорт были симметричны.
-                if s.weight is None and s.reps is None:
+                if s.weight is None and s.reps is None and getattr(s, 'performance_snapshot', None) is None:
                     continue
 
                 rows.append(
                     {
                         COL_DATE: started.strftime(DATE_FORMAT) if started else "",
+                        'format_version': '2',
+                        'performance_snapshot_json': json.dumps(s.performance_snapshot) if getattr(s, 'performance_snapshot', None) is not None else '',
+                        'performance_revision': str(getattr(s, 'performance_revision', 0)),
+                        'set_source_uuid': getattr(s, 'client_uuid', None) or f'set-{ws.app_user_id}-{s.id}',
+                        'tracking_defaults_json': json.dumps(ws_ex.tracking_defaults) if getattr(ws_ex, 'tracking_defaults', None) is not None else '',
                         'workout_source_key': ws.client_uuid or f'workout-{ws.app_user_id}-{ws.id}',
                         'exercise_instance_source_key': ws_ex.client_uuid or f'exercise-{ws_ex.id}',
                         'analytics_snapshot_json': json.dumps(ws.analytics_snapshot) if ws.analytics_snapshot is not None else '',
@@ -193,6 +198,7 @@ async def collect_export_rows(
 def iter_csv(rows: List[Dict[str, str]], columns: List[str]) -> Iterator[str]:
     """Генерирует CSV построчно. extrasaction='ignore' позволяет одному набору
     строк отдаваться и в формате 'strong' (12 колонок), и в 'full'."""
+    validate_export_columns(rows, columns)
     buffer = io.StringIO()
     writer = csv.DictWriter(
         buffer, fieldnames=columns, extrasaction="ignore", lineterminator="\r\n"
@@ -214,3 +220,8 @@ def iter_csv(rows: List[Dict[str, str]], columns: List[str]) -> Iterator[str]:
 
 def columns_for(export_format: str) -> List[str]:
     return STRONG_COLUMNS if export_format == "strong" else FULL_COLUMNS
+
+
+def validate_export_columns(rows, columns):
+    if 'performance_snapshot_json' not in columns and any(row.get('performance_snapshot_json') or row.get('tracking_defaults_json') for row in rows):
+        raise ValueError('unsupported_tracking_export: choose Eurith full v2')

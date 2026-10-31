@@ -492,6 +492,7 @@ async def import_workouts(
                 order_index=order_index,
                 superset_group=parsed_ex.superset_group,
                 analytics_load_defaults=deepcopy(parsed_ex.analytics_load_defaults),
+                tracking_defaults=deepcopy(parsed_ex.tracking_defaults),
             )
             session.add(ws_ex)
             await session.flush()
@@ -503,6 +504,7 @@ async def import_workouts(
 
             for ps in ordered:
                 new_set = WorkoutSessionSet(
+                    client_uuid=ps.client_uuid,
                     workout_session_exercise_id=ws_ex.id,
                     set_number=ps.set_order,
                     set_type=ps.set_type,
@@ -518,6 +520,16 @@ async def import_workouts(
                     analytics_load_snapshot=deepcopy(ps.analytics_load_snapshot),
                     anomaly_review=deepcopy(ps.anomaly_review),
                 )
+                if ps.performance_snapshot is not None:
+                    from api.schemas.exercise_tracking import TrackingSetSnapshot
+                    from api.services.exercise_tracking.writes import apply_tracking_update
+                    apply_tracking_update(new_set, TrackingSetSnapshot.model_validate(ps.performance_snapshot), 0)
+                    # Preserve the exported fact exactly, including optional presence.
+                    new_set.performance_snapshot = deepcopy(ps.performance_snapshot)
+                    new_set.performance_revision = max(1, ps.performance_revision)
+                    # Imported setup IDs are provenance, never local FK authority.
+                    new_set.gym_profile_id = None
+                    new_set.setup_id = None
                 from api.services.anomaly_stats import review_set
                 await review_set(session, ws, ws_ex, new_set)
                 session.add(new_set)

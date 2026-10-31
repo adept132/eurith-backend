@@ -182,6 +182,7 @@ class WorkoutChildTombstones(BaseModel):
 
 
 class WorkoutSessionDetailResponse(BaseModel):
+    import_source: str | None = None
     analytics_snapshot: WorkoutAnalyticsSnapshot | None = None
     sync_version: int = 0
     child_tombstones: WorkoutChildTombstones = Field(default_factory=WorkoutChildTombstones)

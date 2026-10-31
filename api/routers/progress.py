@@ -62,6 +62,7 @@ async def get_progress_achievements(
             WorkoutSessionSet.setup_id,
             WorkoutSessionSet.load_snapshot,
             WorkoutSession.gym_snapshot,
+            WorkoutSessionSet.performance_snapshot,
         )
         .select_from(WorkoutSessionSet)
         .join(WorkoutSessionExercise)
@@ -86,6 +87,9 @@ async def get_progress_achievements(
     machine_exercises = {row[2] for row in rows if len(row) > 6 and row[6] in ("stack", "plate_loaded")}
     performances: dict[tuple[int, int, str], dict] = {}
     for row in rows:
+        from api.services.exercise_tracking.legacy import legacy_scalar_eligible
+        if len(row) > 11 and not legacy_scalar_eligible(row[11]):
+            continue
         workout_id, finished_at, exercise_id, exercise_name, raw_weight, raw_reps = row[:6]
         mode, gym_id, setup_id, snapshot = row[6:10] if len(row) > 6 else (None, None, None, None)
         session_gym = row[10] if len(row) > 10 else None

@@ -25,7 +25,9 @@ from api.services.volume.landmarks import landmarks_for
 # Фильтр допуска рабочего подхода. Совпадает с /progress/achievements: один
 # жим «500 кг» иначе отравляет отчёт целого месяца.
 def _work_set_filters():
+    from api.services.exercise_tracking.legacy import legacy_scalar_clause
     return (
+        legacy_scalar_clause(WorkoutSessionSet.performance_snapshot),
         WorkoutSessionSet.is_completed.is_(True),
         WorkoutSessionSet.is_anomalous.is_(False),
         WorkoutSessionSet.set_type == "normal",

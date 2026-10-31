@@ -17,6 +17,7 @@ from api.services.models import (
     WorkoutSessionSet,
 )
 from api.services.progression.records import SetInput, fold_records
+from api.services.exercise_tracking.legacy import legacy_scalar_eligible
 
 
 def load_variant_key(mode: str | None, gym_id, setup_id, snapshot: dict | None) -> str | None:
@@ -59,6 +60,7 @@ async def rebuild_records(
             WorkoutSessionSet.gym_profile_id,
             WorkoutSessionSet.setup_id,
             WorkoutSessionSet.load_snapshot,
+            WorkoutSessionSet.performance_snapshot,
         )
         .select_from(WorkoutSessionSet)
         .join(WorkoutSessionExercise)
@@ -80,7 +82,9 @@ async def rebuild_records(
 
     by_exercise: dict[int, list[SetInput]] = {ex_id: [] for ex_id in ids}
     by_variant: dict[int, dict[str, list[SetInput]]] = {ex_id: {} for ex_id in ids}
-    for exercise_id, weight, reps, finished_at, workout_id, mode, gym_id, setup_id, snapshot in rows:
+    for exercise_id, weight, reps, finished_at, workout_id, mode, gym_id, setup_id, snapshot, performance in rows:
+        if not legacy_scalar_eligible(performance):
+            continue
         entry = SetInput(
             weight=float(weight),
             reps=int(reps),

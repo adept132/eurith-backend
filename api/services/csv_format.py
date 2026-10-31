@@ -76,6 +76,9 @@ ANALYTICS_COLUMNS = ['analytics_snapshot_json', 'analytics_load_defaults_json',
                      'analytics_load_snapshot_json', 'anomaly_review_json',
                      'workout_source_key', 'exercise_instance_source_key']
 EURITH_COLUMNS += ANALYTICS_COLUMNS
+TRACKING_COLUMNS = ['format_version', 'performance_snapshot_json', 'performance_revision',
+                    'tracking_defaults_json', 'set_source_uuid']
+EURITH_COLUMNS += TRACKING_COLUMNS
 FULL_COLUMNS: List[str] = STRONG_COLUMNS + EURITH_COLUMNS
 
 DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
