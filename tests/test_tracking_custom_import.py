@@ -21,6 +21,13 @@ def test_custom_metric_requires_explicit_profile():
     profile.update(metric='steps', weight_basis='total', implement_count=None)
     with pytest.raises(ValidationError, match='implement_count'):
         CustomExerciseCreate(name='Unknown carry',main_muscle_group='Грудь',tracking_profile=profile)
+    profile['implement_count']=2
+    with pytest.raises(ValidationError, match='per_implement'):
+        CustomExerciseCreate(name='Two implements',main_muscle_group='Грудь',tracking_profile=profile)
+    profile['weight_basis']='per_implement'
+    assert CustomExerciseCreate(name='Two implements',main_muscle_group='Грудь',tracking_profile=profile).tracking_profile.implement_count==2
+    profile.update(weight_basis='plates_only',implement_count=None)
+    assert CustomExerciseCreate(name='Sled',main_muscle_group='Грудь',tracking_profile=profile).tracking_profile.weight_basis=='plates_only'
 
 
 def test_versioned_roundtrip_keeps_semantics():

@@ -93,6 +93,10 @@ async def test_custom_creation_profile_reaches_catalog_detail(client):
     assert missing.status_code==422
     invalid=await client.post('/exercises',json={**payload,'tracking_profile':{**profile,'weight_basis':'per_implement','implement_count':None}})
     assert invalid.status_code==422
+    invalid=await client.post('/exercises',json={**payload,'tracking_profile':{**profile,'metric':'steps','weight_basis':'total','implement_count':2}})
+    assert invalid.status_code==422
+    carry=await client.post('/exercises',json={**payload,'name':'Task20 two implement carry','client_uuid':str(uuid4()),'tracking_profile':{**profile,'metric':'steps','weight_basis':'per_implement','implement_count':2}})
+    assert carry.status_code==201 and carry.json()['tracking_profile']['implement_count']==2
     created=await client.post('/exercises',json=payload)
     assert created.status_code==201,created.text
     item=created.json()

@@ -254,6 +254,9 @@ class CustomExerciseCreate(BaseModel):
         if (profile.metric == 'steps' and profile.load_family == 'external'
                 and profile.weight_basis != 'plates_only' and profile.implement_count is None):
             raise ValueError('implement_count is required for custom loaded steps')
+        if (profile.metric == 'steps' and profile.load_family == 'external'
+                and profile.weight_basis not in {'per_implement', 'plates_only'}):
+            raise ValueError('custom carries require per_implement weight basis; sleds require plates_only')
         return self
 
 
