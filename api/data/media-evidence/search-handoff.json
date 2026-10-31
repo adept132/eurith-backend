@@ -1,118 +1,132 @@
 {
-  "checked_at": "2026-10-31T13:27:51.500501+00:00",
-  "primary_audit": "D:/Eurith/.p111-qa/media-candidates/REVIEW.ru.md",
-  "note": "Factual Task21 handoff snapshot, not a claim of ongoing background work. Process ownership must be accepted and reconciled live before release.",
+  "checked_at": "2026-10-31T13:31:23Z",
+  "owner": "/root",
+  "accepted_handoff": "Coordinator relayed explicit root acceptance and current execution of ALL remaining11 cases through Task22/final review; root will update before final. This is current work, not an idle saved queue.",
+  "acceptance_source": "/root/p111_execution_coordinator live message to Task21 implementer, 2026-10-31",
+  "scope_limit": "Reconcile actual root liveness/work and stop/transfer at Task22/final review; file declaration alone never proves continued activity.",
+  "root_actual_research_notes": "# Root: дополнительная проверка статических фото, 31 октября 2026\n\nПервичные страницы открыты, оригинальные JPEG получены обычным идентифицированным HTTP-клиентом, визуально просмотрены; фотографии не изменялись.\n\n- Side_Plank.jpg: https://commons.wikimedia.org/wiki/File:Side_Plank.jpg ; собственная работа Jaykayfit, CC BY-SA 3.0. Файл side-plank-jaykayfit.jpg, SHA1 1932128aa44ad4412eb4aa6ad480a95264da7f72 совпадает с Commons. Реальные две фазы боковой планки на предплечье, всё тело видно; вторая фаза удержания пригодна как пример, один композитный JPEG. Видим Nike на шортах, лицо узнаваемо, отдельного релиза в странице нет. COPYRIGHT подтверждён, права на знаки/изображение личности отдельно не заявляются. Оценить применимость в нейтральной инструкции, не автоматически считать все такие фото запрещёнными/одобренными. Если используется оригинал, сохраняются автор/страница/CC BY-SA3 и отсутствие endorsement; share-alike относится к изображению/производной, не заявлять весь код подSA.\n- Forearm_Plank_Phalakasana_variant_(outdoor_class).jpg: https://commons.wikimedia.org/wiki/File:Forearm_Plank_Phalakasana_variant_(outdoor_class).jpg ; Andrea Coach G, CC BY-SA4.0, существующий crop Chiswick Chap из STAGE RUNNING4YOU.jpg. Файл forearm-plank-andrea.jpg SHA1 a94250123da0010d6e7cc8213d0b80825c6400a9. Реальная планка на предплечьях, несколько участников, большинство лиц отвернуты/вниз; на обуви видны товарные знаки, кадр групповой, для ясной карточки хуже одиночной техники. Производное происхождение требует ссылки и на исходный файл. Кандидат, не автоматически approved.\n- Girl_exercising_side_plank.jpg: https://commons.wikimedia.org/wiki/File:Girl_exercising_side_plank.jpg ; Tyler Read, CC BY2.0, источник https://www.flickr.com/photos/ptpioneer/48316641941/ ; лицензию подтверждает FlickrreviewR2 от2023-12-01 и первичная Flickr-страница. Требуемая атрибуция со ссылкой www.ptpioneer.com указана явно. Файл side-plank-tyler.jpg SHA1 b3e71a74bd8acbe623593800483db9c108d85a53 совпадает с Commons. Весь корпус/стопы видны, НО опора на прямой руке, значит для предплечьевой боковой планки только approximate с предупреждением. Узнаваемое лицо/татуировка, на обуви знак; релиз отдельно не представлен.\n\nВсе три — реальные файлы с проверенной copyright-лицензией; root не подменяет это универсальным разрешением всех дополнительных прав. Перед привязкой нужен фактический review_status и объяснение применимых ограничений. Никаких покупок, контактов или продуктовых изменений. Этот ограниченный root-проход завершён; непрерывный поиск не заявляется.\n\n## Дополнительные повторные движения — фактический просмотр\n- Press-up.jpg https://commons.wikimedia.org/wiki/File:Press-up.jpg ; Uzltt123 ownworkCCBYSA4.0, SHA1 909edb6128399c033e12311bf898b4f864e91178. Оригинал pushup-uzltt.jpg получен и просмотрен: полное тело, прямая опора на ладони/носки, верхняя фаза обычного отжимания. Лицо сбоку/вниз, повседневная одежда, нет крупных эмблем, мелкая марка на мате. Кандидат на базовую фазу pushup; нижняя фаза ещё не проверена.\n- Girl_doing_pull_up_bottom_position.jpg https://commons.wikimedia.org/wiki/File:Girl_doing_pull_up_bottom_position.jpg ; primaryCCBY2.0 (не путать footerCCBYSAwiki), SHA1 073654dfdfa5869d8670f7d3b6090d964a085f1f. Оригинал pullup-bottom.jpg получен и просмотрен: хват сверху/прямые руки на перекладине, всё ниже таза обрезано; нельзя доказать отсутствие опоры ног и полную технику. Для hang/pullup только approximate с конкретной оговоркой и проверкой уместности, не пример гравитрона. Лицо не видно, татуировка видна.\n- Girl_doing_dips_Exercise.jpg https://commons.wikimedia.org/wiki/File:Girl_doing_dips_Exercise.jpg ; CCBY2.0, SHA1 d923a59bf140083769b552dc259e5992b453a9d7. Оригинал dip-girl.jpg получен/просмотрен и ОТВЕРГНУТ дляparallel-bar dips/gravitron: обратное отжимание от скамьи/камня с ногами на земле, иная опора/геометрия плеча. Название не подтвердило требуемую технику. Не вводить в approvedbinding.\n\nRoot фактически проверил первичные категории Dip(exercise),Hanginglegraises,Resistancebands. Следующие кандидаты пока не скачаны: Tricep_Dip_Exercise.jpg (нужно проверитьparallelbars), hangingraiseLeg_raises_-_exercise_demonstration_video.webm (нуженпервичныйCCproofи законныйframe), assistedmachine6154132.jpg (militaryPD ограничениеappearanceofendorsement), Back-flyes-with-resistance-bands-1.png (иллюстрацияfallback, не фото). Wall-sitCommons точного фото не найдено; прежнийPexels6740055 конкретныйкандидат остаётся дляпроверкиприменимыхусловий/брендов. Эти списки сами по себе не считаются активными фоновыми процессами.\n\n## Продолжение фактических проверок / принятый live handoff root\nRoot принял 11 незакрытых cases на время текущего выполнения Task22/final review; это работа текущего root, не обещание бесконечного процесса.\n- Push-up.jpg второй оригинал получен/просмотрен, SHA1 3cd578687e05611676f51611551b49b9cc1dd9ad: нижняя фаза того же отжимания. НО provenance важнее: у обоих Push/Press EXIF Author/Copyright Dr Qingwei Chen, summary uploader Uzltt123. User:Uzltt123 фактически загружена HTTP200 и НЕ СУЩЕСТВУЕТ (текстno page), публичная связь с Chen не установлена. До подтверждения прав держать pending, не одобрять автоматически поOwnwork.\n- Tricep_Dip_Exercise.jpg получен/просмотрен: вертикальное разгибание в упоре между ветвями дерева, колени согнуты; фото слегка смазано, это не обычные брусья. SHA1 084025172b36a794b83a6c40e21303bacc884f29. Jdoggett, источник doggettfitness.com с разрешением владельца на Commons, CC BY-SA3.0 (альтернатива GFDL не нужна). Требуется editorial решение о пригодности approximate и точное предупреждение об опоре; пример гравитрона не показан.\n- Wall sit: Pexels6740055 файл из прежнегоaudit реально просмотрен root: ноги/стопы/спина у стены видны, удерживает медицинбол, крупные лого не видны. Primaryphoto и текущие License/Terms страницы проверены через web. Terms20Oct2026 разрешают commercial use при выполнении условий; отдельно запрещают commercial use content с trademarks/logos и standalone redistribution. В приложении нужна композиция с инструкцией/смыслом, не каталог для перепродажи фото; нейтральныйпример не endorsement/не плохойконтекст. Требуется проверить именно исходное разрешение при импорте и оригинал4000x6000 длямелкихлоготипов; текущийcached1000px недостаточен для окончательнойоценки. ПрямойrequestsполученияTerms затем timeout, не объявлятьсохранённымHTML которого нет.\n- Hanging leg raise: реальнаяprimaryCommonsстраница Leg_raises_-_exercise_demonstration_video.webm открыта; следующий шаг sourceFitnessScape/CCproof+оригинал/кадры, не путать видеопревью с готовымJPEG.\n- Band pull apart: реальнаяprimaryCommonsстраница Back-flyes-with-resistance-bands-1.png открыта; это кандидатILLUSTRATION, не фото. Следующийшаг проверитьлицензиюи фактическоедвижение, параллельноискатьфотографию.\n- Sled push: реальнооткрытаCategory:Sled_push и первичнаяDVIDS4517338(publicdomainwithrestrictions) найденаконкретнаягражданскаяAnnie_Thorisdottir_Pushing_the_Sled_in_2011.jpg сCommonsстраницей; следующийшаг первичнаяFlickr/автор/логотипы/лицензия+просмотр, анеподменятьdragфотографией.\n\nДляpullup/chinup/hang/assistedpullup провереноизображениеGirlbottom иprimaryCommons, требуетсядальшепервичнаяFlickr+полныйракурс/машина. Дляdip/assisteddip провереныдваразныхполноценныхкандидатаиотличиявопоре. Этофактическаяработа, неоднообновлениеочереди.\n",
   "cases": [
     {
       "exercise_key": "pushup",
       "candidates": [
         "https://commons.wikimedia.org/wiki/File:Press-up.jpg"
       ],
-      "review_findings": [
+      "last_action": "Root viewed Press-up original and checked Uzltt userpage HTTP200; EXIF named rights holder relationship unresolved.",
+      "next_action": "Resolve Uzltt123 own-work versus EXIF Dr Qingwei Chen public alias/attribution evidence, then approve/reject current upper phase or inspect a different full-body original.",
+      "rejection_reasons": [
         "Primary own-work CC BY-SA4 and original reviewed; embedded author/copyright Dr Qingwei Chen differs from uploader pseudonym Uzltt123. Source relationship/attribution under assessment; only upper phase reviewed."
-      ],
-      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active."
+      ]
     },
     {
       "exercise_key": "pullup",
       "candidates": [
         "https://commons.wikimedia.org/wiki/File:Girl_doing_pull_up_bottom_position.jpg"
       ],
-      "review_findings": [
+      "last_action": "Root downloaded/hash-verified/viewed bottom-position original: overhand grip, lower body cropped.",
+      "next_action": "Verify bottom-position primary Flickr license and visual suitability, then inspect a full-body pullup photograph if cropped foot support remains unsuitable.",
+      "rejection_reasons": [
         "Original bottom-position photo cuts off below hips; stance/foot support and full technique unverified."
-      ],
-      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active."
+      ]
     },
     {
       "exercise_key": "chinup",
       "candidates": [
         "https://commons.wikimedia.org/wiki/File:Girl_doing_pull_up_bottom_position.jpg"
       ],
-      "review_findings": [
+      "last_action": "Root viewed same bottom-position primary candidate: overhand rather than underhand grip; no binding approval.",
+      "next_action": "Verify bottom-position primary Flickr license; assess overhand-versus-underhand difference, then inspect a full-body supinated-grip source.",
+      "rejection_reasons": [
         "Candidate overhand grip differs from underhand chinup; lower body cropped. Needs precise difference/visual decision."
-      ],
-      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active."
+      ]
     },
     {
       "exercise_key": "dip",
       "candidates": [
-        "https://commons.wikimedia.org/wiki/File:Tricep_Dip_Exercise.jpg",
-        "https://commons.wikimedia.org/wiki/File:Girl_doing_dips_Exercise.jpg"
+        "https://commons.wikimedia.org/wiki/File:Tricep_Dip_Exercise.jpg"
       ],
-      "review_findings": [
+      "last_action": "Root downloaded/hash-verified/viewed Tricep_Dip_Exercise: tree-branch dips; prior bench-dip candidate rejected for parallel bars.",
+      "next_action": "Review the downloaded/hash-verified Tricep_Dip_Exercise tree-branch dips for a defensible support/technique approximation; otherwise inspect parallel-bar source.",
+      "rejection_reasons": [
         "Girl_doing_dips is bench dip with feet grounded, rejected for parallel bars. Alternative Tricep_Dip_Exercise not yet approved."
-      ],
-      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active."
+      ]
     },
     {
       "exercise_key": "hanging_leg_raise",
       "candidates": [
         "https://commons.wikimedia.org/wiki/File:Leg_raises_-_exercise_demonstration_video.webm"
       ],
-      "review_findings": [
+      "last_action": "Root checked primary Commons hanging-leg-raise category and concrete Leg_raises video lead; no frame approved.",
+      "next_action": "Inspect Commons Leg_raises demonstration video primary license, then lawfully obtain and visually review an exact frame/version.",
+      "rejection_reasons": [
         "Named demonstration video needs exact lawful frame, license/version and visual review; not approved by video name."
-      ],
-      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active."
+      ]
     },
     {
       "exercise_key": "assisted_pullup",
       "candidates": [
         "https://commons.wikimedia.org/wiki/File:6154132.jpg"
       ],
-      "review_findings": [
+      "last_action": "Root checked primary machine candidate6154132 lead and bottom-position original; no inference of machine assistance from donor.",
+      "next_action": "Verify cropped-bottom Flickr candidate; inspect a machine-specific source with visible assistance/support rather than inferring equipment from a pullup photo.",
+      "rejection_reasons": [
         "Military PD machine candidate needs actual frame/rights and no-endorsement review; not approved by title."
-      ],
-      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active."
+      ]
     },
     {
       "exercise_key": "assisted_dip",
       "candidates": [
         "https://commons.wikimedia.org/wiki/File:Tricep_Dip_Exercise.jpg"
       ],
-      "review_findings": [
+      "last_action": "Root reviewed tree-branch dip source and retained unresolved machine/support differences.",
+      "next_action": "Review downloaded tree-branch dip candidate for explicit assistance/support differences; inspect assisted-machine source without inheriting the ordinary dip profile.",
+      "rejection_reasons": [
         "Parallel bars are not the assisted machine; no approved source showing appropriate support."
-      ],
-      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active."
+      ]
     },
     {
       "exercise_key": "hang",
       "candidates": [
         "https://commons.wikimedia.org/wiki/File:Girl_doing_pull_up_bottom_position.jpg"
       ],
-      "review_findings": [
+      "last_action": "Root viewed bottom-position candidate and documented unseen lower body/support.",
+      "next_action": "Verify primary Flickr license and suitability of bottom-position cropped photo; inspect a full-body free-hang source to resolve unseen foot support.",
+      "rejection_reasons": [
         "Bottom-position candidate crops legs and support; no approved hanging technique binding."
-      ],
-      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active."
+      ]
     },
     {
       "exercise_key": "wall_sit",
       "candidates": [
         "https://www.pexels.com/photo/woman-leaning-on-the-wall-with-a-ball-6740055/"
       ],
-      "review_findings": [
+      "last_action": "Root viewed Pexels6740055, rechecked current license/terms; HTML request timed out and brand/delivery assessment continues.",
+      "next_action": "Recheck Pexels6740055 current primary license/terms after HTML timeout; assess medical-ball/equipment/brands and lawful delivery.",
+      "rejection_reasons": [
         "Medical-ball side-view candidate is approximate; applicable Pexels conditions and real equipment differences not finalized."
-      ],
-      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active."
+      ]
     },
     {
       "exercise_key": "sled_push",
       "candidates": [
-        "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/active-search.json"
+        "Prior P111 open sled-push case; next actual primary Commons/DVIDS source review accepted by /root"
       ],
-      "review_findings": [
+      "last_action": "Prior actual P111 audit remains open; root explicitly accepted current primary-source sled-push case, separate from verified drag original.",
+      "next_action": "Inspect a primary Commons/DVIDS sled-push source with visible handles/forward pushing; do not reuse a drag photo by name.",
+      "rejection_reasons": [
         "No precise frame with complete rights and visual review has been approved for this binding."
-      ],
-      "next_action": "Assign a real search owner for sled-push; inspect a primary photograph and verify exact version, attribution, commercial/offline/derivative rights."
+      ]
     },
     {
       "exercise_key": "band_pull_apart",
       "candidates": [
         "https://commons.wikimedia.org/wiki/File:Back-flyes-with-resistance-bands-1.png"
       ],
-      "review_findings": [
+      "last_action": "Root checked primary resistance-band category and concrete Back-flyes illustration fallback; direct photographic alternative remains open.",
+      "next_action": "Review Back-flyes-with-resistance-bands-1 primary illustration fallback and direct photographic alternatives; verify actual arm/band movement and terms.",
+      "rejection_reasons": [
         "Candidate is an illustration fallback, not a photo; actual movement/rights still require review."
-      ],
-      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active."
+      ]
     }
-  ]
+  ],
+  "refreshed_at": "2026-10-31T13:36:33.554495+00:00"
 }

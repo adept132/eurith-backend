@@ -5,244 +5,254 @@
     {
       "exercise_key": "pushup",
       "family_key": "pushup",
-      "owner": null,
-      "status": "handoff_required",
-      "last_checked_at": "2026-10-31T13:25:25.582952+00:00",
+      "owner": "/root",
+      "status": "candidate_under_review",
+      "last_checked_at": "2026-10-31T13:31:23Z",
       "candidates": [
         "https://commons.wikimedia.org/wiki/File:Press-up.jpg"
       ],
       "rejection_reasons": [
         "Primary own-work CC BY-SA4 and original reviewed; embedded author/copyright Dr Qingwei Chen differs from uploader pseudonym Uzltt123. Source relationship/attribution under assessment; only upper phase reviewed."
       ],
-      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active.",
+      "next_action": "Resolve Uzltt123 own-work versus EXIF Dr Qingwei Chen public alias/attribution evidence, then approve/reject current upper phase or inspect a different full-body original.",
       "process": {
-        "state": "handoff_required",
-        "owner": null,
-        "checked_at": "2026-10-31T13:25:25.582952+00:00",
+        "state": "running",
+        "owner": "/root",
+        "checked_at": "2026-10-31T13:31:23Z",
         "evidence_path": "media-evidence/search-handoff.json",
-        "last_action": "Read root concrete source-check/visual handoff. Primary own-work CC BY-SA4 and original reviewed; embedded author/copyright Dr Qingwei Chen differs from uploader pseudonym Uzltt123. Source relationship/attribution under assessment; only upper phase reviewed.",
-        "handoff_to": null
+        "last_action": "Root checked public Uzltt userpage: nonexistent; alias to EXIF Dr Qingwei Chen unproved, candidate remains pending.",
+        "handoff_to": "/root",
+        "scope_limit": "Explicitly accepted active root work through Task22/final review; root must reconcile/update state before final release. Not perpetual background."
       }
     },
     {
       "exercise_key": "pullup",
       "family_key": "pullup",
-      "owner": null,
-      "status": "handoff_required",
-      "last_checked_at": "2026-10-31T13:25:25.582952+00:00",
+      "owner": "/root",
+      "status": "candidate_under_review",
+      "last_checked_at": "2026-10-31T13:31:23Z",
       "candidates": [
         "https://commons.wikimedia.org/wiki/File:Girl_doing_pull_up_bottom_position.jpg"
       ],
       "rejection_reasons": [
         "Original bottom-position photo cuts off below hips; stance/foot support and full technique unverified."
       ],
-      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active.",
+      "next_action": "Verify bottom-position primary Flickr license and visual suitability, then inspect a full-body pullup photograph if cropped foot support remains unsuitable.",
       "process": {
-        "state": "handoff_required",
-        "owner": null,
-        "checked_at": "2026-10-31T13:25:25.582952+00:00",
+        "state": "running",
+        "owner": "/root",
+        "checked_at": "2026-10-31T13:31:23Z",
         "evidence_path": "media-evidence/search-handoff.json",
-        "last_action": "Read root concrete source-check/visual handoff. Original bottom-position photo cuts off below hips; stance/foot support and full technique unverified.",
-        "handoff_to": null
+        "last_action": "Root downloaded/hash-verified/viewed bottom-position original: overhand grip, lower body cropped.",
+        "handoff_to": "/root",
+        "scope_limit": "Explicitly accepted active root work through Task22/final review; root must reconcile/update state before final release. Not perpetual background."
       }
     },
     {
       "exercise_key": "chinup",
       "family_key": "pullup",
-      "owner": null,
-      "status": "handoff_required",
-      "last_checked_at": "2026-10-31T13:25:25.582952+00:00",
+      "owner": "/root",
+      "status": "candidate_under_review",
+      "last_checked_at": "2026-10-31T13:31:23Z",
       "candidates": [
         "https://commons.wikimedia.org/wiki/File:Girl_doing_pull_up_bottom_position.jpg"
       ],
       "rejection_reasons": [
         "Candidate overhand grip differs from underhand chinup; lower body cropped. Needs precise difference/visual decision."
       ],
-      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active.",
+      "next_action": "Verify bottom-position primary Flickr license; assess overhand-versus-underhand difference, then inspect a full-body supinated-grip source.",
       "process": {
-        "state": "handoff_required",
-        "owner": null,
-        "checked_at": "2026-10-31T13:25:25.582952+00:00",
+        "state": "running",
+        "owner": "/root",
+        "checked_at": "2026-10-31T13:31:23Z",
         "evidence_path": "media-evidence/search-handoff.json",
-        "last_action": "Read root concrete source-check/visual handoff. Candidate overhand grip differs from underhand chinup; lower body cropped. Needs precise difference/visual decision.",
-        "handoff_to": null
+        "last_action": "Root viewed same bottom-position primary candidate: overhand rather than underhand grip; no binding approval.",
+        "handoff_to": "/root",
+        "scope_limit": "Explicitly accepted active root work through Task22/final review; root must reconcile/update state before final release. Not perpetual background."
       }
     },
     {
       "exercise_key": "dip",
       "family_key": "dip",
-      "owner": null,
-      "status": "handoff_required",
-      "last_checked_at": "2026-10-31T13:25:25.582952+00:00",
+      "owner": "/root",
+      "status": "candidate_under_review",
+      "last_checked_at": "2026-10-31T13:31:23Z",
       "candidates": [
-        "https://commons.wikimedia.org/wiki/File:Tricep_Dip_Exercise.jpg",
-        "https://commons.wikimedia.org/wiki/File:Girl_doing_dips_Exercise.jpg"
+        "https://commons.wikimedia.org/wiki/File:Tricep_Dip_Exercise.jpg"
       ],
       "rejection_reasons": [
         "Girl_doing_dips is bench dip with feet grounded, rejected for parallel bars. Alternative Tricep_Dip_Exercise not yet approved."
       ],
-      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active.",
+      "next_action": "Review the downloaded/hash-verified Tricep_Dip_Exercise tree-branch dips for a defensible support/technique approximation; otherwise inspect parallel-bar source.",
       "process": {
-        "state": "handoff_required",
-        "owner": null,
-        "checked_at": "2026-10-31T13:25:25.582952+00:00",
+        "state": "running",
+        "owner": "/root",
+        "checked_at": "2026-10-31T13:31:23Z",
         "evidence_path": "media-evidence/search-handoff.json",
-        "last_action": "Read root concrete source-check/visual handoff. Girl_doing_dips is bench dip with feet grounded, rejected for parallel bars. Alternative Tricep_Dip_Exercise not yet approved.",
-        "handoff_to": null
+        "last_action": "Root downloaded/hash-verified/viewed Tricep_Dip_Exercise: tree-branch dips; prior bench-dip candidate rejected for parallel bars.",
+        "handoff_to": "/root",
+        "scope_limit": "Explicitly accepted active root work through Task22/final review; root must reconcile/update state before final release. Not perpetual background."
       }
     },
     {
       "exercise_key": "hanging_leg_raise",
       "family_key": "hanging-leg-raise",
-      "owner": null,
-      "status": "handoff_required",
-      "last_checked_at": "2026-10-31T13:25:25.582952+00:00",
+      "owner": "/root",
+      "status": "candidate_under_review",
+      "last_checked_at": "2026-10-31T13:31:23Z",
       "candidates": [
         "https://commons.wikimedia.org/wiki/File:Leg_raises_-_exercise_demonstration_video.webm"
       ],
       "rejection_reasons": [
         "Named demonstration video needs exact lawful frame, license/version and visual review; not approved by video name."
       ],
-      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active.",
+      "next_action": "Inspect Commons Leg_raises demonstration video primary license, then lawfully obtain and visually review an exact frame/version.",
       "process": {
-        "state": "handoff_required",
-        "owner": null,
-        "checked_at": "2026-10-31T13:25:25.582952+00:00",
+        "state": "running",
+        "owner": "/root",
+        "checked_at": "2026-10-31T13:31:23Z",
         "evidence_path": "media-evidence/search-handoff.json",
-        "last_action": "Read root concrete source-check/visual handoff. Named demonstration video needs exact lawful frame, license/version and visual review; not approved by video name.",
-        "handoff_to": null
+        "last_action": "Root checked primary Commons hanging-leg-raise category and concrete Leg_raises video lead; no frame approved.",
+        "handoff_to": "/root",
+        "scope_limit": "Explicitly accepted active root work through Task22/final review; root must reconcile/update state before final release. Not perpetual background."
       }
     },
     {
       "exercise_key": "assisted_pullup",
       "family_key": "assisted-pullup",
-      "owner": null,
-      "status": "handoff_required",
-      "last_checked_at": "2026-10-31T13:25:25.582952+00:00",
+      "owner": "/root",
+      "status": "candidate_under_review",
+      "last_checked_at": "2026-10-31T13:31:23Z",
       "candidates": [
         "https://commons.wikimedia.org/wiki/File:6154132.jpg"
       ],
       "rejection_reasons": [
         "Military PD machine candidate needs actual frame/rights and no-endorsement review; not approved by title."
       ],
-      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active.",
+      "next_action": "Verify cropped-bottom Flickr candidate; inspect a machine-specific source with visible assistance/support rather than inferring equipment from a pullup photo.",
       "process": {
-        "state": "handoff_required",
-        "owner": null,
-        "checked_at": "2026-10-31T13:25:25.582952+00:00",
+        "state": "running",
+        "owner": "/root",
+        "checked_at": "2026-10-31T13:31:23Z",
         "evidence_path": "media-evidence/search-handoff.json",
-        "last_action": "Read root concrete source-check/visual handoff. Military PD machine candidate needs actual frame/rights and no-endorsement review; not approved by title.",
-        "handoff_to": null
+        "last_action": "Root checked primary machine candidate6154132 lead and bottom-position original; no inference of machine assistance from donor.",
+        "handoff_to": "/root",
+        "scope_limit": "Explicitly accepted active root work through Task22/final review; root must reconcile/update state before final release. Not perpetual background."
       }
     },
     {
       "exercise_key": "assisted_dip",
       "family_key": "assisted-dip",
-      "owner": null,
-      "status": "handoff_required",
-      "last_checked_at": "2026-10-31T13:25:25.582952+00:00",
+      "owner": "/root",
+      "status": "candidate_under_review",
+      "last_checked_at": "2026-10-31T13:31:23Z",
       "candidates": [
         "https://commons.wikimedia.org/wiki/File:Tricep_Dip_Exercise.jpg"
       ],
       "rejection_reasons": [
         "Parallel bars are not the assisted machine; no approved source showing appropriate support."
       ],
-      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active.",
+      "next_action": "Review downloaded tree-branch dip candidate for explicit assistance/support differences; inspect assisted-machine source without inheriting the ordinary dip profile.",
       "process": {
-        "state": "handoff_required",
-        "owner": null,
-        "checked_at": "2026-10-31T13:25:25.582952+00:00",
+        "state": "running",
+        "owner": "/root",
+        "checked_at": "2026-10-31T13:31:23Z",
         "evidence_path": "media-evidence/search-handoff.json",
-        "last_action": "Read root concrete source-check/visual handoff. Parallel bars are not the assisted machine; no approved source showing appropriate support.",
-        "handoff_to": null
+        "last_action": "Root reviewed tree-branch dip source and retained unresolved machine/support differences.",
+        "handoff_to": "/root",
+        "scope_limit": "Explicitly accepted active root work through Task22/final review; root must reconcile/update state before final release. Not perpetual background."
       }
     },
     {
       "exercise_key": "hang",
       "family_key": "pullup",
-      "owner": null,
-      "status": "handoff_required",
-      "last_checked_at": "2026-10-31T13:25:25.582952+00:00",
+      "owner": "/root",
+      "status": "candidate_under_review",
+      "last_checked_at": "2026-10-31T13:31:23Z",
       "candidates": [
         "https://commons.wikimedia.org/wiki/File:Girl_doing_pull_up_bottom_position.jpg"
       ],
       "rejection_reasons": [
         "Bottom-position candidate crops legs and support; no approved hanging technique binding."
       ],
-      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active.",
+      "next_action": "Verify primary Flickr license and suitability of bottom-position cropped photo; inspect a full-body free-hang source to resolve unseen foot support.",
       "process": {
-        "state": "handoff_required",
-        "owner": null,
-        "checked_at": "2026-10-31T13:25:25.582952+00:00",
+        "state": "running",
+        "owner": "/root",
+        "checked_at": "2026-10-31T13:31:23Z",
         "evidence_path": "media-evidence/search-handoff.json",
-        "last_action": "Read root concrete source-check/visual handoff. Bottom-position candidate crops legs and support; no approved hanging technique binding.",
-        "handoff_to": null
+        "last_action": "Root viewed bottom-position candidate and documented unseen lower body/support.",
+        "handoff_to": "/root",
+        "scope_limit": "Explicitly accepted active root work through Task22/final review; root must reconcile/update state before final release. Not perpetual background."
       }
     },
     {
       "exercise_key": "wall_sit",
       "family_key": "wall-sit",
-      "owner": null,
-      "status": "handoff_required",
-      "last_checked_at": "2026-10-31T13:25:25.582952+00:00",
+      "owner": "/root",
+      "status": "candidate_under_review",
+      "last_checked_at": "2026-10-31T13:31:23Z",
       "candidates": [
         "https://www.pexels.com/photo/woman-leaning-on-the-wall-with-a-ball-6740055/"
       ],
       "rejection_reasons": [
         "Medical-ball side-view candidate is approximate; applicable Pexels conditions and real equipment differences not finalized."
       ],
-      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active.",
+      "next_action": "Recheck Pexels6740055 current primary license/terms after HTML timeout; assess medical-ball/equipment/brands and lawful delivery.",
       "process": {
-        "state": "handoff_required",
-        "owner": null,
-        "checked_at": "2026-10-31T13:25:25.582952+00:00",
+        "state": "running",
+        "owner": "/root",
+        "checked_at": "2026-10-31T13:31:23Z",
         "evidence_path": "media-evidence/search-handoff.json",
-        "last_action": "Read root concrete source-check/visual handoff. Medical-ball side-view candidate is approximate; applicable Pexels conditions and real equipment differences not finalized.",
-        "handoff_to": null
+        "last_action": "Root viewed Pexels6740055, rechecked current license/terms; HTML request timed out and brand/delivery assessment continues.",
+        "handoff_to": "/root",
+        "scope_limit": "Explicitly accepted active root work through Task22/final review; root must reconcile/update state before final release. Not perpetual background."
       }
     },
     {
       "exercise_key": "sled_push",
       "family_key": "sled-push",
-      "owner": null,
-      "status": "handoff_required",
-      "last_checked_at": "2026-10-31T00:00:00Z",
+      "owner": "/root",
+      "status": "candidate_under_review",
+      "last_checked_at": "2026-10-31T13:31:23Z",
       "candidates": [
-        "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/active-search.json"
+        "Prior P111 open sled-push case; next actual primary Commons/DVIDS source review accepted by /root"
       ],
       "rejection_reasons": [
         "No precise frame with complete rights and visual review has been approved for this binding."
       ],
-      "next_action": "Assign a real search owner for sled-push; inspect a primary photograph and verify exact version, attribution, commercial/offline/derivative rights.",
+      "next_action": "Inspect civilian Annie2011 Commons sled-push photograph, exact file/license/handles and movement; do not reuse drag photo.",
       "process": {
-        "state": "stopped",
-        "owner": null,
-        "checked_at": "2026-10-31T00:00:00Z",
-        "evidence_path": "D:/Eurith/mobile/docs/research/p1-11-open-media/license-audit/followup-3/REPORT.ru.md",
-        "last_action": "Read completed research handoff; no approved new photo.",
-        "handoff_to": null
+        "state": "running",
+        "owner": "/root",
+        "checked_at": "2026-10-31T13:31:23Z",
+        "evidence_path": "media-evidence/search-handoff.json",
+        "last_action": "Prior actual P111 audit remains open; root explicitly accepted current primary-source sled-push case, separate from verified drag original.",
+        "handoff_to": "/root",
+        "scope_limit": "Explicitly accepted active root work through Task22/final review; root must reconcile/update state before final release. Not perpetual background."
       }
     },
     {
       "exercise_key": "band_pull_apart",
       "family_key": "band-pull-apart",
-      "owner": null,
-      "status": "handoff_required",
-      "last_checked_at": "2026-10-31T13:25:25.582952+00:00",
+      "owner": "/root",
+      "status": "candidate_under_review",
+      "last_checked_at": "2026-10-31T13:31:23Z",
       "candidates": [
         "https://commons.wikimedia.org/wiki/File:Back-flyes-with-resistance-bands-1.png"
       ],
       "rejection_reasons": [
         "Candidate is an illustration fallback, not a photo; actual movement/rights still require review."
       ],
-      "next_action": "Reconcile with current root owner and inspect/resolve the named primary-source candidate; record accepted continuation or stopped handoff. No queued list alone is active.",
+      "next_action": "Review Back-flyes-with-resistance-bands-1 primary illustration fallback and direct photographic alternatives; verify actual arm/band movement and terms.",
       "process": {
-        "state": "handoff_required",
-        "owner": null,
-        "checked_at": "2026-10-31T13:25:25.582952+00:00",
+        "state": "running",
+        "owner": "/root",
+        "checked_at": "2026-10-31T13:31:23Z",
         "evidence_path": "media-evidence/search-handoff.json",
-        "last_action": "Read root concrete source-check/visual handoff. Candidate is an illustration fallback, not a photo; actual movement/rights still require review.",
-        "handoff_to": null
+        "last_action": "Root checked primary resistance-band category and concrete Back-flyes illustration fallback; direct photographic alternative remains open.",
+        "handoff_to": "/root",
+        "scope_limit": "Explicitly accepted active root work through Task22/final review; root must reconcile/update state before final release. Not perpetual background."
       }
     }
   ]
