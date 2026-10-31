@@ -1,6 +1,81 @@
 import pytest
 
 @pytest.mark.asyncio
+async def test_repeated_routine_starts_continue_latest_assignment(client, fresh_exercise, db, monkeypatch):
+    from uuid import uuid4
+    from api.schemas.exercise_tracking import TrackingSetSnapshot
+    profile=dict(schema_version=1,metric='seconds',load_family='bodyweight',allowed_modes=['bodyweight'],
+        weight_basis='none',execution_kind='static',regional_profile=dict(known=False,regions={},source='test',revision=1),source='test',revision=1)
+    fresh_exercise.tracking_profile=profile
+    await db.commit()
+    monkeypatch.setenv('P111_TRACKING_ENABLED','1')
+    context={'physical_key':'hold:floor'}
+    target=dict(assignment_id=str(uuid4()),metric='seconds',value=30,load={'mode':'bodyweight'},target_rir=2)
+    config={'range':{'minimum':20,'maximum':60,'increment':5},'equipment':{'context':context,'loads':[{'mode':'bodyweight'}]},'retained_targets':{'1':target}}
+    routine=await client.post('/workout-routines',json={'name':'Repeated hold','exercises':[
+        {'exercise_id':fresh_exercise.id,'order_index':0,'target_sets':1,'set_kinds':['normal'],'tracking_prescription':config}]})
+    assert routine.status_code==201,routine.text
+    rid=routine.json()['id']
+    targets=[]
+    for expected, met in [(30,True),(35,True),(40,False),(40,False),(35,None)]:
+        started=await client.post(f'/workout-routines/{rid}/start')
+        assert started.status_code==201,started.text
+        workout=started.json()
+        exercise=workout['exercises'][0]
+        recommendation=exercise['prescription']['sets'][0]
+        shown=recommendation['target']
+        assert shown['value']==expected
+        targets.append(shown)
+        if met is not None:
+            snapshot=TrackingSetSnapshot.model_validate(dict(schema_version=1,profile=profile,equipment_context=context,
+                target=shown,result=dict(state='performed',load={'mode':'bodyweight'},goal_met=met,effort_level='medium',effort_source='user')))
+            added=await client.post(f"/workout-session-exercises/{exercise['id']}/sets",json={
+                'performance_snapshot':snapshot.model_dump(mode='json'),'expected_performance_revision':0})
+            assert added.status_code==200,added.text
+        finish=await client.post(f"/workouts/{workout['id']}/finish")
+        assert finish.status_code==200,finish.text
+    assert targets[1]['assignment_id']!=targets[0]['assignment_id']
+    assert targets[2]['assignment_id']==targets[3]['assignment_id']
+    active=await client.post('/workouts/start',json={'source':'free'})
+    manual=dict(target,assignment_id=str(uuid4()),value=25)
+    current={**config,'manual_targets':{'1':manual}}
+    added=await client.post(f"/workouts/{active.json()['id']}/exercises",json={
+        'exercise_id':fresh_exercise.id,'tracking_defaults':current})
+    assert added.status_code==200,added.text
+    current_target=added.json()['exercises'][0]['prescription']['sets'][0]
+    assert current_target['target']['value']==25
+    assert current_target['target']['assignment_id']==manual['assignment_id']
+    assert current_target['misses']==0
+    saved=await client.post(f"/workouts/{active.json()['id']}/save-as-routine",json={'name':'Manual seed'})
+    assert saved.status_code==201,saved.text
+    template=saved.json()['exercises'][0]['tracking_prescription']
+    assert 'manual_targets' not in template
+    assert template['retained_targets']['1']['value']==25
+
+@pytest.mark.asyncio
+async def test_invalid_configuration_is_422_before_routine_persistence(client,fresh_exercise):
+    response=await client.post('/workout-routines',json={'name':'Invalid hold','exercises':[
+        {'exercise_id':fresh_exercise.id,'order_index':0,'target_sets':1,'set_kinds':['normal'],
+         'tracking_prescription':{'retained_targets':{'not-an-ordinal':{}}}}]})
+    assert response.status_code==422,response.text
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('config',[None,{}])
+async def test_empty_and_nullable_routine_configuration_roundtrip(client,fresh_exercise,db,config):
+    fresh_exercise.tracking_profile=dict(schema_version=1,metric='seconds',load_family='bodyweight',
+        allowed_modes=['bodyweight'],weight_basis='none',execution_kind='static',
+        regional_profile=dict(known=False,regions={},source='test',revision=1),source='test',revision=1)
+    await db.commit()
+    response=await client.post('/workout-routines',json={'name':'Unseeded hold','exercises':[
+        {'exercise_id':fresh_exercise.id,'order_index':0,'target_sets':1,'set_kinds':['normal'],'tracking_prescription':config}]})
+    assert response.status_code==201,response.text
+    assert response.json()['exercises'][0]['tracking_prescription']==config
+    started=await client.post(f"/workout-routines/{response.json()['id']}/start")
+    assert started.status_code==201,started.text
+    assert started.json()['exercises'][0]['tracking_defaults']==config
+    assert started.json()['exercises'][0]['prescription']['sets'][0]['target'] is None
+
+@pytest.mark.asyncio
 async def test_no_basis_survives_start_and_restart(client, auth_headers, fresh_exercise, db):
     from api.schemas.exercise_tracking import TrackingProfile
     fresh_exercise.tracking_profile = dict(schema_version=1,metric='seconds',load_family='bodyweight',

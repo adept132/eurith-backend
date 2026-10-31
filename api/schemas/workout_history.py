@@ -1,4 +1,5 @@
 from __future__ import annotations
+from api.schemas.tracking_configuration import TrackingConfigurationJSON
 
 from api.schemas.actual_numbers import ActualReps, ActualWeight
 from datetime import datetime
@@ -60,7 +61,7 @@ class WorkoutHistorySetDraft(StrictHistoryModel, TrackingWriteRequest):
 
 
 class WorkoutHistoryExerciseDraft(StrictHistoryModel):
-    tracking_defaults: dict | None = None
+    tracking_defaults: TrackingConfigurationJSON | None = None
     client_uuid: ClientUuid
     exercise_id: int = Field(gt=0)
     order_index: int = Field(ge=0)

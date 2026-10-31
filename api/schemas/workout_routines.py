@@ -1,4 +1,5 @@
 from __future__ import annotations
+from api.schemas.tracking_configuration import TrackingTemplateJSON
 
 from datetime import datetime
 from typing import Literal
@@ -18,7 +19,7 @@ def _trimmed(value: str | None) -> str | None:
 
 
 class WorkoutRoutineExerciseWrite(BaseModel):
-    tracking_prescription: dict | None = None
+    tracking_prescription: TrackingTemplateJSON | None = None
     exercise_id: int = Field(gt=0)
     order_index: int = Field(ge=0)
     superset_group: str | None = Field(default=None, max_length=64)

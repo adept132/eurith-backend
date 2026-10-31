@@ -54,3 +54,59 @@ def test_metric_is_not_projected_as_repetitions():
     original=row.prescription
     persist_prescription(row,p.model_copy(update={'sets': ()}))
     assert row.prescription == original
+
+
+@pytest.mark.parametrize('bad', [
+    {'retained_targets': {'not-an-ordinal': {}}},
+    {'retained_targets': {'0': {}}},
+    {'range': {'minimum': 40, 'maximum': 20, 'increment': 5}},
+    {'equipment': {'context': {}}},
+    {'equipment': {'context': {'physical_key': 'test'}, 'inventory': {'load_values': ['bad']}}},
+])
+@pytest.mark.parametrize('boundary', ['plan', 'routine', 'workout', 'history'])
+def test_tracking_configuration_rejected_at_write_boundary(boundary, bad):
+    from pydantic import ValidationError
+    from api.schemas.plan import PlanExerciseCreate
+    from api.schemas.workout_routines import WorkoutRoutineExerciseWrite
+    from api.schemas.workouts import AddWorkoutExerciseRequest
+    from api.schemas.workout_history import WorkoutHistoryExerciseDraft
+    models={
+        'plan': (PlanExerciseCreate,dict(exercise_id=1,order_index=0,fatigue_tier=2,primary_muscle='back',tracking_prescription=bad)),
+        'routine': (WorkoutRoutineExerciseWrite,dict(exercise_id=1,order_index=0,target_sets=1,set_kinds=['normal'],tracking_prescription=bad)),
+        'workout': (AddWorkoutExerciseRequest,dict(exercise_id=1,tracking_defaults=bad)),
+        'history': (WorkoutHistoryExerciseDraft,dict(client_uuid='test',exercise_id=1,order_index=0,tracking_defaults=bad)),
+    }
+    model,payload=models[boundary]
+    with pytest.raises(ValidationError):
+        model.model_validate(payload)
+
+
+@pytest.mark.parametrize('value', [None, {}, {'range': {'minimum': 20, 'maximum': None, 'increment': 5}}])
+def test_nullable_and_empty_configuration_roundtrip(value):
+    from api.schemas.plan import PlanExerciseCreate
+    from api.schemas.workout_routines import WorkoutRoutineExerciseWrite
+    from api.schemas.workouts import AddWorkoutExerciseRequest
+    from api.schemas.workout_history import WorkoutHistoryExerciseDraft
+    cases=[
+        (PlanExerciseCreate,'tracking_prescription',dict(exercise_id=1,order_index=0,fatigue_tier=2,primary_muscle='back')),
+        (WorkoutRoutineExerciseWrite,'tracking_prescription',dict(exercise_id=1,order_index=0,target_sets=1,set_kinds=['normal'])),
+        (AddWorkoutExerciseRequest,'tracking_defaults',dict(exercise_id=1)),
+        (WorkoutHistoryExerciseDraft,'tracking_defaults',dict(client_uuid='test',exercise_id=1,order_index=0)),
+    ]
+    for model,field,payload in cases:
+        assert model.model_validate(dict(payload,**{field:value})).model_dump(mode='json')[field]==value
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('maximum,expected', [('omitted',None),(None,None),(60,60)])
+async def test_unweighted_hold_default_has_no_implicit_ceiling(maximum,expected):
+    from types import SimpleNamespace
+    from api.services.progression.metric_repository import build_metric_context
+    ctx=metric()
+    profile=ctx.profile.model_copy(update={'metric':'seconds','load_family':'bodyweight',
+        'allowed_modes':('bodyweight',),'weight_basis':'none'})
+    config={} if maximum=='omitted' else {'range':{'minimum':20,'maximum':maximum,'increment':5}}
+    exercise=SimpleNamespace(exercise=SimpleNamespace(tracking_profile=profile.model_dump(mode='json')),
+        exercise_id=1,tracking_defaults=config,target_sets=1,recommended_rir=2)
+    result=await build_metric_context(None,exercise,1,history_batch={})
+    assert result.range.maximum==expected

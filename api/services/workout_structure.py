@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from api.schemas.tracking_configuration import template_configuration
 from datetime import datetime
 from typing import Any, Iterable, Literal
 
@@ -144,7 +145,7 @@ def extract_workout_structure(
         exercise_id = int(_attr(exercise, "id"))
         exercises.append(
             WorkoutStructureExerciseDraft(
-                tracking_prescription=_attr(exercise, "tracking_defaults"),
+                tracking_prescription=template_configuration(_attr(exercise, "tracking_defaults")),
                 exercise_id=int(_attr(exercise, "exercise_id")),
                 order_index=int(_attr(exercise, "order_index", 0)),
                 superset_group=_attr(exercise, "superset_group"),

@@ -18,17 +18,23 @@ async def build_metric_context(db, exercise, owner_id, history_batch=None):
     profile = TrackingProfile.model_validate(raw)
     if not uses_metric_progression(profile):
         return None
-    defaults = exercise.tracking_defaults or {}
+    from api.schemas.tracking_configuration import validate_configuration
+    from fastapi import HTTPException
+    try:
+        defaults = validate_configuration(exercise.tracking_defaults or {})
+    except ValueError as exc:
+        raise HTTPException(422, 'Invalid tracking configuration') from exc
     # A missing physical setup is explicitly unknown, not a key shared with
     # real equipment. Structure/range defaults never become personal targets.
     equipment = MetricEquipment.model_validate(defaults['equipment']) if defaults.get('equipment') else MetricEquipment(
         context=EquipmentContext(physical_key=f'unknown:{owner_id}:{exercise.exercise_id}'))
     default_range = ({'minimum': 20, 'maximum': 40, 'increment': 5} if profile.metric == 'steps' else
-        {'minimum': 20, 'maximum': 60, 'increment': 5} if profile.metric == 'seconds' else
+        {'minimum': 20, 'maximum': None if profile.allowed_modes == ('bodyweight',) else 60, 'increment': 5} if profile.metric == 'seconds' else
         {'minimum': 6, 'maximum': 12, 'increment': 1})
     ordinals = tuple(range(1, (exercise.target_sets or 3) + 1))
     facts = (history_batch if history_batch is not None else await load_metric_history_batch(db, owner_id, [exercise.exercise_id])).get(exercise.exercise_id, ())
     retained = {int(k): TrackingTarget.model_validate(v) for k, v in defaults.get('retained_targets', {}).items()}
+    manual = {int(k): TrackingTarget.model_validate(v) for k, v in defaults.get('manual_targets', {}).items()}
     # Saved client JSON is not authority for owner, physical setup or band order.
     from api.services.bands import owned_gym, validate_band_snapshot
     from api.services.models import GymExerciseSetup, BandSetOrderVersion, BandSet, Band
@@ -42,7 +48,7 @@ async def build_metric_context(db, exercise, owner_id, history_batch=None):
                 or setup.deleted_at is not None or not setup.is_available):
             raise HTTPException(404, 'Setup not found')
     loads = list(equipment.loads)
-    for load in loads + [t.load for t in retained.values()]:
+    for load in loads + [t.load for t in (*retained.values(), *manual.values())]:
         if load.band:
             await validate_band_snapshot(db, owner_id, load.band)
     band_ids = {load.band.band_id for load in loads if load.band}
@@ -56,6 +62,23 @@ async def build_metric_context(db, exercise, owner_id, history_batch=None):
         versions = (await db.scalars(select(BandSetOrderVersion).join(BandSet,
             BandSetOrderVersion.set_id == BandSet.id).where(BandSet.app_user_id == owner_id))).all()
         orders = tuple(BandOrder(set_id=o.set_id, revision=o.order_revision, band_ids=o.band_ids) for o in versions)
+    from api.schemas.exercise_tracking import TrackingResult
+    from api.services.exercise_tracking.compatibility import recommendation_compatible
+    order_map = {(o.set_id, o.revision): o.band_ids for o in orders}
+    # A persistent template target seeds the first assignment only. Later starts
+    # continue eligible historical assignments; explicit current manual choices
+    # keep their separate priority and begin a fresh miss chain.
+    for ordinal, target in list(retained.items()):
+        probe = TrackingSetSnapshot(schema_version=1, profile=profile, equipment_context=context,
+            target=target, result=TrackingResult(state='pending'))
+        if any(f.working_ordinal == ordinal and not f.anomalous and f.snapshot.target is not None
+               and recommendation_compatible(f.snapshot, probe, order_map)
+               and (f.snapshot.target.load.band is None or any(
+                   load.band and load.band.band_id == f.snapshot.target.load.band.band_id
+                   and load.band.set_id == f.snapshot.target.load.band.set_id for load in loads))
+               for f in facts):
+            retained.pop(ordinal)
+    retained.update(manual)
     return MetricContext(profile=profile, range=TrackingRange.model_validate(defaults.get('range') or default_range),
         equipment=equipment, history=facts, target_rir=min(4, exercise.recommended_rir if exercise.recommended_rir is not None else 2),
         working_ordinals=ordinals, retained_targets=retained,

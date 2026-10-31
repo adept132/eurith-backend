@@ -42,6 +42,16 @@ def require_tracking_creation():
         raise TrackingWriteConflict('tracking_disabled')
 
 
+def apply_tracking_defaults(target, payload):
+    """Tracking configuration is governed by its own rollout, not P1-08."""
+    if 'tracking_defaults' not in payload.model_fields_set:
+        return
+    value = payload.tracking_defaults
+    if value != target.tracking_defaults and value is not None:
+        require_tracking_creation()
+    target.tracking_defaults = deepcopy(value)
+
+
 def apply_tracking_update(row, snapshot: TrackingSetSnapshot, expected_revision: int) -> None:
     revision = row.performance_revision or 0
     if expected_revision is None or expected_revision != revision:

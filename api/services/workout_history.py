@@ -1,5 +1,5 @@
 from __future__ import annotations
-from api.services.exercise_tracking.writes import apply_tracking_payload, PROJECTIONS
+from api.services.exercise_tracking.writes import apply_tracking_payload, apply_tracking_defaults, PROJECTIONS
 
 from datetime import datetime, timezone
 from copy import deepcopy
@@ -424,7 +424,7 @@ async def _replace_exercises(
         if "warmup_group" in source_exercise.model_fields_set:
             target_exercise.warmup_group = snapshot_json(source_exercise.warmup_group)
         apply_field(target_exercise, source_exercise, 'analytics_load_defaults')
-        apply_field(target_exercise, source_exercise, 'tracking_defaults')
+        apply_tracking_defaults(target_exercise, source_exercise)
         existing_sets = {
             item.client_uuid or f"server-set-{item.id}": item
             for item in target_exercise.sets

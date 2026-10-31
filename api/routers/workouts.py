@@ -1,5 +1,5 @@
 from __future__ import annotations
-from api.services.exercise_tracking.writes import apply_tracking_payload, apply_tracking_update, pending_copy, PROJECTIONS, require_tracking_creation
+from api.services.exercise_tracking.writes import apply_tracking_payload, apply_tracking_defaults, apply_tracking_update, pending_copy, PROJECTIONS, require_tracking_creation
 
 from uuid import uuid4
 from api.services.analytics.writes import apply_field, apply_set_context, fingerprint, json_value
@@ -239,7 +239,7 @@ async def add_exercise_to_workout(
     )
 
     apply_field(session_exercise, payload, "analytics_load_defaults")
-    apply_field(session_exercise, payload, "tracking_defaults")
+    apply_tracking_defaults(session_exercise, payload)
     db.add(session_exercise)
     await db.flush()
 

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from api.schemas.tracking_configuration import TrackingConfigurationJSON
 from api.schemas.exercise_tracking import TrackingSetSnapshot
 
 import uuid
@@ -215,7 +216,7 @@ class WorkoutSessionDetailResponse(BaseModel):
 
 
 class AddWorkoutExerciseRequest(BaseModel):
-    tracking_defaults: dict | None = None
+    tracking_defaults: TrackingConfigurationJSON | None = None
     analytics_load_defaults: SetLoadSnapshot | None = None
     warmup_group: WarmupGroupSnapshot | None = None
     exercise_id: int = Field(gt=0)
