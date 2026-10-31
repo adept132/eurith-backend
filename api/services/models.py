@@ -325,6 +325,8 @@ class GymProfile(Base):
     collars: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
     discs: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
     steps: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
+    implements: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
+    equipment_counts: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default="{}")
     deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
     __table_args__ = (
@@ -484,6 +486,7 @@ class ExerciseEquipmentPreference(Base):
 
 class Exercise(Base):
     __tablename__ = 'exercises'
+    tracking_profile: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True), nullable=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     name: Mapped[str] = mapped_column(String(200), unique=True, index=True, nullable=False)
     category: Mapped[str] = mapped_column(String(50), nullable=False)
@@ -762,6 +765,7 @@ class WorkoutSession(Base):
 
 class WorkoutSessionExercise(Base):
     __tablename__ = "workout_session_exercises"
+    tracking_defaults: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True), nullable=True)
     analytics_load_defaults: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True), nullable=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     # Клиентский идемпотентный ключ для offline-синхронизации (см. /sync/workouts).
@@ -811,6 +815,8 @@ class WorkoutSessionExercise(Base):
 
 class WorkoutSessionSet(Base):
     __tablename__ = "workout_session_sets"
+    performance_revision: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+    performance_snapshot: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True), nullable=True)
     analytics_load_snapshot: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True), nullable=True)
     anomaly_review: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True), nullable=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -860,6 +866,8 @@ class WorkoutSessionSet(Base):
                                                                      remote_side="WorkoutSessionSet.id")
 
     __table_args__ = (
+        CheckConstraint("performance_revision >= 0", name="ck_tracking_revision"),
+        CheckConstraint("performance_snapshot IS NULL OR (jsonb_typeof(performance_snapshot) = 'object' AND performance_snapshot->'schema_version' = '1'::jsonb)", name="ck_tracking_schema"),
         CheckConstraint("set_number > 0", name="ck_workout_session_sets_set_number_positive"),
         CheckConstraint("set_type IN ('normal', 'warmup', 'drop')", name="ck_workout_session_sets_set_type"),
     )
@@ -980,6 +988,7 @@ class ExerciseImportAlias(Base):
 
 class UserExercise(Base):
     __tablename__ = 'user_exercises'
+    tracking_profile: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True), nullable=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     app_user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey('app_users.id', ondelete='CASCADE'), nullable=False,
                                              index=True)
@@ -1450,6 +1459,7 @@ class WorkoutPlan(Base):
 
 class WorkoutPlanExercise(Base):
     __tablename__ = "workout_plan_exercises"
+    tracking_prescription: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True), nullable=True)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     plan_id: Mapped[int] = mapped_column(Integer, ForeignKey("workout_plans.id", ondelete="CASCADE"), nullable=False)
@@ -2018,4 +2028,23 @@ class WorkoutImportMlRequestRecord(Base):
             name="ck_workout_import_ml_status",
         ),
         Index("ix_workout_import_ml_user_created", "app_user_id", "created_at"),
+    )
+
+
+class ExerciseLoadReference(Base):
+    """First accepted positive normalization reference for a physical context."""
+    __tablename__ = "exercise_load_references"
+    id = Column(BigInteger, primary_key=True)
+    owner = Column(BigInteger, ForeignKey("app_users.id", ondelete="CASCADE"), nullable=False)
+    exercise_source = Column(String(32), nullable=False)
+    exercise_id = Column(Integer, nullable=False)
+    physical_key = Column(Text, nullable=False)
+    model_version = Column(String(64), nullable=False)
+    value_kg = Column(Numeric(12, 4), nullable=False)
+    source = Column(String(64), nullable=False)
+    source_set_uuid = Column(UUID(as_uuid=True), nullable=True)
+    observed_at = Column(DateTime(timezone=True), nullable=False)
+    __table_args__ = (
+        UniqueConstraint("owner", "exercise_source", "exercise_id", "physical_key", "model_version", name="uq_exercise_load_reference_context"),
+        CheckConstraint("value_kg > 0", name="ck_exercise_load_reference_positive"),
     )
