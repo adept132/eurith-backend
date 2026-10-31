@@ -1,5 +1,5 @@
 from __future__ import annotations
-from api.services.exercise_tracking.writes import apply_tracking_payload, apply_tracking_update, pending_copy, PROJECTIONS
+from api.services.exercise_tracking.writes import apply_tracking_payload, apply_tracking_update, pending_copy, PROJECTIONS, require_tracking_creation
 
 from uuid import uuid4
 from api.services.analytics.writes import apply_field, apply_set_context, fingerprint, json_value
@@ -21,7 +21,7 @@ from api.services.workout_tombstones import record_child_deletion
 from api.schemas.supersets import CreateSupersetRequest, ReorderWorkoutStructureRequest
 from api.schemas.workouts import WorkoutSessionDetailResponse, AddWorkoutExerciseRequest, AddWorkoutSetResponse, \
     AddWorkoutSetRequest, UpdateWorkoutSetRequest, RepeatWorkoutSetRequest, AutoprogressionResponse
-from api.services.anomaly_stats import review_set, review_workout
+from api.services.anomaly_stats import review_set, review_workout, anomaly_inputs
 from api.services.app_user_service import get_current_app_user
 from api.services.autoprogression import compute_autoprogression
 from api.services.calculate_exercise_recommendation import calculate_exercise_recommendations
@@ -622,6 +622,7 @@ async def update_workout_session_set(
 
     before_analytics = await fingerprint(db, workout.id)
     previous_review = deepcopy(workout_set.anomaly_review)
+    previous_anomaly_inputs = anomaly_inputs(workout_set)
     await apply_tracking_payload(db, workout_set, payload, session_exercise, current_app_user.id)
     if workout_set.performance_snapshot is None:
         apply_set_context(workout_set, payload, session_exercise)
@@ -679,8 +680,7 @@ async def update_workout_session_set(
     for field_name, value in update_data.items():
         setattr(workout_set, field_name, value)
 
-    if ({"weight", "reps", "set_type", "analytics_load_snapshot", "anomaly_review"} & payload.model_fields_set
-            and before_analytics != await fingerprint(db, workout.id)) or "anomaly_confirmed" in payload.model_fields_set:
+    if previous_anomaly_inputs != anomaly_inputs(workout_set) or "anomaly_confirmed" in payload.model_fields_set:
         await review_set(db, workout, session_exercise, workout_set, previous_review=previous_review, confirmed=anomaly_confirmed if 'anomaly_confirmed' in payload.model_fields_set else None)
 
     if before_analytics != await fingerprint(db, workout.id):
@@ -815,6 +815,7 @@ async def repeat_workout_session_set(
     repeated_set.analytics_load_snapshot = deepcopy(source_set.analytics_load_snapshot)
     repeated_set.anomaly_review = deepcopy(source_set.anomaly_review)
     if source_set.performance_snapshot is not None:
+        require_tracking_creation()
         if target_session_exercise.exercise_id != source_session_exercise.exercise_id:
             raise HTTPException(409, {"error": "tracking_context_required"})
         apply_tracking_update(repeated_set, pending_copy(source_set.performance_snapshot), 0)

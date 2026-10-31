@@ -15,10 +15,38 @@ class TrackingWriteConflict(HTTPException):
         super().__init__(409, {'error': code})
 
 
+def validate_assignment_identity(row, snapshot):
+    previous = (row.performance_snapshot or {}).get('target')
+    incoming = snapshot.target.model_dump(mode='json') if snapshot.target else None
+    if (previous and incoming and previous['assignment_id'] == incoming['assignment_id']
+            and previous != incoming):
+        raise TrackingWriteConflict('tracking_assignment_conflict')
+
+
+def validate_tracking_role(row, payload, snapshot):
+    metric = snapshot.profile.metric if snapshot else (row.performance_snapshot or {}).get('profile', {}).get('metric')
+    if metric not in {'seconds', 'steps'}:
+        return
+    set_type = getattr(row, 'set_type', None) or 'normal'
+    is_max_reps = bool(getattr(row, 'is_max_reps', False))
+    if 'set_type' in payload.model_fields_set and payload.set_type is not None:
+        set_type = payload.set_type
+    if 'is_max_reps' in payload.model_fields_set and payload.is_max_reps is not None:
+        is_max_reps = payload.is_max_reps
+    if set_type == 'drop' or is_max_reps:
+        raise HTTPException(422, {'error': 'tracking_set_type_unsupported'})
+
+
+def require_tracking_creation():
+    if not enabled('P111_TRACKING_ENABLED'):
+        raise TrackingWriteConflict('tracking_disabled')
+
+
 def apply_tracking_update(row, snapshot: TrackingSetSnapshot, expected_revision: int) -> None:
     revision = row.performance_revision or 0
     if expected_revision is None or expected_revision != revision:
         raise TrackingWriteConflict('tracking_revision_conflict')
+    validate_assignment_identity(row, snapshot)
     value = snapshot.model_dump(mode='json')
     result = snapshot.result
     load = result.load
@@ -64,8 +92,9 @@ def pending_copy(value):
 
 
 async def apply_tracking_payload(db, row, payload, exercise, owner_id, *, sync=False):
-    guard_legacy_update(row, payload)
     snapshot = getattr(payload, 'performance_snapshot', None)
+    validate_tracking_role(row, payload, snapshot)
+    guard_legacy_update(row, payload)
     if snapshot is None:
         return
     from api.services.models import GymProfile, GymExerciseSetup
@@ -93,6 +122,7 @@ async def apply_tracking_payload(db, row, payload, exercise, owner_id, *, sync=F
     # Validate revisions before the established analytics writer can mutate projections.
     if payload.expected_performance_revision != (row.performance_revision or 0):
         raise TrackingWriteConflict('tracking_revision_conflict')
+    validate_assignment_identity(row, snapshot)
     if (snapshot.profile.metric == 'reps' and snapshot.result.load and
             snapshot.result.load.mode in {'external_weight', 'bodyweight', 'added_weight', 'assistance_kg'}):
         from api.services.analytics.writes import apply_field, json_value

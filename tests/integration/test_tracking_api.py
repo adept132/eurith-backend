@@ -67,6 +67,8 @@ async def test_replay_repeat_and_capabilities(client, seeded_history, monkeypatc
     monkeypatch.setenv('P111_TRACKING_ENABLED', 'false')
     caps = await client.get('/exercises/tracking-capabilities')
     assert caps.status_code == 200 and caps.json()['write_enabled'] is False
+    denied_repeat = await client.post(f"/workout-session-sets/{row['id']}/repeat", json={})
+    assert denied_repeat.status_code == 409, denied_repeat.text
     assert (await client.post('/sync/workouts', json=body)).status_code == 200
 
 
@@ -81,6 +83,13 @@ async def test_online_create_update_and_rollout_gates(client, seeded_history, mo
     changed = sample()
     changed['result']['goal_met'] = False
     changed['target']['value'] = 40
+    reused_id = await client.patch(f"/workout-session-sets/{row['id']}", json={
+        'performance_snapshot': changed, 'expected_performance_revision': 1})
+    assert reused_id.status_code == 409 and reused_id.json()['detail']['error'] == 'tracking_assignment_conflict'
+    reused_sync = deepcopy(body)
+    reused_sync['exercises'][0]['sets'][0].update(performance_snapshot=changed, expected_performance_revision=1)
+    assert (await client.post('/sync/workouts', json=reused_sync)).status_code == 409
+    changed['target']['assignment_id'] = str(uuid4())
     updated = await client.patch(f"/workout-session-sets/{row['id']}", json={
         'performance_snapshot': changed, 'expected_performance_revision': 1, 'reps': 999})
     assert updated.status_code == 200, updated.text
@@ -129,6 +138,9 @@ async def test_history_draft_roundtrip_keeps_tracking(client, seeded_history):
         exercise.pop('exercise_name', None)
     changed = deepcopy(saved)
     changed['exercises'][0]['sets'][0]['performance_snapshot']['target']['value'] = 45
+    reused_history = await client.patch(f'/workouts/{wid}/history', json=changed)
+    assert reused_history.status_code == 409 and reused_history.json()['detail']['error'] == 'tracking_assignment_conflict'
+    changed['exercises'][0]['sets'][0]['performance_snapshot']['target']['assignment_id'] = str(uuid4())
     corrected = await client.patch(f'/workouts/{wid}/history', json=changed)
     assert corrected.status_code == 200, corrected.text
     refreshed = (await client.get(f'/workouts/history/{wid}/draft')).json()
@@ -159,3 +171,70 @@ async def test_tracking_context_ownership_checked_with_gate_off(client, db, test
     assert denied.status_code == 404, denied.text
     await db.delete(stranger)
     await db.commit()
+
+
+async def test_canonical_only_patch_recalculates_anomalies(client, seeded_history):
+    value = sample()
+    value['profile']['metric'] = value['target']['metric'] = 'reps'
+    value['target']['value'] = value['result']['actual_reps'] = 8
+    body = snapshot(seeded_history.id, sets=[{'client_uuid': str(uuid4()), 'set_number': 1,
+        'performance_snapshot': value, 'expected_performance_revision': 0}])
+    created = await client.post('/sync/workouts', json=body)
+    assert created.status_code == 200, created.text
+    row = created.json()['workout']['exercises'][0]['sets'][0]
+    assert row['is_anomalous'] is False
+    value['result']['load']['weight_kg'] = 701
+    flagged = await client.patch(f"/workout-session-sets/{row['id']}", json={
+        'performance_snapshot': value, 'expected_performance_revision': 1})
+    assert flagged.status_code == 200, flagged.text
+    assert flagged.json()['is_anomalous'] is True
+    assert 'unusual_weight' in flagged.json()['anomaly_review']['reason_codes']
+    value['result']['load']['weight_kg'] = 10
+    corrected = await client.patch(f"/workout-session-sets/{row['id']}", json={
+        'performance_snapshot': value, 'expected_performance_revision': 2})
+    assert corrected.status_code == 200, corrected.text
+    assert corrected.json()['is_anomalous'] is False
+    assert 'unusual_weight' not in corrected.json()['anomaly_review']['reason_codes']
+
+
+@pytest.mark.parametrize('metric', ['seconds', 'steps'])
+@pytest.mark.parametrize('metadata', [{'set_type': 'drop'}, {'is_max_reps': True}])
+async def test_native_combinations_rejected_across_write_paths(client, seeded_history, metric, metadata):
+    from datetime import datetime, timedelta, timezone
+    value = sample()
+    value['profile']['metric'] = value['target']['metric'] = metric
+    body = snapshot(seeded_history.id, sets=[{'client_uuid': str(uuid4()), 'set_number': 1,
+        'performance_snapshot': value, 'expected_performance_revision': 0}])
+    created = await client.post('/sync/workouts', json=body)
+    assert created.status_code == 200, created.text
+    workout = created.json()['workout']
+    exercise = workout['exercises'][0]
+    row = exercise['sets'][0]
+    invalid_create = await client.post(f"/workout-session-exercises/{exercise['id']}/sets", json={
+        'performance_snapshot': value, 'expected_performance_revision': 0, **metadata})
+    assert invalid_create.status_code == 422, invalid_create.text
+    invalid_patch = await client.patch(f"/workout-session-sets/{row['id']}", json=metadata)
+    assert invalid_patch.status_code == 422, invalid_patch.text
+    invalid_sync = deepcopy(body)
+    invalid_sync['exercises'][0]['sets'][0].update(metadata)
+    assert (await client.post('/sync/workouts', json=invalid_sync)).status_code == 422
+    # A legacy snapshot can omit the canonical data while changing only role flags.
+    legacy_sync = deepcopy(invalid_sync)
+    legacy_sync['exercises'][0]['sets'][0].pop('performance_snapshot')
+    assert (await client.post('/sync/workouts', json=legacy_sync)).status_code == 422
+    invalid_sync['client_uuid'] = str(uuid4())
+    invalid_sync['exercises'][0]['client_uuid'] = str(uuid4())
+    invalid_sync['exercises'][0]['sets'][0]['client_uuid'] = str(uuid4())
+    assert (await client.post('/sync/workouts', json=invalid_sync)).status_code == 422
+    body.update(status='finished', finished_at=(datetime.now(timezone.utc) + timedelta(hours=1)).isoformat())
+    finished = await client.post('/sync/workouts', json=body)
+    assert finished.status_code == 200, finished.text
+    draft = (await client.get(f"/workouts/history/{workout['id']}/draft")).json()
+    for item in draft['exercises']:
+        item.pop('exercise_name', None)
+    draft['exercises'][0]['sets'][0].update(metadata)
+    denied = await client.patch(f"/workouts/{workout['id']}/history", json=draft)
+    assert denied.status_code == 422, denied.text
+    draft['exercises'][0]['sets'][0].pop('performance_snapshot')
+    denied_legacy = await client.patch(f"/workouts/{workout['id']}/history", json=draft)
+    assert denied_legacy.status_code == 422, denied_legacy.text

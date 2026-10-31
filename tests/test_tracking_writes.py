@@ -4,6 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from uuid import uuid4
 
 
 def sample():
@@ -63,13 +64,16 @@ def test_supported_p108_context_survives_and_native_metric_does_not_inherit_it()
     from api.services.exercise_tracking.writes import apply_tracking_update
     from api.schemas.exercise_tracking import TrackingSetSnapshot
     value = sample()
+    value['target']['assignment_id'] = str(uuid4())
     value['profile']['metric'] = value['target']['metric'] = 'reps'
     value['result']['actual_reps'] = 30
     row = SimpleNamespace(performance_revision=0, performance_snapshot=None,
                           analytics_load_snapshot={'model': 'barbell', 'input_basis': 'full'})
     apply_tracking_update(row, TrackingSetSnapshot.model_validate(value), 0)
     assert row.analytics_load_snapshot == {'model': 'barbell', 'input_basis': 'full'}
-    apply_tracking_update(row, TrackingSetSnapshot.model_validate(sample()), 1)
+    native = sample()
+    native['target']['assignment_id'] = str(uuid4())
+    apply_tracking_update(row, TrackingSetSnapshot.model_validate(native), 1)
     assert row.analytics_load_snapshot is None
 
 
@@ -84,3 +88,34 @@ def test_body_components_projection_keeps_physical_assistance_separate():
                           analytics_load_snapshot={'schema_version': 1, 'model': 'bodyweight', 'input_basis': 'body_components'})
     apply_tracking_update(row, TrackingSetSnapshot.model_validate(value), 0)
     assert row.weight is None and row.analytics_load_snapshot['assistance_kg'] == 15
+
+
+@pytest.mark.parametrize('field', ['value', 'load'])
+def test_changed_assignment_requires_new_identity_and_is_atomic(field):
+    from api.services.exercise_tracking.writes import apply_tracking_update, TrackingWriteConflict
+    from api.schemas.exercise_tracking import TrackingSetSnapshot
+    row = SimpleNamespace(performance_revision=0, performance_snapshot=None)
+    apply_tracking_update(row, TrackingSetSnapshot.model_validate(sample()), 0)
+    before = deepcopy(vars(row))
+    changed = sample()
+    if field == 'value':
+        changed['target']['value'] = 40
+    else:
+        changed['target']['load']['weight_kg'] = 20
+    with pytest.raises(TrackingWriteConflict, match='tracking_assignment_conflict'):
+        apply_tracking_update(row, TrackingSetSnapshot.model_validate(changed), 1)
+    assert vars(row) == before
+    changed['target']['assignment_id'] = str(uuid4())
+    apply_tracking_update(row, TrackingSetSnapshot.model_validate(changed), 1)
+    assert row.performance_revision == 2
+
+
+def test_result_only_update_keeps_assignment_identity():
+    from api.services.exercise_tracking.writes import apply_tracking_update
+    from api.schemas.exercise_tracking import TrackingSetSnapshot
+    row = SimpleNamespace(performance_revision=0, performance_snapshot=None)
+    apply_tracking_update(row, TrackingSetSnapshot.model_validate(sample()), 0)
+    changed = sample()
+    changed['result']['goal_met'] = False
+    apply_tracking_update(row, TrackingSetSnapshot.model_validate(changed), 1)
+    assert row.performance_snapshot['target']['assignment_id'] == sample()['target']['assignment_id']
