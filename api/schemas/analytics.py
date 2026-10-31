@@ -4,6 +4,7 @@ from typing import Any, Literal
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from api.services.analytics.types import Coverage, Metric, StrengthChange, EffortSummary, ResolvedPeriod
+from api.services.analytics.tracking_records import TrackingRecordPoint
 
 
 class DTO(BaseModel):
@@ -160,7 +161,19 @@ class Exclusion(DTO):
     set_id: int | None = None
 
 
+class TrackingSeries(DTO):
+    metric: Literal['reps', 'seconds', 'steps']
+    points: list[TrackingRecordPoint]
+    coverage: Coverage
+    reasons: tuple[str, ...]
+    tracking_rules_version: Literal['p1-11-records-v1'] = 'p1-11-records-v1'
+    record_frontier: tuple[TrackingRecordPoint, ...] = ()
+    record_events: list[TrackingRecordPoint] = Field(default_factory=list)
+    record_baselines: list[TrackingRecordPoint] = Field(default_factory=list)
+
+
 class ExerciseAnalytics(AnalyticsEnvelope):
+    tracking_series: list[TrackingSeries] = Field(default_factory=list)
     summary: ExerciseSummary
     points: list[ExercisePoint]
     record_baseline: RecordBaseline

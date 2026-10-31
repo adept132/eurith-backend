@@ -134,6 +134,7 @@ def normalize_set(raw: RawSetFact, *, comparison_cache: dict | None = None) -> N
     # P1-11 timed/step and elastic facts never inherit stale scalar projections.
     tracking = raw.performance_snapshot
     if tracking is not None and (tracking['profile']['metric'] != 'reps'
+            or (tracking.get('result', {}).get('load') is None)
             or (tracking.get('result', {}).get('load') or {}).get('mode') in {'band_assistance', 'band_resistance'}):
         weight = tonnage = e1rm_reps = None
         reasons.append('unsupported_tracking_load_or_metric')

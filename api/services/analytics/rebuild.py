@@ -17,6 +17,9 @@ from .policy import RULES_VERSION, FORMULA_ID
 from .repository import load_facts
 from .types import AnalyticsQuery
 from .strength import record_history
+from .tracking import tracking_point
+from .tracking_records import tracking_record_history
+from api.schemas.exercise_tracking import P111_RECORD_RULES_VERSION
 from .snapshots import capture_workout_snapshot
 from .state import read_state, mark_dirty
 from .config import analytics_enabled
@@ -68,7 +71,8 @@ async def rebuild_user(db, user_id: int, *, resume: bool = True,
             return dict(status='busy', rules_version=RULES_VERSION)
         await read_state(db, user_id)
         state = await _locked_state(db, user_id)
-        if state.active_generation is not None and state.active_revision == state.source_revision:
+        if (state.active_generation is not None and state.active_revision == state.source_revision
+                and (state.cursor or {}).get('tracking_rules_version') == P111_RECORD_RULES_VERSION):
             result = _result(state)
             await db.commit()
             return result
@@ -112,7 +116,7 @@ async def rebuild_user(db, user_id: int, *, resume: bool = True,
                 workouts=len(facts.global_workouts), sets=len(facts.graph_sets),
                 missing_snapshots=sum(w['analytics_snapshot'] is None for w in facts.global_workouts),
                 missing_body_mass=sum(not (w['analytics_snapshot'] or {}).get('body_mass') for w in facts.global_workouts),
-                projections=0, events=0)
+                projections=0, events=0, tracking_rules_version=P111_RECORD_RULES_VERSION)
             # Delete only this unpublished generation; a worker lease prevents
             # another worker from publishing or deleting it during this attempt.
             await db.execute(delete(AnalyticsRecordProjection).where(
@@ -121,6 +125,10 @@ async def rebuild_user(db, user_id: int, *, resume: bool = True,
                 AnalyticsRecordProjection.generation == generation))
             for (exercise_id, scope), rows in sorted(groups.items()):
                 payload = jsonable_encoder(record_history(rows))
+                payload['tracking'] = jsonable_encoder(dict(
+                    tracking_rules_version=P111_RECORD_RULES_VERSION,
+                    **tracking_record_history([p for row in rows if (p := tracking_point(row)) is not None],
+                        as_of=facts.as_of, orders=facts.band_orders)))
                 payload.update(rules_version=RULES_VERSION, formula_id=FORMULA_ID,
                                data_revision=revision, gym_scope=scope)
                 await db.execute(insert(AnalyticsRecordProjection).values(

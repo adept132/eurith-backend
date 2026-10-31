@@ -7,6 +7,7 @@ from typing import Any, TypedDict
 
 @dataclass(frozen=True)
 class RawSetFact:
+    set_uuid: str | None = field(default=None, kw_only=True)
     performance_snapshot: dict[str, Any] | None = field(default=None, kw_only=True)
     parent_set_id: int | None = field(default=None, kw_only=True)
     workout_id: int
@@ -142,6 +143,7 @@ class MuscleProgress:
 
 @dataclass(frozen=True)
 class AnalyticsFacts:
+    band_orders: dict = field(default_factory=dict, kw_only=True)
     period: ResolvedPeriod | None
     window_sets: list[RawSetFact]
     reference_sets: list[RawSetFact]

@@ -17,6 +17,7 @@ from .muscles import muscle_progress
 from .context import body_changes, select_boundary_measurement, adherence_summary
 from .policy import eligible
 from .load import load_basis
+from .tracking import tracking_series
 
 
 def _gym_scope(gym_id):
@@ -134,6 +135,8 @@ def _exercise(facts, query, exercise_id):
     if reason:
         excluded.append(Exclusion(reason=reason, exercise_id=exercise_id))
     return ExerciseAnalytics(**_envelope(facts, query, exercise_id), points=points,
+        tracking_series=tracking_series(rows, graph_rows, as_of=facts.as_of or datetime.now(timezone.utc),
+            orders=facts.band_orders, record_rows=record_rows, record_as_of=facts.preview_start),
         summary=ExerciseSummary(best_e1rm=Metric(max(valid) if valid else None, None if valid else 'no_data', best_coverage),
             strength=change, strength_reason=reason, volume=volume, intensity=intensity, effort=effort),
         record_baseline=baseline, record_events=[e for e in events if e['set_id'] in visible_ids],

@@ -4,14 +4,15 @@ All set channels contain NormalizedSetFact (a RawSetFact subclass). Consumers us
 its e1rm_reps and normalized loads, and must not apply load conversion again.
 Sidecars retain owner-wide history for calendar chains and period comparisons.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta, timezone
 from decimal import Decimal
+from uuid import UUID
 from zoneinfo import ZoneInfo
 from sqlalchemy import select, or_, and_, literal, null, union_all
 from api.services.models import (AppUserProfile, AnalyticsState, WorkoutSession,
     WorkoutSessionExercise, WorkoutSessionSet, TrainingBlock, UserCalendarDay,
-    UserAnthropometry, BodyMeasurement, Exercise)
+    UserAnthropometry, BodyMeasurement, Exercise, BandSet, BandSetOrderVersion)
 from api.services.muscle_keys import to_system_key
 from .types import AnalyticsQuery, AnalyticsFacts, RawSetFact
 from .periods import resolve_period
@@ -56,6 +57,7 @@ class _HistorySnapshot:
     block_membership: dict
     catalog: list[dict]
     as_of: datetime
+    band_orders: dict = field(default_factory=dict)
 
 
 async def _load_history(db, user_id, query, exercise_ids):
@@ -128,6 +130,7 @@ async def _load_history(db, user_id, query, exercise_ids):
             gym_label=saved_load.get('gym_name') or (w['gym_snapshot'] or {}).get('name'),
             setup_id=str(row['setup_id']) if row['setup_id'] is not None else None,
             performance_snapshot=row.get('performance_snapshot'), parent_set_id=row.get('parent_set_id'),
+            set_uuid=row.get('client_uuid'),
             set_type=row['set_type'], is_completed=row['is_completed'], is_anomalous=row['is_anomalous'],
             weight_kg=Decimal(str(row['weight'])) if row['weight'] is not None else None,
             reps=row['reps'], effort_level=row['effort_level'], load_context=context,
@@ -139,10 +142,20 @@ async def _load_history(db, user_id, query, exercise_ids):
         row['main_muscle_group'] = to_system_key(row['main_muscle_group'])
         row['secondary_muscle_groups'] = sorted({key for item in (row['secondary_muscle_groups'] or [])
             if (key := to_system_key(item)) is not None and key != row['main_muscle_group']})
+    # One optional owner-scoped batch, including archived identities. Snapshot
+    # position/color/nominal kg alone is never an authoritative band order.
+    band_orders = {}
+    if any((f.performance_snapshot or {}).get('profile', {}).get('load_family') in {'bodyweight', 'band_resistance'}
+            and any((load or {}).get('band') for load in (
+                ((f.performance_snapshot or {}).get('target') or {}).get('load'),
+                ((f.performance_snapshot or {}).get('result') or {}).get('load'))) for f in facts):
+        versions = await _rows(db, select(BandSetOrderVersion.__table__).join(BandSet,
+            BandSetOrderVersion.set_id == BandSet.id).where(BandSet.app_user_id == user_id))
+        band_orders = {(v['set_id'], v['order_revision']): tuple(UUID(str(b)) for b in v['band_ids']) for v in versions}
     return _HistorySnapshot(user_id, query.gym_id,
         frozenset(exercise_ids) if exercise_ids is not None else None,
         query.preview_workout_id, header, blocks, workouts, calendar, facts,
-        block_membership, catalog, now)
+        block_membership, catalog, now, band_orders)
 
 
 async def _project_facts(db, history, query, *, allow_unresolved_period=False):
@@ -236,7 +249,8 @@ async def _project_facts(db, history, query, *, allow_unresolved_period=False):
     return AnalyticsFacts(period=period, window_sets=window, reference_sets=reference, record_sets=records,
         calendar=calendar, measurements=measurements, blocks=blocks, source_revision=revision,
         catalog_mappings=catalog, global_workouts=workouts, timezone=zone_name,
-        as_of=now, preview_start=preview["started_at"] if preview else None, graph_sets=facts)
+        as_of=now, preview_start=preview["started_at"] if preview else None, graph_sets=facts,
+        band_orders=history.band_orders)
 
 
 async def load_facts(db, user_id: int, query: AnalyticsQuery, *,
