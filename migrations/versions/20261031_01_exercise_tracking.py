@@ -23,7 +23,7 @@ def upgrade():
     op.add_column("gym_profiles", sa.Column("equipment_counts", JSONB(), nullable=False, server_default="{}"))
     op.add_column("workout_session_sets", sa.Column("performance_revision", sa.BigInteger(), nullable=False, server_default="0"))
     op.create_check_constraint("ck_tracking_revision", "workout_session_sets", "performance_revision >= 0")
-    op.create_check_constraint("ck_tracking_schema", "workout_session_sets", "performance_snapshot IS NULL OR (jsonb_typeof(performance_snapshot) = 'object' AND performance_snapshot->'schema_version' = '1'::jsonb)")
+    op.create_check_constraint("ck_tracking_schema", "workout_session_sets", "performance_snapshot IS NULL OR (jsonb_typeof(performance_snapshot) = 'object' AND COALESCE(performance_snapshot->'schema_version' = '1'::jsonb, false))")
     # Existing FK indexes cover set -> session exercise -> dated session reads.
     op.execute("""CREATE TABLE exercise_load_references (
         id BIGSERIAL PRIMARY KEY, owner BIGINT NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,

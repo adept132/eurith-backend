@@ -867,7 +867,7 @@ class WorkoutSessionSet(Base):
 
     __table_args__ = (
         CheckConstraint("performance_revision >= 0", name="ck_tracking_revision"),
-        CheckConstraint("performance_snapshot IS NULL OR (jsonb_typeof(performance_snapshot) = 'object' AND performance_snapshot->'schema_version' = '1'::jsonb)", name="ck_tracking_schema"),
+        CheckConstraint("performance_snapshot IS NULL OR (jsonb_typeof(performance_snapshot) = 'object' AND COALESCE(performance_snapshot->'schema_version' = '1'::jsonb, false))", name="ck_tracking_schema"),
         CheckConstraint("set_number > 0", name="ck_workout_session_sets_set_number_positive"),
         CheckConstraint("set_type IN ('normal', 'warmup', 'drop')", name="ck_workout_session_sets_set_type"),
     )
