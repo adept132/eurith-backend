@@ -221,6 +221,11 @@ def test_non_null_setup_with_empty_weight_basis_is_invalid():
     assert context is None
 
 
+def test_fractional_plate_inventory_keeps_exact_maximum():
+    from api.services.load_context import reachable_plate_weights
+    assert reachable_plate_weights([{'weight':0.7,'count':3,'unit':'kg'}]) == (0,0.7,1.4,2.1)
+
+
 def test_plate_snapshot_rejects_mutation_and_remains_json_serializable():
     import json
 

@@ -113,21 +113,22 @@ def _gym_step(gym: Any, mode: LoadMode) -> tuple[float, str] | None:
 
 def reachable_plate_weights(plates, loading_sides=1) -> tuple[float, ...]:
     """Adapt P1-09's physical plate solver, retaining the empty sled value."""
-    from api.services.progression.rounding import round_for_load_context
+    from api.services.progression.rounding import round_for_load_context_decimal, _kg
     if loading_sides not in (1, 2):
         return ()
     context = EffectiveLoadContext(None, None, None, 'plate_loaded', 1, 'kg',
                                    loading_sides, 'plates_only', None, tuple(plates))
-    maximum = sum(float(p['weight']) * p['count'] * (0.45359237 if p.get('unit') == 'lb' else 1)
-                  for p in plates if _positive_number(p.get('weight')) and type(p.get('count')) is int and p['count'] >= 0)
-    result = {0.0}
+    maximum = sum((_kg(p.get('weight'), p.get('unit', 'kg')) * p['count']
+                   for p in plates if _kg(p.get('weight'), p.get('unit', 'kg')) is not None
+                   and type(p.get('count')) is int and p['count'] >= 0), Decimal(0))
+    result = {Decimal(0)}
     while maximum > 0:
-        weight = round_for_load_context(maximum, context, True)
+        weight = round_for_load_context_decimal(maximum, context, True)
         if weight is None or weight in result:
             break
         result.add(weight)
-        maximum = weight - 0.00000001
-    return tuple(sorted(result))
+        maximum = weight.next_minus()
+    return tuple(float(value) for value in sorted(result))
 
 
 def resolve_load_context(

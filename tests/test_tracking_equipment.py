@@ -56,6 +56,8 @@ def test_shared_equipment_fixtures():
     from pathlib import Path
     for case in json.loads((Path(__file__).parent/'fixtures/p111_equipment_golden.json').read_text()):
         assert tracking_eligibility(case['profile'], case['gym'], [], []).allowed == case['allowed']
+        if 'loads' in case:
+            assert [load.weight_kg for load in available_loads(case['profile'], case['context'])] == case['loads']
 
 def test_machine_category_needs_available_setup_and_band_needs_physical_member():
     assert not tracking_eligibility(profile(['block_machine']), {'equipment':['block_machine'],'id':'gym'}, [], []).allowed

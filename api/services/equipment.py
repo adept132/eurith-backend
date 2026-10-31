@@ -21,6 +21,7 @@ KETTLEBELL = "kettlebell"
 BAND = "band"
 
 CANONICAL = {
+    "plate", "ab_roller", "box", "exercise_ball",
     "assisted_machine", "sled", "sled_harness", "wall",
     BARBELL,
     DUMBBELL,

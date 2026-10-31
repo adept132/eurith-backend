@@ -160,5 +160,182 @@
       }
     },
     "allowed": false
+  },
+  {
+    "profile": {
+      "allowed_modes": [
+        "external_weight"
+      ],
+      "weight_basis": "total",
+      "equipment_requirements": [
+        "plate"
+      ]
+    },
+    "gym": {
+      "equipment": [
+        "plate"
+      ]
+    },
+    "allowed": true
+  },
+  {
+    "profile": {
+      "allowed_modes": [
+        "external_weight"
+      ],
+      "weight_basis": "total",
+      "equipment_requirements": [
+        "ab_roller"
+      ]
+    },
+    "gym": {
+      "equipment": [
+        "ab_roller"
+      ]
+    },
+    "allowed": true
+  },
+  {
+    "profile": {
+      "allowed_modes": [
+        "external_weight"
+      ],
+      "weight_basis": "total",
+      "equipment_requirements": [
+        "box"
+      ]
+    },
+    "gym": {
+      "equipment": [
+        "box"
+      ]
+    },
+    "allowed": true
+  },
+  {
+    "profile": {
+      "allowed_modes": [
+        "external_weight"
+      ],
+      "weight_basis": "total",
+      "equipment_requirements": [
+        "exercise_ball"
+      ]
+    },
+    "gym": {
+      "equipment": [
+        "exercise_ball"
+      ]
+    },
+    "allowed": true
+  },
+  {
+    "name": "three_fractional_plates",
+    "profile": {
+      "allowed_modes": [
+        "external_weight"
+      ],
+      "weight_basis": "plates_only",
+      "equipment_requirements": [
+        "sled"
+      ]
+    },
+    "gym": {
+      "equipment": [
+        "sled"
+      ]
+    },
+    "allowed": true,
+    "context": {
+      "discs": [
+        {
+          "weight": 0.7,
+          "count": 3,
+          "unit": "kg"
+        }
+      ]
+    },
+    "loads": [
+      0,
+      0.7,
+      1.4,
+      2.1
+    ]
+  },
+  {
+    "name": "mixed_fractional_and_pounds",
+    "profile": {
+      "allowed_modes": [
+        "external_weight"
+      ],
+      "weight_basis": "plates_only",
+      "equipment_requirements": [
+        "sled"
+      ]
+    },
+    "gym": {
+      "equipment": [
+        "sled"
+      ]
+    },
+    "allowed": true,
+    "context": {
+      "discs": [
+        {
+          "weight": 0.7,
+          "count": 3,
+          "unit": "kg"
+        },
+        {
+          "weight": 1,
+          "count": 1,
+          "unit": "lb"
+        }
+      ]
+    },
+    "loads": [
+      0,
+      0.45359237,
+      0.7,
+      1.15359237,
+      1.4,
+      1.85359237,
+      2.1,
+      2.55359237
+    ]
+  },
+  {
+    "name": "paired_fractional_plates",
+    "profile": {
+      "allowed_modes": [
+        "external_weight"
+      ],
+      "weight_basis": "plates_only",
+      "equipment_requirements": [
+        "sled"
+      ]
+    },
+    "gym": {
+      "equipment": [
+        "sled"
+      ]
+    },
+    "allowed": true,
+    "context": {
+      "loading_sides": 2,
+      "discs": [
+        {
+          "weight": 0.7,
+          "count": 6,
+          "unit": "kg"
+        }
+      ]
+    },
+    "loads": [
+      0,
+      1.4,
+      2.8,
+      4.2
+    ]
   }
 ]

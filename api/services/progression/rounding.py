@@ -35,6 +35,13 @@ def _kg(value: object, unit: str) -> Decimal | None:
 def round_for_load_context(
     target_kg: float, context: EffectiveLoadContext, round_down: bool
 ) -> float | None:
+    result = round_for_load_context_decimal(target_kg, context, round_down)
+    return float(result) if result is not None else None
+
+
+def round_for_load_context_decimal(
+    target_kg: float | Decimal, context: EffectiveLoadContext, round_down: bool
+) -> Decimal | None:
     """Return a physically reachable recorded kg value for this machine setup.
 
     Plate counts are inventory counts, so two-sided loading consumes a pair.
@@ -51,7 +58,7 @@ def round_for_load_context(
             return None
         multiple = target / step
         index = int(multiple.to_integral_value(rounding=ROUND_FLOOR if round_down else ROUND_HALF_UP))
-        return float(step * index) if index > 0 else None
+        return step * index if index > 0 else None
 
     if context.mode != "plate_loaded" or context.weight_basis not in (
         "plates_only", "including_start_weight"
@@ -92,8 +99,8 @@ def round_for_load_context(
         return None
     if round_down:
         candidates = [value for value in candidates if value <= target]
-        return float(max(candidates)) if candidates else None
-    return float(min(candidates, key=lambda value: (abs(value - target), value)))
+        return max(candidates) if candidates else None
+    return min(candidates, key=lambda value: (abs(value - target), value))
 
 
 def _resolve_step(category: str, unit: str, steps: Optional[dict]):
