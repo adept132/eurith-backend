@@ -45,6 +45,7 @@ class TrainingVolumeTables:
         MuscleGroups.ADDUCTORS: 0,
         MuscleGroups.ABDUCTORS: 0,
         MuscleGroups.CALVES: 4,
+        MuscleGroups.FOREARMS: 0,
         MuscleGroups.ABS: 4,
     }
 
@@ -64,6 +65,7 @@ class TrainingVolumeTables:
         MuscleGroups.ADDUCTORS: 2,
         MuscleGroups.ABDUCTORS: 2,
         MuscleGroups.CALVES: 5,
+        MuscleGroups.FOREARMS: 0,
         MuscleGroups.ABS: 5,
     }
 
@@ -83,6 +85,7 @@ class TrainingVolumeTables:
         MuscleGroups.ADDUCTORS: 3,
         MuscleGroups.ABDUCTORS: 3,
         MuscleGroups.CALVES: 7,
+        MuscleGroups.FOREARMS: 0,
         MuscleGroups.ABS: 6,
     }
 
@@ -122,12 +125,12 @@ class TrainingVolumeTables:
             MuscleGroups.CHEST, MuscleGroups.LATISSIMUS, MuscleGroups.MIDDLE_BACK,
             MuscleGroups.QUADS, MuscleGroups.HAMSTRINGS, MuscleGroups.GLUTES,
             MuscleGroups.LATERAL_DELT, MuscleGroups.BICEPS, MuscleGroups.TRICEPS,
-            MuscleGroups.ABS, MuscleGroups.CALVES,
+            MuscleGroups.ABS, MuscleGroups.CALVES, MuscleGroups.FOREARMS,
         ],
         "upper": [
             MuscleGroups.CHEST, MuscleGroups.ANTERIOR_DELT, MuscleGroups.LATERAL_DELT,
             MuscleGroups.POSTERIOR_DELT, MuscleGroups.LATISSIMUS, MuscleGroups.MIDDLE_BACK,
-            MuscleGroups.TRAPS, MuscleGroups.BICEPS, MuscleGroups.TRICEPS, MuscleGroups.ABS,
+            MuscleGroups.TRAPS, MuscleGroups.BICEPS, MuscleGroups.TRICEPS, MuscleGroups.ABS, MuscleGroups.FOREARMS,
         ],
         "lower": [
             MuscleGroups.QUADS, MuscleGroups.HAMSTRINGS, MuscleGroups.GLUTES,
@@ -138,7 +141,7 @@ class TrainingVolumeTables:
         ],
         "pull": [
             MuscleGroups.LATISSIMUS, MuscleGroups.MIDDLE_BACK, MuscleGroups.TRAPS,
-            MuscleGroups.POSTERIOR_DELT, MuscleGroups.BICEPS,
+            MuscleGroups.POSTERIOR_DELT, MuscleGroups.BICEPS, MuscleGroups.FOREARMS,
         ],
         "legs": [
             MuscleGroups.QUADS, MuscleGroups.HAMSTRINGS, MuscleGroups.GLUTES,
@@ -158,7 +161,7 @@ class TrainingVolumeTables:
 
     SMALL_MUSCLES = {
         MuscleGroups.ANTERIOR_DELT, MuscleGroups.LATERAL_DELT, MuscleGroups.POSTERIOR_DELT,
-        MuscleGroups.TRAPS, MuscleGroups.BICEPS, MuscleGroups.TRICEPS,
+        MuscleGroups.TRAPS, MuscleGroups.BICEPS, MuscleGroups.TRICEPS, MuscleGroups.FOREARMS,
         MuscleGroups.ADDUCTORS, MuscleGroups.ABDUCTORS, MuscleGroups.CALVES, MuscleGroups.ABS,
     }
 

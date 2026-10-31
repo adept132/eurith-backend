@@ -1,0 +1,754 @@
+[
+  {
+    "catalog_key": "pushup",
+    "name": "Отжимания",
+    "aliases": [
+      "Push-up",
+      "Pushups"
+    ],
+    "coverage_positions": [
+      "pushup"
+    ],
+    "profile": {
+      "schema_version": 1,
+      "metric": "reps",
+      "load_family": "bodyweight",
+      "allowed_modes": [
+        "bodyweight",
+        "added_weight"
+      ],
+      "weight_basis": "body_components",
+      "implement_count": null,
+      "execution_kind": "dynamic",
+      "pattern_variant": null,
+      "equipment_requirements": [
+        "bodyweight"
+      ],
+      "regional_profile": {
+        "known": false,
+        "regions": {},
+        "source": "unverified",
+        "revision": 1
+      },
+      "source": "p111_verified_catalog",
+      "revision": 1
+    },
+    "action": "push",
+    "vector": "horizontal",
+    "laterality": "bilateral",
+    "main_muscle": "Грудь",
+    "secondary_muscles": [
+      "Трицепс",
+      "Передняя дельта"
+    ],
+    "fatigue_tier": 2,
+    "systemic_cost": 0.45,
+    "axial": false,
+    "superset_policy": "standard",
+    "media_family_key": null
+  },
+  {
+    "catalog_key": "pullup",
+    "name": "Подтягивания",
+    "aliases": [
+      "Pull-up",
+      "Pullups",
+      "Подтягивания с резинкой"
+    ],
+    "coverage_positions": [
+      "pullup",
+      "band_assisted_pullup"
+    ],
+    "profile": {
+      "schema_version": 1,
+      "metric": "reps",
+      "load_family": "bodyweight",
+      "allowed_modes": [
+        "bodyweight",
+        "added_weight",
+        "band_assistance"
+      ],
+      "weight_basis": "body_components",
+      "implement_count": null,
+      "execution_kind": "dynamic",
+      "pattern_variant": null,
+      "equipment_requirements": [
+        "pullup_bar"
+      ],
+      "regional_profile": {
+        "known": false,
+        "regions": {},
+        "source": "unverified",
+        "revision": 1
+      },
+      "source": "p111_verified_catalog",
+      "revision": 1
+    },
+    "action": "pull",
+    "vector": "vertical",
+    "laterality": "bilateral",
+    "main_muscle": "Широчайшие",
+    "secondary_muscles": [
+      "Бицепс",
+      "Средняя часть спины",
+      "Предплечья"
+    ],
+    "fatigue_tier": 2,
+    "systemic_cost": 0.5,
+    "axial": false,
+    "superset_policy": "standard",
+    "media_family_key": null
+  },
+  {
+    "catalog_key": "chinup",
+    "name": "Подтягивания обратным хватом",
+    "aliases": [
+      "Chin-up",
+      "Chinups"
+    ],
+    "coverage_positions": [
+      "chinup"
+    ],
+    "profile": {
+      "schema_version": 1,
+      "metric": "reps",
+      "load_family": "bodyweight",
+      "allowed_modes": [
+        "bodyweight",
+        "added_weight"
+      ],
+      "weight_basis": "body_components",
+      "implement_count": null,
+      "execution_kind": "dynamic",
+      "pattern_variant": null,
+      "equipment_requirements": [
+        "pullup_bar"
+      ],
+      "regional_profile": {
+        "known": false,
+        "regions": {},
+        "source": "unverified",
+        "revision": 1
+      },
+      "source": "p111_verified_catalog",
+      "revision": 1
+    },
+    "action": "pull",
+    "vector": "vertical",
+    "laterality": "bilateral",
+    "main_muscle": "Широчайшие",
+    "secondary_muscles": [
+      "Бицепс",
+      "Предплечья"
+    ],
+    "fatigue_tier": 2,
+    "systemic_cost": 0.5,
+    "axial": false,
+    "superset_policy": "standard",
+    "media_family_key": null
+  },
+  {
+    "catalog_key": "dip",
+    "name": "Отжимания на брусьях",
+    "aliases": [
+      "Брусья",
+      "Dips"
+    ],
+    "coverage_positions": [
+      "dip"
+    ],
+    "profile": {
+      "schema_version": 1,
+      "metric": "reps",
+      "load_family": "bodyweight",
+      "allowed_modes": [
+        "bodyweight",
+        "added_weight"
+      ],
+      "weight_basis": "body_components",
+      "implement_count": null,
+      "execution_kind": "dynamic",
+      "pattern_variant": null,
+      "equipment_requirements": [
+        "dip_bars"
+      ],
+      "regional_profile": {
+        "known": false,
+        "regions": {},
+        "source": "unverified",
+        "revision": 1
+      },
+      "source": "p111_verified_catalog",
+      "revision": 1
+    },
+    "action": "push",
+    "vector": "vertical",
+    "laterality": "bilateral",
+    "main_muscle": "Грудь",
+    "secondary_muscles": [
+      "Трицепс",
+      "Передняя дельта"
+    ],
+    "fatigue_tier": 2,
+    "systemic_cost": 0.5,
+    "axial": false,
+    "superset_policy": "standard",
+    "media_family_key": null
+  },
+  {
+    "catalog_key": "hanging_leg_raise",
+    "name": "Подъём ног в висе",
+    "aliases": [
+      "Подъем ног в висе",
+      "Hanging Leg Raise"
+    ],
+    "coverage_positions": [
+      "hanging_leg_raise"
+    ],
+    "profile": {
+      "schema_version": 1,
+      "metric": "reps",
+      "load_family": "bodyweight",
+      "allowed_modes": [
+        "bodyweight",
+        "added_weight"
+      ],
+      "weight_basis": "body_components",
+      "implement_count": null,
+      "execution_kind": "dynamic",
+      "pattern_variant": null,
+      "equipment_requirements": [
+        "pullup_bar"
+      ],
+      "regional_profile": {
+        "known": false,
+        "regions": {},
+        "source": "unverified",
+        "revision": 1
+      },
+      "source": "p111_verified_catalog",
+      "revision": 1
+    },
+    "action": "core",
+    "vector": "unknown",
+    "laterality": "bilateral",
+    "main_muscle": "Пресс",
+    "secondary_muscles": [
+      "Предплечья"
+    ],
+    "fatigue_tier": 3,
+    "systemic_cost": 0.3,
+    "axial": false,
+    "superset_policy": "standard",
+    "media_family_key": null
+  },
+  {
+    "catalog_key": "assisted_pullup",
+    "name": "Подтягивания в гравитроне",
+    "aliases": [
+      "Assisted Pull-up"
+    ],
+    "coverage_positions": [
+      "assisted_pullup"
+    ],
+    "profile": {
+      "schema_version": 1,
+      "metric": "reps",
+      "load_family": "bodyweight",
+      "allowed_modes": [
+        "assistance_kg"
+      ],
+      "weight_basis": "body_components",
+      "implement_count": null,
+      "execution_kind": "dynamic",
+      "pattern_variant": null,
+      "equipment_requirements": [
+        "assisted_machine"
+      ],
+      "regional_profile": {
+        "known": false,
+        "regions": {},
+        "source": "unverified",
+        "revision": 1
+      },
+      "source": "p111_verified_catalog",
+      "revision": 1
+    },
+    "action": "pull",
+    "vector": "vertical",
+    "laterality": "bilateral",
+    "main_muscle": "Широчайшие",
+    "secondary_muscles": [
+      "Бицепс",
+      "Средняя часть спины"
+    ],
+    "fatigue_tier": 2,
+    "systemic_cost": 0.4,
+    "axial": false,
+    "superset_policy": "standard",
+    "media_family_key": null
+  },
+  {
+    "catalog_key": "assisted_dip",
+    "name": "Отжимания в гравитроне",
+    "aliases": [
+      "Брусья в гравитроне",
+      "Assisted Dips"
+    ],
+    "coverage_positions": [
+      "assisted_dip"
+    ],
+    "profile": {
+      "schema_version": 1,
+      "metric": "reps",
+      "load_family": "bodyweight",
+      "allowed_modes": [
+        "assistance_kg"
+      ],
+      "weight_basis": "body_components",
+      "implement_count": null,
+      "execution_kind": "dynamic",
+      "pattern_variant": null,
+      "equipment_requirements": [
+        "assisted_machine"
+      ],
+      "regional_profile": {
+        "known": false,
+        "regions": {},
+        "source": "unverified",
+        "revision": 1
+      },
+      "source": "p111_verified_catalog",
+      "revision": 1
+    },
+    "action": "push",
+    "vector": "vertical",
+    "laterality": "bilateral",
+    "main_muscle": "Грудь",
+    "secondary_muscles": [
+      "Трицепс",
+      "Передняя дельта"
+    ],
+    "fatigue_tier": 2,
+    "systemic_cost": 0.4,
+    "axial": false,
+    "superset_policy": "standard",
+    "media_family_key": null
+  },
+  {
+    "catalog_key": "forearm_plank",
+    "name": "Планка на предплечьях",
+    "aliases": [
+      "Forearm Plank"
+    ],
+    "coverage_positions": [
+      "forearm_plank"
+    ],
+    "profile": {
+      "schema_version": 1,
+      "metric": "seconds",
+      "load_family": "bodyweight",
+      "allowed_modes": [
+        "bodyweight"
+      ],
+      "weight_basis": "none",
+      "implement_count": null,
+      "execution_kind": "static",
+      "pattern_variant": "anti_extension",
+      "equipment_requirements": [
+        "bodyweight"
+      ],
+      "regional_profile": {
+        "known": false,
+        "regions": {},
+        "source": "unverified",
+        "revision": 1
+      },
+      "source": "p111_verified_catalog",
+      "revision": 1
+    },
+    "action": "core",
+    "vector": "not_applicable",
+    "laterality": "bilateral",
+    "main_muscle": "Пресс",
+    "secondary_muscles": [
+      "Передняя дельта"
+    ],
+    "fatigue_tier": 3,
+    "systemic_cost": 0.25,
+    "axial": false,
+    "superset_policy": "standard",
+    "media_family_key": null
+  },
+  {
+    "catalog_key": "side_plank",
+    "name": "Боковая планка",
+    "aliases": [
+      "Side Plank"
+    ],
+    "coverage_positions": [
+      "side_plank"
+    ],
+    "profile": {
+      "schema_version": 1,
+      "metric": "seconds",
+      "load_family": "bodyweight",
+      "allowed_modes": [
+        "bodyweight"
+      ],
+      "weight_basis": "none",
+      "implement_count": null,
+      "execution_kind": "static",
+      "pattern_variant": "anti_lateral_flexion",
+      "equipment_requirements": [
+        "bodyweight"
+      ],
+      "regional_profile": {
+        "known": false,
+        "regions": {},
+        "source": "unverified",
+        "revision": 1
+      },
+      "source": "p111_verified_catalog",
+      "revision": 1
+    },
+    "action": "core",
+    "vector": "not_applicable",
+    "laterality": "unilateral",
+    "main_muscle": "Пресс",
+    "secondary_muscles": [
+      "Средняя дельта",
+      "Ягодицы"
+    ],
+    "fatigue_tier": 3,
+    "systemic_cost": 0.25,
+    "axial": false,
+    "superset_policy": "standard",
+    "media_family_key": null
+  },
+  {
+    "catalog_key": "hang",
+    "name": "Вис на перекладине",
+    "aliases": [
+      "Dead Hang"
+    ],
+    "coverage_positions": [
+      "hang"
+    ],
+    "profile": {
+      "schema_version": 1,
+      "metric": "seconds",
+      "load_family": "bodyweight",
+      "allowed_modes": [
+        "bodyweight",
+        "added_weight"
+      ],
+      "weight_basis": "body_components",
+      "implement_count": null,
+      "execution_kind": "static",
+      "pattern_variant": "hanging",
+      "equipment_requirements": [
+        "pullup_bar"
+      ],
+      "regional_profile": {
+        "known": false,
+        "regions": {},
+        "source": "unverified",
+        "revision": 1
+      },
+      "source": "p111_verified_catalog",
+      "revision": 1
+    },
+    "action": "hold",
+    "vector": "not_applicable",
+    "laterality": "bilateral",
+    "main_muscle": "Предплечья",
+    "secondary_muscles": [
+      "Широчайшие"
+    ],
+    "fatigue_tier": 3,
+    "systemic_cost": 0.2,
+    "axial": false,
+    "superset_policy": "avoid_shared_grip",
+    "media_family_key": null
+  },
+  {
+    "catalog_key": "wall_sit",
+    "name": "Стульчик у стены",
+    "aliases": [
+      "Wall Sit"
+    ],
+    "coverage_positions": [
+      "wall_sit"
+    ],
+    "profile": {
+      "schema_version": 1,
+      "metric": "seconds",
+      "load_family": "bodyweight",
+      "allowed_modes": [
+        "bodyweight"
+      ],
+      "weight_basis": "none",
+      "implement_count": null,
+      "execution_kind": "static",
+      "pattern_variant": "wall_supported",
+      "equipment_requirements": [
+        "wall"
+      ],
+      "regional_profile": {
+        "known": false,
+        "regions": {},
+        "source": "unverified",
+        "revision": 1
+      },
+      "source": "p111_verified_catalog",
+      "revision": 1
+    },
+    "action": "squat",
+    "vector": "not_applicable",
+    "laterality": "bilateral",
+    "main_muscle": "Квадрицепсы",
+    "secondary_muscles": [
+      "Ягодицы"
+    ],
+    "fatigue_tier": 3,
+    "systemic_cost": 0.3,
+    "axial": false,
+    "superset_policy": "standard",
+    "media_family_key": null
+  },
+  {
+    "catalog_key": "farmer_carry",
+    "name": "Прогулка фермера",
+    "aliases": [
+      "Farmer Carry",
+      "Farmer’s Walk"
+    ],
+    "coverage_positions": [
+      "farmer_carry"
+    ],
+    "profile": {
+      "schema_version": 1,
+      "metric": "steps",
+      "load_family": "external",
+      "allowed_modes": [
+        "external_weight"
+      ],
+      "weight_basis": "per_implement",
+      "implement_count": 2,
+      "execution_kind": "dynamic",
+      "pattern_variant": "farmer",
+      "equipment_requirements": [
+        "dumbbell|kettlebell"
+      ],
+      "regional_profile": {
+        "known": false,
+        "regions": {},
+        "source": "unverified",
+        "revision": 1
+      },
+      "source": "p111_verified_catalog",
+      "revision": 1
+    },
+    "action": "carry",
+    "vector": "not_applicable",
+    "laterality": "bilateral",
+    "main_muscle": "Предплечья",
+    "secondary_muscles": [
+      "Трапеция",
+      "Пресс",
+      "Квадрицепсы"
+    ],
+    "fatigue_tier": 2,
+    "systemic_cost": 0.65,
+    "axial": true,
+    "superset_policy": "avoid_shared_grip",
+    "media_family_key": null
+  },
+  {
+    "catalog_key": "suitcase_carry",
+    "name": "Переноска одной рукой",
+    "aliases": [
+      "Suitcase Carry"
+    ],
+    "coverage_positions": [
+      "suitcase_carry"
+    ],
+    "profile": {
+      "schema_version": 1,
+      "metric": "steps",
+      "load_family": "external",
+      "allowed_modes": [
+        "external_weight"
+      ],
+      "weight_basis": "per_implement",
+      "implement_count": 1,
+      "execution_kind": "dynamic",
+      "pattern_variant": "suitcase",
+      "equipment_requirements": [
+        "dumbbell|kettlebell"
+      ],
+      "regional_profile": {
+        "known": false,
+        "regions": {},
+        "source": "unverified",
+        "revision": 1
+      },
+      "source": "p111_verified_catalog",
+      "revision": 1
+    },
+    "action": "carry",
+    "vector": "not_applicable",
+    "laterality": "unilateral",
+    "main_muscle": "Пресс",
+    "secondary_muscles": [
+      "Предплечья",
+      "Трапеция"
+    ],
+    "fatigue_tier": 2,
+    "systemic_cost": 0.5,
+    "axial": true,
+    "superset_policy": "avoid_shared_grip",
+    "media_family_key": null
+  },
+  {
+    "catalog_key": "sled_push",
+    "name": "Толкание саней",
+    "aliases": [
+      "Sled Push"
+    ],
+    "coverage_positions": [
+      "sled_push"
+    ],
+    "profile": {
+      "schema_version": 1,
+      "metric": "steps",
+      "load_family": "external",
+      "allowed_modes": [
+        "external_weight"
+      ],
+      "weight_basis": "plates_only",
+      "implement_count": null,
+      "execution_kind": "dynamic",
+      "pattern_variant": "sled_push",
+      "equipment_requirements": [
+        "sled"
+      ],
+      "regional_profile": {
+        "known": false,
+        "regions": {},
+        "source": "unverified",
+        "revision": 1
+      },
+      "source": "p111_verified_catalog",
+      "revision": 1
+    },
+    "action": "push",
+    "vector": "horizontal",
+    "laterality": "bilateral",
+    "main_muscle": "Квадрицепсы",
+    "secondary_muscles": [
+      "Ягодицы",
+      "Икры",
+      "Передняя дельта"
+    ],
+    "fatigue_tier": 2,
+    "systemic_cost": 0.7,
+    "axial": false,
+    "superset_policy": "standard",
+    "media_family_key": null
+  },
+  {
+    "catalog_key": "sled_drag",
+    "name": "Тяга саней ходьбой",
+    "aliases": [
+      "Walking Sled Drag"
+    ],
+    "coverage_positions": [
+      "sled_drag"
+    ],
+    "profile": {
+      "schema_version": 1,
+      "metric": "steps",
+      "load_family": "external",
+      "allowed_modes": [
+        "external_weight"
+      ],
+      "weight_basis": "plates_only",
+      "implement_count": null,
+      "execution_kind": "dynamic",
+      "pattern_variant": "sled_drag",
+      "equipment_requirements": [
+        "sled",
+        "sled_harness"
+      ],
+      "regional_profile": {
+        "known": false,
+        "regions": {},
+        "source": "unverified",
+        "revision": 1
+      },
+      "source": "p111_verified_catalog",
+      "revision": 1
+    },
+    "action": "pull",
+    "vector": "horizontal",
+    "laterality": "bilateral",
+    "main_muscle": "Квадрицепсы",
+    "secondary_muscles": [
+      "Ягодицы",
+      "Икры"
+    ],
+    "fatigue_tier": 2,
+    "systemic_cost": 0.6,
+    "axial": false,
+    "superset_policy": "standard",
+    "media_family_key": null
+  },
+  {
+    "catalog_key": "band_pull_apart",
+    "name": "Разведение резинки перед собой",
+    "aliases": [
+      "Band Pull Apart"
+    ],
+    "coverage_positions": [
+      "band_pull_apart"
+    ],
+    "profile": {
+      "schema_version": 1,
+      "metric": "reps",
+      "load_family": "band_resistance",
+      "allowed_modes": [
+        "band_resistance"
+      ],
+      "weight_basis": "none",
+      "implement_count": null,
+      "execution_kind": "dynamic",
+      "pattern_variant": null,
+      "equipment_requirements": [
+        "band"
+      ],
+      "regional_profile": {
+        "known": false,
+        "regions": {},
+        "source": "unverified",
+        "revision": 1
+      },
+      "source": "p111_verified_catalog",
+      "revision": 1
+    },
+    "action": "abduction",
+    "vector": "horizontal",
+    "laterality": "bilateral",
+    "main_muscle": "Задняя дельта",
+    "secondary_muscles": [
+      "Средняя часть спины",
+      "Трапеция"
+    ],
+    "fatigue_tier": 3,
+    "systemic_cost": 0.2,
+    "axial": false,
+    "superset_policy": "standard",
+    "media_family_key": null
+  }
+]

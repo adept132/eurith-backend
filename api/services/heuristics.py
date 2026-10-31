@@ -5,7 +5,12 @@ from api.services.exercise_pattern_tags import ExerciseAction, ExerciseVector, E
 
 class HeuristicsEngine:
     @staticmethod
-    def classify_exercise(name: str, main_muscle_group: str) -> dict:
+    def classify_exercise(name: str, main_muscle_group: str, tracking_profile=None) -> dict:
+        from api.services.exercise_catalog_tracking import verified_entry
+        entry = verified_entry(name=name, profile=tracking_profile)
+        if entry:
+            return {"action": ExerciseAction(entry.action), "vector": ExerciseVector(entry.vector),
+                    "laterality": ExerciseLaterality(entry.laterality)}
         name_lower = name.lower()
         muscle_lower = main_muscle_group.lower()
 

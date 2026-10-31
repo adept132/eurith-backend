@@ -84,8 +84,8 @@ JOINT_KEYS = frozenset(
 # верхнюю тренировку. Если action == "unknown", требование по паттерну
 # снимается и решаем по мышце — ошибаемся в сторону осторожности.
 #
-# Мышцы — только реальные system keys (их 16). Ключей lower_back,
-# forearms и neck среди мышц нет, они существуют лишь как суставы.
+# Мышцы используют canonical system keys, включая forearms.
+# lower_back и neck здесь являются суставными областями.
 JOINT_IMPACT: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "shoulder": (
         frozenset({"chest", "front_delts", "side_delts", "rear_delts",
@@ -101,8 +101,8 @@ JOINT_IMPACT: dict[str, tuple[frozenset[str], frozenset[str]]] = {
         frozenset({"push", "pull", "flexion", "extension"}),
     ),
     "wrist": (
-        frozenset({"chest", "biceps", "triceps"}),
-        frozenset({"push", "pull", "carry"}),
+        frozenset({"chest", "biceps", "triceps", "forearms"}),
+        frozenset({"push", "pull", "carry", "hold", "flexion", "extension"}),
     ),
     "knee": (
         frozenset({"quads", "hamstrings", "glutes", "calves"}),

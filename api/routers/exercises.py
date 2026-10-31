@@ -83,6 +83,7 @@ async def list_exercises(
             )
             response_items.append(
                 ExerciseListItemResponse(
+                catalog_key=item.get("catalog_key"), tracking_profile=item.get("tracking_profile"),
                     id=item.get("id"),
                     name=item.get("name"),
                     category=item.get("category") or "base",
@@ -104,6 +105,7 @@ async def list_exercises(
             )
             response_items.append(
                 ExerciseListItemResponse(
+                catalog_key=getattr(item, "catalog_key", None), tracking_profile=getattr(item, "tracking_profile", None),
                     id=item.id,
                     name=item.name,
                     category=item.category,
@@ -159,6 +161,7 @@ async def get_exercise_detail(
     ]
 
     return ExerciseDetailResponse(
+        catalog_key=getattr(exercise, "catalog_key", None), tracking_profile=getattr(exercise, "tracking_profile", None),
         id=exercise.id,
         name=exercise.name,
         category=exercise.category,
@@ -550,6 +553,7 @@ async def search_exercises(
                 request, it.get("image_urls"), it.get("image_approx")
             )
             items.append(ExerciseSearchItem(
+                catalog_key=it.get("catalog_key"), tracking_profile=it.get("tracking_profile"),
                 id=it.get("id"),
                 name=it.get("name"),
                 main_muscle_group=it.get("main_muscle_group") or "unknown",
@@ -569,6 +573,7 @@ async def search_exercises(
                 request, it.image_urls, it.image_approx
             )
             items.append(ExerciseSearchItem(
+                catalog_key=getattr(it, "catalog_key", None), tracking_profile=getattr(it, "tracking_profile", None),
                 id=it.id,
                 name=it.name,
                 main_muscle_group=it.main_muscle_group,

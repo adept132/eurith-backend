@@ -81,6 +81,9 @@ class ExerciseMatcher:
             )
             matches.append({
                 'id': exercise.id,
+                'catalog_key': exercise.catalog_key,
+                'tracking_profile': exercise.tracking_profile,
+                'fatigue_tier': exercise.fatigue_tier,
                 'name': exercise.name,
                 'source': 'user' if exercise.source == 'custom' else 'preset',  # Динамическое определение
                 'similarity': similarity,
@@ -110,17 +113,26 @@ class ExerciseMatcher:
         result = await session.execute(stmt)
         all_exercises = list(result.scalars().all())
 
+        from api.services.exercise_catalog_tracking import load_tracking_catalog
+        catalog_by_key = {e.catalog_key: e for e in load_tracking_catalog()}
         for exercise in all_exercises:
-            normalized_name = ExerciseMatcher._normalize_string(exercise.name)
-
-            if normalized_exercise_name in normalized_name:
-                similarity = 0.9 + (0.1 * len(normalized_exercise_name) / len(normalized_name))
-            else:
-                similarity = ExerciseMatcher._calculate_similarity(normalized_exercise_name, normalized_name)
+            reviewed = catalog_by_key.get(exercise.catalog_key)
+            names = (exercise.name, *reviewed.aliases) if reviewed else (exercise.name,)
+            similarity = 0.0
+            for name in names:
+                normalized_name = ExerciseMatcher._normalize_string(name)
+                if normalized_exercise_name in normalized_name:
+                    score = 0.9 + (0.1 * len(normalized_exercise_name) / len(normalized_name))
+                else:
+                    score = ExerciseMatcher._calculate_similarity(normalized_exercise_name, normalized_name)
+                similarity = max(similarity, score)
 
             if similarity >= min_similarity * 0.6:
                 matches.append({
                     'id': exercise.id,
+                    'catalog_key': exercise.catalog_key,
+                    'tracking_profile': exercise.tracking_profile,
+                    'fatigue_tier': exercise.fatigue_tier,
                     'name': exercise.name,
                     'source': 'user' if exercise.source == 'custom' else 'preset',
                     'similarity': similarity,

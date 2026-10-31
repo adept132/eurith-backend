@@ -15,8 +15,11 @@ FIELDS = (("exercises", "tracking_profile"), ("user_exercises", "tracking_profil
           ("workout_session_sets", "performance_snapshot"))
 
 def upgrade():
-    op.execute("ALTER TYPE exercise_action_enum ADD VALUE IF NOT EXISTS 'hold'")
-    op.execute("ALTER TYPE exercise_vector_enum ADD VALUE IF NOT EXISTS 'not_applicable'")
+    with op.get_context().autocommit_block():
+        op.execute("ALTER TYPE exercise_action_enum ADD VALUE IF NOT EXISTS 'hold'")
+        op.execute("ALTER TYPE exercise_vector_enum ADD VALUE IF NOT EXISTS 'not_applicable'")
+    op.add_column("exercises", sa.Column("catalog_key", sa.String(100), nullable=True))
+    op.create_unique_constraint("uq_exercises_catalog_key", "exercises", ["catalog_key"])
     for table, field in FIELDS:
         op.add_column(table, sa.Column(field, JSONB(none_as_null=True), nullable=True))
     op.add_column("gym_profiles", sa.Column("implements", JSONB(), nullable=False, server_default="[]"))
@@ -42,6 +45,8 @@ def downgrade():
     for table in ("exercise_load_references", "gym_profiles"):
         if op.get_bind().execute(sa.text(f'SELECT EXISTS (SELECT 1 FROM {table})')).scalar():
             raise RuntimeError("Downgrade requires empty development schema")
+    op.drop_constraint("uq_exercises_catalog_key", "exercises")
+    op.drop_column("exercises", "catalog_key")
     op.drop_table("exercise_load_references")
     op.drop_constraint("ck_tracking_schema", "workout_session_sets")
     op.drop_constraint("ck_tracking_revision", "workout_session_sets")

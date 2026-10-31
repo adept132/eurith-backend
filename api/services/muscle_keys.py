@@ -1,5 +1,6 @@
 """RU <-> EN system-key muscle translation.
 
+Forearms use the same canonical bridge as every other target muscle.
 `Exercise.main_muscle_group` is Russian; volume budgets / VolumeService use EN
 system keys. This module is the single bridge between the two spaces, built by
 inverting the canonical MUSCLE_TRANSLATION_MAP.

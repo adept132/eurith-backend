@@ -1,5 +1,5 @@
 from __future__ import annotations
-from api.schemas.exercise_tracking import TrackingSetSnapshot
+from api.schemas.exercise_tracking import TrackingSetSnapshot, TrackingProfile
 from datetime import datetime, date
 from typing import Optional, List, Literal
 
@@ -10,6 +10,8 @@ from api.schemas.warmups import WarmupGroupSnapshot, WarmupRowSnapshot
 
 
 class ExerciseListItemResponse(BaseModel):
+    catalog_key: str | None = None
+    tracking_profile: TrackingProfile | None = None
     id: int
     name: str
     category: str
@@ -27,6 +29,8 @@ class ExerciseListItemResponse(BaseModel):
 
 
 class ExerciseDetailResponse(BaseModel):
+    catalog_key: str | None = None
+    tracking_profile: TrackingProfile | None = None
     id: int
     name: str
     category: str
@@ -137,6 +141,8 @@ class ExercisePersonalAlias(BaseModel):
 
 
 class ExerciseSearchItem(BaseModel):
+    catalog_key: str | None = None
+    tracking_profile: TrackingProfile | None = None
     id: int
     name: str
     main_muscle_group: str

@@ -18,7 +18,9 @@ async def run_auto_tagger():
 
         # 2. Прогоняем через эвристику
         for ex in exercises:
-            tags = HeuristicsEngine.classify_exercise(ex.name, ex.main_muscle_group)
+            if (ex.tracking_profile or {}).get("source") == "p111_verified_catalog":
+                continue  # Reviewed revisions are never rewritten by bulk heuristics.
+            tags = HeuristicsEngine.classify_exercise(ex.name, ex.main_muscle_group, tracking_profile=ex.tracking_profile)
 
             ex.action = tags["action"]
             ex.vector = tags["vector"]

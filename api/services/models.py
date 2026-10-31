@@ -486,6 +486,7 @@ class ExerciseEquipmentPreference(Base):
 
 class Exercise(Base):
     __tablename__ = 'exercises'
+    catalog_key: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, unique=True)
     tracking_profile: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True), nullable=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     name: Mapped[str] = mapped_column(String(200), unique=True, index=True, nullable=False)

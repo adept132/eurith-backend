@@ -369,6 +369,12 @@ def _fallback(name: str) -> Dict:
 
 def classify(name: str) -> Dict:
     name = (name or "").strip()
+    from api.services.exercise_catalog_tracking import verified_entry
+    entry = verified_entry(name=name)
+    if entry:
+        return {"main_muscle_group": entry.main_muscle, "secondary_muscle_groups": list(entry.secondary_muscles),
+                "equipment_needed": list(entry.profile.equipment_requirements), "confidence": 1.0,
+                "source": "p111_verified_catalog"}
     if not name:
         return {"main_muscle_group": None, "secondary_muscle_groups": [],
                 "equipment_needed": [], "confidence": 0.0, "source": "empty"}

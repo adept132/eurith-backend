@@ -15,6 +15,7 @@ class ExerciseAction(str, enum.Enum):
     rotation = "rotation"  # Новое
     shoulder_extension = "shoulder_extension"  # Новое
     lateral_flexion = "lateral_flexion"  # Новое
+    hold = "hold"
     carry = "carry"  # Новое
     unknown = "unknown"
 
@@ -23,6 +24,7 @@ class ExerciseVector(str, enum.Enum):
     horizontal = "horizontal"
     incline = "incline"
     decline = "decline"
+    not_applicable = "not_applicable"
     unknown = "unknown"
 
 class ExerciseLaterality(str, enum.Enum):

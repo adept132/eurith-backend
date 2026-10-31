@@ -34,6 +34,7 @@ MUSCLE_EN_TO_RU = {
 }
 
 # Полный список наших мышц (для валидации/фолбэка) — как в create.tsx MUSCLE_OPTIONS.
+# Includes forearms as a first-class target, not a fallback back muscle.
 RU_MUSCLES = [
     "Передняя дельта", "Средняя дельта", "Задняя дельта",
     "Широчайшие", "Средняя часть спины", "Трапеция", "Поясница",

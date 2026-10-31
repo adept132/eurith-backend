@@ -21,6 +21,7 @@ KETTLEBELL = "kettlebell"
 BAND = "band"
 
 CANONICAL = {
+    "assisted_machine", "sled", "sled_harness", "wall",
     BARBELL,
     DUMBBELL,
     SMITH,
@@ -36,6 +37,8 @@ CANONICAL = {
 
 # EN -> RU (для справки/дефолтов; основной перевод — на фронте)
 RU_LABELS = {
+    "assisted_machine": "Гравитрон", "sled": "Сани",
+    "sled_harness": "Упряжь для саней", "wall": "Стена",
     BARBELL: "Штанга",
     DUMBBELL: "Гантели",
     SMITH: "Машина Смита",
@@ -52,6 +55,10 @@ RU_LABELS = {
 # Все синонимы (RU/EN, lowercase, ё->е) -> канон.
 # ВНИМАНИЕ: "Машина Смита" разбирается раньше generic "машина".
 _SYNONYMS = {
+    "assisted_machine": "assisted_machine", "гравитрон": "assisted_machine",
+    "sled": "sled", "сани": "sled",
+    "sled_harness": "sled_harness", "упряжь для саней": "sled_harness",
+    "wall": "wall", "стена": "wall",
     # barbell
     "barbell": BARBELL, "штанга": BARBELL, "штанги": BARBELL, "штангой": BARBELL,
     "ez-bar": BARBELL, "ez bar": BARBELL, "ez": BARBELL,
@@ -200,7 +207,7 @@ def normalize_equipment_list(items) -> List[str]:
 
 
 # --- Классификация для фильтра поиска (machine/free) ---
-_MACHINE_BUCKET = {BLOCK_MACHINE, FREE_MACHINE, SMITH}
+_MACHINE_BUCKET = {BLOCK_MACHINE, FREE_MACHINE, SMITH, "assisted_machine"}
 
 
 def classify_bucket(equipment_needed) -> str:

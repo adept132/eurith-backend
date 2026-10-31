@@ -51,11 +51,12 @@ BASE_VOLUME = {
 
 ALL_MUSCLES = [
     "chest", "lats", "mid_back", "quads", "hamstrings", "glutes",
-    "side_delts", "front_delts", "rear_delts", "biceps", "triceps", "calves", "abs"
+    "side_delts", "front_delts", "rear_delts", "biceps", "triceps", "calves", "abs", "forearms"
 ]
-SMALL_MUSCLES = ["side_delts", "front_delts", "rear_delts", "biceps", "triceps", "calves", "abs"]
+SMALL_MUSCLES = ["side_delts", "front_delts", "rear_delts", "biceps", "triceps", "calves", "abs", "forearms"]
 
 MUSCLE_TRANSLATION_MAP = {
+    "предплечья": "forearms",
     "грудь": "chest",
     "широчайшие": "lats",
     "средняя часть спины": "mid_back", # Или "mid_back", если хочешь разделить

@@ -164,6 +164,8 @@ class ExerciseSearchService:
                 )
 
         canonical_by_name = build_reverse_strong_aliases()
+        from api.services.exercise_catalog_tracking import load_tracking_catalog
+        catalog_by_key = {e.catalog_key: e for e in load_tracking_catalog()}
         for item in items:
             if isinstance(item, dict):
                 exercise_id = item.get("id")
@@ -172,8 +174,11 @@ class ExerciseSearchService:
                 exercise_id = item.id
                 display_name = item.name or ""
 
+            key = item.get("catalog_key") if isinstance(item, dict) else getattr(item, "catalog_key", None)
+            entry = catalog_by_key.get(key)
+            reviewed_aliases = set(entry.aliases) if entry else set()
             aliases = ExerciseSearchService._deduplicate_aliases(
-                canonical_aliases=canonical_by_name.get(display_name, set()),
+                canonical_aliases=canonical_by_name.get(display_name, set()) | reviewed_aliases,
                 display_name=display_name,
             )
             personal_aliases = ExerciseSearchService._deduplicate_personal_aliases(
