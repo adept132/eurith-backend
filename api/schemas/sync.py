@@ -1,4 +1,5 @@
 from __future__ import annotations
+from api.schemas.execution import ExecutionModeState, ExecutionExerciseState
 
 import uuid
 from api.schemas.actual_numbers import ActualReps, ActualWeight
@@ -110,6 +111,7 @@ from api.services.progression.metric_types import MetricPrescription
 
 class SyncExerciseSnapshot(BaseModel):
     tracking_defaults: TrackingConfigurationJSON | None = None
+    execution_state: ExecutionExerciseState | None = None
     analytics_load_defaults: SetLoadSnapshot | None = None
     """Снимок упражнения сессии со всеми подходами."""
     client_uuid: str
@@ -142,6 +144,7 @@ class SyncExerciseSnapshot(BaseModel):
 
 
 class SyncWorkoutSnapshot(BaseModel):
+    execution_state: ExecutionModeState | None = None
     analytics_snapshot: WorkoutAnalyticsSnapshot | None = None
     analytics_mass_intent: AnalyticsMassIntent | None = None
     """Полный снимок тренировки для идемпотентного upsert по client_uuid."""
@@ -164,6 +167,8 @@ class SyncWorkoutSnapshot(BaseModel):
     band_availability_overrides: dict[uuid.UUID, StrictBool] = Field(default_factory=dict)
     gym_snapshot: dict | None = None
     started_at: datetime
+    paused_at: datetime | None = None
+    paused_duration_seconds: int = Field(default=0, ge=0)
     finished_at: datetime | None = None
     deleted: bool = False
     exercises: list[SyncExerciseSnapshot] = []

@@ -1,6 +1,7 @@
 from __future__ import annotations
 from api.schemas.tracking_configuration import TrackingConfigurationJSON
 from api.schemas.exercise_tracking import TrackingSetSnapshot, TrackingProfile
+from api.schemas.execution import ExecutionModeState, ExecutionExerciseState
 
 import uuid
 from api.schemas.actual_numbers import ActualReps, ActualWeight
@@ -16,8 +17,9 @@ from api.schemas.gym_profiles import LoadMode
 
 
 WorkoutSource = Literal["free", "split_day", "plan"]
-WorkoutStatus = Literal["active", "finished"]
+WorkoutStatus = Literal["active", "paused", "finished"]
 WorkoutSetType = Literal["normal", "warmup", "drop"]
+WorkoutEntryMode = Literal["live", "manual", "screenshot_import"]
 
 WorkoutEffortLevel = Literal[
     # Both existing client and server spellings are factual aliases, not set roles.
@@ -143,6 +145,7 @@ class WorkoutSessionSetResponse(BaseModel):
 
 class WorkoutSessionExerciseResponse(BaseModel):
     tracking_defaults: dict | None = None
+    execution_state: ExecutionExerciseState | None = None
     analytics_load_defaults: SetLoadSnapshot | None = None
     model_config = ConfigDict(from_attributes=True)
 
@@ -185,6 +188,7 @@ class WorkoutChildTombstones(BaseModel):
 
 class WorkoutSessionDetailResponse(BaseModel):
     import_source: str | None = None
+    execution_state: ExecutionModeState | None = None
     analytics_snapshot: WorkoutAnalyticsSnapshot | None = None
     sync_version: int = 0
     child_tombstones: WorkoutChildTombstones = Field(default_factory=WorkoutChildTombstones)
@@ -194,7 +198,7 @@ class WorkoutSessionDetailResponse(BaseModel):
     client_uuid: str | None = None
     source: WorkoutSource
     status: WorkoutStatus
-    entry_mode: str = "live"
+    entry_mode: WorkoutEntryMode = "live"
     revision: int = 0
     edited_at: datetime | None = None
 
@@ -203,6 +207,7 @@ class WorkoutSessionDetailResponse(BaseModel):
     gym_profile_id: uuid.UUID | None = None
     band_availability_overrides: dict[uuid.UUID, StrictBool] = Field(default_factory=dict)
     gym_snapshot: dict | None = None
+    # P1-13 provenance. Routine starts remain source='free'.
     routine_id: int | None = None
     app_user_periodization_id: int | None = None
     periodization_week: int | None = None
@@ -212,6 +217,8 @@ class WorkoutSessionDetailResponse(BaseModel):
     session_rpe: float | None = None
     volume_targets: Optional[Dict[str, MuscleVolumeTarget]] = None
     started_at: datetime
+    paused_at: datetime | None = None
+    paused_duration_seconds: int = Field(default=0, ge=0)
     finished_at: datetime | None = None
     updated_at: datetime
 
