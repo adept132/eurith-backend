@@ -459,6 +459,10 @@ class ExerciseSearchService:
             {
                 "exercise_id": item.exercise_id,
                 "name": item.exercise.name if item.exercise else "Без названия",
+                "tracking_profile": item.exercise.tracking_profile if item.exercise else None,
+                "source": ('custom' if item.exercise.app_user_id is not None else 'global') if item.exercise else None,
+                "equipment_needed": item.exercise.equipment_needed if item.exercise else None,
+                "secondary_muscle_groups": item.exercise.secondary_muscle_groups if item.exercise else None,
                 "main_muscle_group": item.exercise.main_muscle_group if item.exercise else None,
                 "category": item.exercise.category if item.exercise else None,
             }

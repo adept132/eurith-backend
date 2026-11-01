@@ -451,6 +451,18 @@ async def _apply_snapshot(
         if ex_snap.live_prescription:
             exercise.live_prescription = ex_snap.live_prescription.model_dump(mode="json")
         await db.flush()
+        if workout.source == 'free' and workout.status == 'active' and not exercise_changed:
+            # Never assign a new target behind a recorded/pending row. A fresh
+            # empty addition may have only a partial offline history (no_basis).
+            if not ex_snap.sets and (ex_is_new or not exercise.sets):
+                from api.services.models import Exercise
+                from api.services.exercise_utils import get_base_exercise_query
+                from api.services.exercise_tracking.free_workout import enrich_free_prescription
+                catalog = (await db.execute(get_base_exercise_query(app_user_id).where(Exercise.id == exercise.exercise_id))).scalar_one_or_none()
+                if catalog is None:
+                    raise HTTPException(404, 'Exercise not found')
+                exercise.exercise = catalog
+                await enrich_free_prescription(db, exercise, workout, app_user_id)
         if exercise_changed:
             from api.services.exercise_tracking.replacements import replacement_environment, replacement_eligibility, replacement_prescription
             from api.services.models import Exercise

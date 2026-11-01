@@ -1,6 +1,6 @@
 from __future__ import annotations
 from api.schemas.tracking_configuration import TrackingConfigurationJSON
-from api.schemas.exercise_tracking import TrackingSetSnapshot
+from api.schemas.exercise_tracking import TrackingSetSnapshot, TrackingProfile
 
 import uuid
 from api.schemas.actual_numbers import ActualReps, ActualWeight
@@ -33,6 +33,8 @@ WorkoutEffortLevel = Literal[
 class ExerciseShortResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
+    catalog_key: str | None = None
+    tracking_profile: TrackingProfile | None = None
     id: int
     name: str
     fatigue_tier: int | None = None

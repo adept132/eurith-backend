@@ -1,5 +1,45 @@
 import pytest
 
+
+@pytest.mark.asyncio
+async def test_workout_nested_exercise_preserves_canonical_tracking_profile(client, fresh_exercise, db, monkeypatch):
+    """The shared row must receive its metric from real workout responses, including reloads."""
+    from uuid import uuid4
+    from api.schemas.exercise_tracking import TrackingProfile
+    profile = dict(schema_version=1, metric='seconds', load_family='bodyweight', allowed_modes=['bodyweight'],
+        weight_basis='none', execution_kind='static', regional_profile=dict(known=False, regions={}, source='test', revision=1), source='test', revision=1)
+    fresh_exercise.tracking_profile = profile
+    fresh_exercise.catalog_key = 'qa-hold-' + uuid4().hex
+    await db.commit()
+    monkeypatch.setenv('P111_TRACKING_ENABLED', '1')
+    target = dict(assignment_id=str(uuid4()), metric='seconds', value=30, load={'mode': 'bodyweight'}, target_rir=2)
+    config = {'range': {'minimum': 20, 'maximum': 60, 'increment': 5},
+        'equipment': {'context': {'physical_key': 'hold:floor'}, 'loads': [{'mode': 'bodyweight'}]},
+        'retained_targets': {'1': target}}
+    routine = await client.post('/workout-routines', json={'name': 'Profile roundtrip', 'exercises': [
+        {'exercise_id': fresh_exercise.id, 'order_index': 0, 'target_sets': 1, 'set_kinds': ['normal'], 'tracking_prescription': config}]})
+    assert routine.status_code == 201, routine.text
+    started = await client.post(f"/workout-routines/{routine.json()['id']}/start")
+    assert started.status_code == 201, started.text
+    workout_id = started.json()['id']
+    expected = TrackingProfile.model_validate(profile).model_dump(mode='json')
+    responses = [routine.json(), started.json()]
+    for gate in ('1', '0'):
+        monkeypatch.setenv('P111_TRACKING_ENABLED', gate)
+        capabilities = await client.get('/exercises/tracking-capabilities')
+        assert capabilities.status_code == 200
+        assert capabilities.json()['write_enabled'] is (gate == '1')
+        for path in (f'/workouts/{workout_id}', '/workouts/active'):
+            response = await client.get(path)
+            assert response.status_code == 200, response.text
+            responses.append(response.json())
+    for response in responses:
+        exercise = response['exercises'][0]['exercise']
+        assert exercise.get('tracking_profile') == expected
+        assert exercise.get('catalog_key') == fresh_exercise.catalog_key
+    assert started.json()['exercises'][0]['prescription']['sets'][0]['target']['metric'] == 'seconds'
+
+
 @pytest.mark.asyncio
 async def test_repeated_routine_starts_continue_latest_assignment(client, fresh_exercise, db, monkeypatch):
     from uuid import uuid4
@@ -76,7 +116,8 @@ async def test_empty_and_nullable_routine_configuration_roundtrip(client,fresh_e
     assert started.json()['exercises'][0]['prescription']['sets'][0]['target'] is None
 
 @pytest.mark.asyncio
-async def test_no_basis_survives_start_and_restart(client, auth_headers, fresh_exercise, db):
+async def test_no_basis_survives_start_and_restart(client, auth_headers, fresh_exercise, db, monkeypatch):
+    monkeypatch.setenv('P111_TRACKING_ENABLED','1')
     from api.schemas.exercise_tracking import TrackingProfile
     fresh_exercise.tracking_profile = dict(schema_version=1,metric='seconds',load_family='bodyweight',
         allowed_modes=['bodyweight'],weight_basis='none',execution_kind='static',

@@ -177,6 +177,10 @@ class LastWorkoutExerciseItem(BaseModel):
     name: str
     main_muscle_group: str | None = None
     category: str | None = None
+    tracking_profile: TrackingProfile | None = None
+    source: str | None = None
+    equipment_needed: list[str] | None = None
+    secondary_muscle_groups: list[str] | None = None
 
 
 class LastWorkoutResponse(BaseModel):

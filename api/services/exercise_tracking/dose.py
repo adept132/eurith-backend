@@ -22,6 +22,8 @@ def evaluate_goal(snapshot: TrackingSetSnapshot) -> GoalEvaluation:
     if t is None: return answer('unknown', 'no_target')
     if r.load is None or compare_tracking_load(r.load,t.load,{}) != 'equal':
         return answer('unknown', 'load_mismatch')
+    if snapshot.profile.metric == 'seconds' and r.actual_seconds is not None:
+        return answer('met' if r.actual_seconds >= t.value else 'missed', 'actual')
     if snapshot.profile.metric == 'reps':
         if r.actual_reps is None: return answer('unknown', 'no_actual')
         met = r.actual_reps >= t.value

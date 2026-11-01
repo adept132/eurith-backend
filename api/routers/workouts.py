@@ -255,6 +255,10 @@ async def add_exercise_to_workout(
     # exercise уже загружен выше — присваиваем явно, чтобы compute_autoprogression
     # не пытался сделать ленивую подгрузку session_exercise.exercise (запрещено в async SQLAlchemy).
     session_exercise.exercise = exercise
+    free_tracking_available = None
+    if workout.source == 'free':
+        from api.services.exercise_tracking.free_workout import initialize_free_tracking
+        free_tracking_available = await initialize_free_tracking(db, session_exercise, workout, current_app_user.id)
 
     # Фаза мезоцикла нужна схеме percent_1rm и правилу deload_phase (P0-06 C2) —
     # без неё они мёртвый код на этом пишущем пути, как и было до фикса.
@@ -282,10 +286,15 @@ async def add_exercise_to_workout(
         phase_effort_tier=phase_effort_tier,
         readiness=readiness_verdict,
     )
-    prescription = plan_exercise(
-        ctx, override=override_for(settings, session_exercise.exercise_id)
-    )
-    progression_repo.persist_prescription(session_exercise, prescription)
+    if free_tracking_available is False and ctx.metric_context is not None:
+        from dataclasses import replace
+        ctx = replace(ctx, metric_context=ctx.metric_context.model_copy(update={'history': ()}))
+    from api.services.exercise_tracking.config import enabled as tracking_enabled
+    if ctx.metric_context is None or tracking_enabled('P111_TRACKING_ENABLED'):
+        prescription = plan_exercise(
+            ctx, override=override_for(settings, session_exercise.exercise_id)
+        )
+        progression_repo.persist_prescription(session_exercise, prescription)
     await mark_dirty(db, current_app_user.id)
 
     await db.commit()
