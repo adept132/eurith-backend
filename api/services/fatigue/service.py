@@ -160,6 +160,8 @@ async def load_replacement_fatigue_evidence(db, owner_id: int, *, now: datetime,
     from dataclasses import asdict
     from api.services.replacements.policy import normalize_working_fact
     from api.services.exercise_tracking.legacy import legacy_scalar_eligible
+    from api.services.volume.measure import is_working_row
+    from types import SimpleNamespace
     loaded=await _load(db,owner_id,now,DEFAULT_PARAMS,exclude_workout_uuid=active_workout_uuid)
     historical=[asdict(i) for i in loaded.impulses]
     for item in historical: item['at']=item['at'].isoformat()
@@ -174,12 +176,14 @@ async def load_replacement_fatigue_evidence(db, owner_id: int, *, now: datetime,
         WorkoutSession,WorkoutSessionExercise.workout_session_id==WorkoutSession.id).join(
         Exercise,WorkoutSessionExercise.exercise_id==Exercise.id).where(
         WorkoutSession.app_user_id==owner_id,WorkoutSession.started_at<=now))).all()
-    tracking=[]; active_rows=[]
+    tracking=[]; active_rows=[]; legacy_count=0
     for uuid,at,analytics,fact,exercise_id,source,main,secondary,tier in tracking_rows:
         if active_snapshot and uuid==active_workout_uuid: continue
+        if fact.performance_snapshot is None and at>=now-timedelta(days=DEFAULT_PARAMS.window_days) and is_working_row(fact):
+            legacy_count+=1
         if uuid==active_workout_uuid:
             covered.append(fact.client_uuid or f'server:{fact.id}')
-            if fact.is_completed and fact.set_type=='normal' and not fact.parent_set_id and not fact.is_anomalous and fact.weight is not None and fact.reps is not None:
+            if is_working_row(fact) and fact.weight is not None and fact.reps is not None:
                 impulse=core.SetImpulse(at,float(fact.weight),fact.reps,effort_to_rir(fact.effort_level),to_system_key(main) or main,
                     tuple(to_system_key(m) or m for m in secondary or []),int(tier or 2))
                 loaded.impulses.append(impulse);active.append({**asdict(impulse),'at':at.isoformat()})
@@ -187,7 +191,8 @@ async def load_replacement_fatigue_evidence(db, owner_id: int, *, now: datetime,
             event=dict(at=at.isoformat(),client_uuid=fact.client_uuid or f'server:{fact.id}',exercise_id=exercise_id,exercise_source=source,
                 performance_snapshot=fact.performance_snapshot,performance_revision=fact.performance_revision,analytics_load_snapshot=fact.analytics_load_snapshot,
                 analytics_snapshot=analytics,set_type=fact.set_type,parent_set_id=fact.parent_set_id,is_anomalous=fact.is_anomalous,is_completed=fact.is_completed,
-                main_muscle_group=main,secondary_muscle_groups=secondary or [],fatigue_tier=tier or 2)
+                main_muscle_group=main,secondary_muscle_groups=secondary or [],fatigue_tier=tier or 2,
+                weight=None if fact.weight is None else float(fact.weight),reps=fact.reps,effort_level=fact.effort_level)
             (active_rows if uuid==active_workout_uuid else tracking).append(event)
     references=(await db.scalars(select(ExerciseLoadReference).where(ExerciseLoadReference.owner==owner_id))).all()
     if active_snapshot:
@@ -204,13 +209,18 @@ async def load_replacement_fatigue_evidence(db, owner_id: int, *, now: datetime,
                 if raw.get('deleted') or raw['client_uuid'] in seen: continue
                 seen.add(raw['client_uuid']); covered.append(raw['client_uuid'])
                 fact=normalize_working_fact({**raw,'anomalous':raw.get('anomalous',raw.get('is_anomalous',False))})
+                effective=SimpleNamespace(performance_snapshot=raw.get('performance_snapshot'),parent_set_id=fact['parent_client_uuid'],
+                    set_type=fact['set_type'],is_anomalous=fact['anomalous'],is_completed=fact['state']=='performed')
+                admitted=is_working_row(effective) and now-timedelta(days=DEFAULT_PARAMS.window_days)<=started<=now
+                if admitted and effective.performance_snapshot is None: legacy_count+=1
                 if raw.get('performance_snapshot'):
                     active_rows.append(dict(at=started.isoformat(),client_uuid=raw['client_uuid'],exercise_id=e.id,exercise_source=e.source,
                         performance_snapshot=raw['performance_snapshot'],performance_revision=raw.get('performance_revision',0),analytics_load_snapshot=raw.get('analytics_load_snapshot'),
                         analytics_snapshot=active_snapshot.get('analytics_snapshot'),set_type=raw.get('set_type','normal'),parent_set_id=raw.get('parent_client_uuid'),
                         is_anomalous=raw.get('is_anomalous',False),is_completed=fact['state']=='performed',main_muscle_group=e.main_muscle_group,
-                        secondary_muscle_groups=e.secondary_muscle_groups or [],fatigue_tier=e.fatigue_tier or 2))
-                if fact['state']!='performed' or fact['set_type']!='normal' or fact['parent_client_uuid'] or fact['anomalous']: continue
+                        secondary_muscle_groups=e.secondary_muscle_groups or [],fatigue_tier=e.fatigue_tier or 2,
+                        weight=raw.get('weight'),reps=raw.get('reps'),effort_level=raw.get('effort_level')))
+                if not admitted: continue
                 if not legacy_scalar_eligible(raw.get('performance_snapshot')):
                     incomplete.append('fatigue_tracking_input_required'); continue
                 if raw.get('weight') is None or raw.get('reps') is None: continue
@@ -222,36 +232,55 @@ async def load_replacement_fatigue_evidence(db, owner_id: int, *, now: datetime,
     fatigued=sorted(m for m,r in report.muscular.items() if r.band=='fatigued')
     # Match compute_readiness's existing unsupported-observation guard; never
     # silently treat a time/steps/bodyweight observation as scalar kg*reps.
-    if any(not legacy_scalar_eligible(e['performance_snapshot']) and datetime.fromisoformat(e['at'])>=now-timedelta(days=DEFAULT_PARAMS.window_days) for e in tracking+active_rows):
+    admitted_tracking=_replacement_tracking_events(owner_id,tracking+active_rows,now=now,legacy_count=legacy_count)
+    if any(not e.legacy_compatible or e.impulse.mechanical.status!='complete' or e.approximate for e in admitted_tracking.events):
         incomplete.append('fatigue_tracking_input_required');fatigued=[]
     if report.confidence==CONFIDENCE_COLD_START: incomplete.append('fatigue_insufficient_history')
     if fatigue_mode()=='active':
-        from api.schemas.exercise_tracking import TrackingSetSnapshot
-        from api.schemas.analytics_context import WorkoutAnalyticsSnapshot
-        from api.services.volume.measure import contribution
-        from .tracking import tracking_impulse
-        muscular={}
-        for e in tracking+active_rows:
-            at=datetime.fromisoformat(e['at'])
-            if e['set_type']!='normal' or e['parent_set_id'] or e['is_anomalous'] or at<now-timedelta(days=DEFAULT_PARAMS.window_days): continue
-            saved=TrackingSetSnapshot.model_validate(e['performance_snapshot'])
-            if saved.result.state!='performed': continue
-            analytics=WorkoutAnalyticsSnapshot.model_validate(e['analytics_snapshot']) if e['analytics_snapshot'] else None
-            muscles={k:v.effective for k,v in contribution(e['main_muscle_group'],e['secondary_muscle_groups'],1).items()}
-            impulse=tracking_impulse(saved,analytics.body_mass if analytics else None,int(e['fatigue_tier']),muscles,load_context=e['analytics_load_snapshot'])
-            for m,value in impulse.muscle_au.items(): muscular.setdefault(m,[]).append((at,value))
+        summary=summarize_tracking_events(admitted_tracking,now=now)
+        if any(v is None for v in summary.muscles.values()): incomplete.append('fatigue_muscle_coverage_incomplete')
         fatigued=[]
-        for m,events in muscular.items():
+        for m,value in summary.muscles.items():
+            if value is None: continue
+            events=[(e.at,e.impulse.muscle_au[m]) for e in admitted_tracking.events if m in e.impulse.muscle_au]
             days=min(DEFAULT_PARAMS.window_days,(now.date()-min(at.date() for at,_ in events)).days+1)
             if core.readiness_z(_daily_series(events,48.,now,days),DEFAULT_PARAMS,tau_hours=48.).band=='fatigued': fatigued.append(m)
-        if any(fact.performance_snapshot is None and at>=now-timedelta(days=DEFAULT_PARAMS.window_days)
-               and not (active_snapshot and uuid==active_workout_uuid) for uuid,at,_,fact,*_ in tracking_rows):
+        if admitted_tracking.legacy_count:
             fatigued=[];incomplete.append('fatigue_mixed_legacy_scale')
     return dict(model_version=MODEL_VERSION,as_of=now.isoformat(),historical_events=historical,
         active_workout_uuid=active_workout_uuid,covered_active_fact_ids=sorted(covered),active_events=active,
         completeness=sorted(set(incomplete)),fatigued_muscles=sorted(fatigued),tracking_model_version=TRACKING_MODEL_VERSION,
         tracking_historical_events=tracking,tracking_active_events=active_rows,
         references=[{c.key:getattr(r,c.key) for c in r.__table__.columns if c.key!='owner'} for r in references])
+
+
+def _replacement_tracking_events(owner_id, rows, *, now, legacy_count):
+    """Adapt replay rows to the existing admitted-event and coverage contracts.
+
+    Regions are unused by replacement muscle guidance; no regional reference
+    capture is needed. Target muscles remain attached when dose is unknown.
+    """
+    from types import SimpleNamespace
+    from api.schemas.exercise_tracking import TrackingSetSnapshot
+    from api.schemas.analytics_context import WorkoutAnalyticsSnapshot
+    from api.services.volume.measure import is_working_row, contribution
+    from .tracking import tracking_impulse
+    loaded=TrackingFatigueEvents(owner_id,TRACKING_MODEL_VERSION,legacy_count=legacy_count)
+    for raw in rows:
+        at=datetime.fromisoformat(raw['at'])
+        if not now-timedelta(days=DEFAULT_PARAMS.window_days)<=at<=now or not is_working_row(SimpleNamespace(**raw)): continue
+        saved=TrackingSetSnapshot.model_validate(raw['performance_snapshot'])
+        analytics=WorkoutAnalyticsSnapshot.model_validate(raw['analytics_snapshot']) if raw['analytics_snapshot'] else None
+        muscles={k:v.effective for k,v in contribution(raw['main_muscle_group'],raw['secondary_muscle_groups'],1).items()}
+        impulse=tracking_impulse(saved,analytics.body_mass if analytics else None,int(raw['fatigue_tier']),muscles,load_context=raw['analytics_load_snapshot'])
+        profile=saved.profile;actual=saved.result;load=actual.load
+        compatible=bool(profile.metric=='reps' and profile.load_family=='external' and profile.weight_basis=='total'
+            and load is not None and load.mode=='external_weight' and load.weight_kg>0 and actual.actual_reps is not None
+            and raw['is_completed'] is True and raw.get('weight') is not None and float(raw['weight'])==load.weight_kg
+            and raw.get('reps')==actual.actual_reps and raw.get('effort_level')==actual.effort_level)
+        scope=(raw['exercise_source'],raw['exercise_id'],saved.equipment_context.physical_key)
+        loaded.events.append(TrackingFatigueEvent(at,impulse,(),raw['performance_revision'],scope,tuple(muscles),profile.metric!='reps',compatible))
+    return loaded
 
 
 def _daily_series(

@@ -105,3 +105,82 @@ async def test_typed_metric_history_keeps_its_metric(client,db,fresh_exercise,te
     candidate=next(c for c in response.json()['candidates'] if c['exercise_id']==other.id)
     assert candidate['exercise']['tracking_profile']['metric']=='seconds'
     assert candidate['history']=='none'
+
+
+async def fatigue_fixture(db,user,exercise):
+    from copy import deepcopy
+    profile=dict(schema_version=1,metric='reps',load_family='external',allowed_modes=['external_weight'],weight_basis='total',execution_kind='dynamic',regional_profile=dict(known=False,regions={},source='test',revision=1),source='test',revision=1)
+    exercise.main_muscle_group='Грудь'
+    now=datetime.now(timezone.utc)
+    snapshot=dict(schema_version=1,profile=profile,equipment_context={'physical_key':'test:floor'},result=dict(state='performed',load={'mode':'external_weight','weight_kg':40},actual_reps=8,effort_level='medium',effort_source='user'))
+    for day,count in [(20,1),(0,30)]:
+        w=WorkoutSession(app_user_id=user.id,client_uuid=str(uuid4()),source='free',status='finished',started_at=now-timedelta(days=day),finished_at=now-timedelta(days=day))
+        db.add(w);await db.flush()
+        e=WorkoutSessionExercise(workout_session_id=w.id,exercise_id=exercise.id,order_index=0)
+        db.add(e);await db.flush()
+        for n in range(count):
+            db.add(WorkoutSessionSet(workout_session_exercise_id=e.id,client_uuid=str(uuid4()),set_number=n+1,set_type='normal',weight=40,reps=8,effort_level='medium',is_completed=True,performance_snapshot=deepcopy(snapshot)))
+    await db.commit()
+    return now,snapshot
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('kind',['pending','skipped','warmup','child','anomaly'])
+async def test_nonworking_canonical_facts_preserve_fatigue(db,test_user,fresh_exercise,monkeypatch,kind):
+    from copy import deepcopy
+    from api.services.fatigue.service import load_replacement_fatigue_evidence
+    monkeypatch.setenv('P111_FATIGUE_MODE','legacy')
+    now,canonical=await fatigue_fixture(db,test_user,fresh_exercise)
+    baseline=await load_replacement_fatigue_evidence(db,test_user.id,now=now)
+    assert baseline['fatigued_muscles']==['chest']
+    raw=dict(client_uuid=str(uuid4()),set_type='normal',weight=40,reps=8,is_completed=True,performance_snapshot=deepcopy(canonical))
+    if kind in ('pending','skipped'): raw['performance_snapshot']['result']={'state':kind}
+    elif kind=='warmup': raw['set_type']='warmup';raw['performance_snapshot']['profile']['metric']='seconds'
+    elif kind=='child': raw['parent_client_uuid']='parent';raw['performance_snapshot']['profile']['metric']='seconds'
+    else: raw['is_anomalous']=True;raw['performance_snapshot']['profile']['metric']='seconds'
+    local=dict(client_uuid=str(uuid4()),started_at=now.isoformat(),exercises=[dict(exercise_id=fresh_exercise.id,sets=[raw])])
+    evidence=await load_replacement_fatigue_evidence(db,test_user.id,now=now,active_workout_uuid=local['client_uuid'],active_snapshot=local)
+    assert evidence['fatigued_muscles']==baseline['fatigued_muscles']
+    assert 'fatigue_tracking_input_required' not in evidence['completeness']
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('kind',['performed','pending','warmup','child','anomaly'])
+async def test_active_model_local_legacy_admission_matches_persisted(db,test_user,fresh_exercise,monkeypatch,kind):
+    from api.services.fatigue.service import load_replacement_fatigue_evidence
+    monkeypatch.setenv('P111_FATIGUE_MODE','active')
+    now,_=await fatigue_fixture(db,test_user,fresh_exercise)
+    baseline=await load_replacement_fatigue_evidence(db,test_user.id,now=now)
+    assert baseline['fatigued_muscles']==['chest']
+    raw=dict(client_uuid=str(uuid4()),set_type='warmup' if kind=='warmup' else 'normal',weight=40,reps=8,is_completed=kind!='pending',is_anomalous=kind=='anomaly')
+    if kind=='child': raw['parent_client_uuid']='parent'
+    local=dict(client_uuid=str(uuid4()),started_at=now.isoformat(),exercises=[dict(exercise_id=fresh_exercise.id,sets=[raw])])
+    before=await load_replacement_fatigue_evidence(db,test_user.id,now=now,active_workout_uuid=local['client_uuid'],active_snapshot=local)
+    w=WorkoutSession(app_user_id=test_user.id,client_uuid=local['client_uuid'],source='free',status='active',started_at=now)
+    db.add(w);await db.flush()
+    e=WorkoutSessionExercise(workout_session_id=w.id,exercise_id=fresh_exercise.id,order_index=0)
+    db.add(e);await db.flush()
+    parent=None
+    if kind=='child':
+        parent=WorkoutSessionSet(workout_session_exercise_id=e.id,client_uuid='parent',set_number=1,set_type='warmup',is_completed=False)
+        db.add(parent);await db.flush()
+    db.add(WorkoutSessionSet(workout_session_exercise_id=e.id,client_uuid=raw['client_uuid'],set_number=2,set_type=raw['set_type'],weight=40,reps=8,is_completed=raw['is_completed'],is_anomalous=raw['is_anomalous'],parent_set_id=parent.id if parent else None))
+    await db.commit()
+    after=await load_replacement_fatigue_evidence(db,test_user.id,now=now,active_workout_uuid=w.client_uuid)
+    expected=[] if kind=='performed' else ['chest']
+    assert before['fatigued_muscles']==after['fatigued_muscles']==expected
+    assert ('fatigue_mixed_legacy_scale' in before['completeness'])==(kind=='performed')
+    assert ('fatigue_mixed_legacy_scale' in after['completeness'])==(kind=='performed')
+
+
+@pytest.mark.asyncio
+async def test_active_model_unknown_dose_preserves_incomplete_muscle_coverage(db,test_user,fresh_exercise,monkeypatch):
+    from api.services.fatigue.service import load_replacement_fatigue_evidence
+    monkeypatch.setenv('P111_FATIGUE_MODE','active')
+    now,snapshot=await fatigue_fixture(db,test_user,fresh_exercise)
+    snapshot['result']['actual_reps']=None
+    raw=dict(client_uuid=str(uuid4()),set_type='normal',is_completed=True,performance_snapshot=snapshot)
+    local=dict(client_uuid=str(uuid4()),started_at=now.isoformat(),exercises=[dict(exercise_id=fresh_exercise.id,sets=[raw])])
+    evidence=await load_replacement_fatigue_evidence(db,test_user.id,now=now,active_workout_uuid=local['client_uuid'],active_snapshot=local)
+    assert evidence['fatigued_muscles']==[]
+    assert 'fatigue_muscle_coverage_incomplete' in evidence['completeness']
