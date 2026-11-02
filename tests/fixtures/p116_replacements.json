@@ -271,6 +271,113 @@
         ]
       },
       "expected": "{\"active_facts_revision\":\"f1\",\"as_of\":\"2026-11-02T00:00:00Z\",\"catalog_revision\":\"c1\",\"completeness\":[],\"context_kind\":\"active_session\",\"fatigued_muscles\":[\"a\",\"z\"],\"favorite_exercise_ids\":[{\"$number\":\"2\"},{\"$number\":\"10\"}],\"history_by_exercise\":{\"10\":{\"$number\":\"1.25\"},\"2\":null},\"history_revision\":\"h1\",\"history_window_days\":{\"$number\":\"10\"},\"inventory_revision\":\"i1\",\"observation_revision\":\"o1\",\"owner_scope\":\"account:\\u042f\\ud83d\\ude00\",\"pain_by_exercise\":{\"10\":\"caution\",\"2\":\"ok\"},\"rules_version\":\"p1-16-v1\",\"slot\":{\"inherited_scheme\":null,\"metric\":\"reps\",\"planned_sets\":{\"$number\":\"4\"},\"range\":{\"increment\":{\"$number\":\"1\"},\"maximum\":{\"$number\":\"12\"},\"minimum\":{\"$number\":\"6.125\"}},\"remaining_sets\":{\"$number\":\"2\"},\"source_plan_exercise_id\":null,\"target_rir\":{\"$number\":\"2\"}},\"source_exercise_id\":{\"$number\":\"2147483648\"},\"source_session_exercise_uuid\":null}"
+    },
+    {
+      "name": "open_range_explicit_null",
+      "context": {
+        "rules_version": "p1-16-v1",
+        "owner_scope": "account:a",
+        "source_exercise_id": 1,
+        "source_session_exercise_uuid": null,
+        "context_kind": "active_session",
+        "slot": {
+          "planned_sets": 4,
+          "remaining_sets": 2,
+          "metric": "reps",
+          "range": {
+            "minimum": 6,
+            "maximum": null,
+            "increment": 1
+          },
+          "target_rir": 2,
+          "inherited_scheme": null,
+          "source_plan_exercise_id": null
+        },
+        "inventory_revision": "i1",
+        "catalog_revision": "c1",
+        "observation_revision": "o1",
+        "history_revision": "h1",
+        "active_facts_revision": "f1",
+        "as_of": "2026-11-02T00:00:00Z",
+        "completeness": [],
+        "pain_by_exercise": {
+          "2": "ok",
+          "3": "ok",
+          "4": "ok",
+          "5": "caution",
+          "6": "limit",
+          "7": "ok",
+          "8": "ok"
+        },
+        "fatigued_muscles": [
+          "chest"
+        ],
+        "history_by_exercise": {
+          "2": 2,
+          "3": 20,
+          "4": null,
+          "5": 1,
+          "6": 1,
+          "7": null,
+          "8": null
+        },
+        "history_window_days": 10,
+        "favorite_exercise_ids": []
+      },
+      "expected": "{\"active_facts_revision\":\"f1\",\"as_of\":\"2026-11-02T00:00:00Z\",\"catalog_revision\":\"c1\",\"completeness\":[],\"context_kind\":\"active_session\",\"fatigued_muscles\":[\"chest\"],\"favorite_exercise_ids\":[],\"history_by_exercise\":{\"2\":{\"$number\":\"2\"},\"3\":{\"$number\":\"20\"},\"4\":null,\"5\":{\"$number\":\"1\"},\"6\":{\"$number\":\"1\"},\"7\":null,\"8\":null},\"history_revision\":\"h1\",\"history_window_days\":{\"$number\":\"10\"},\"inventory_revision\":\"i1\",\"observation_revision\":\"o1\",\"owner_scope\":\"account:a\",\"pain_by_exercise\":{\"2\":\"ok\",\"3\":\"ok\",\"4\":\"ok\",\"5\":\"caution\",\"6\":\"limit\",\"7\":\"ok\",\"8\":\"ok\"},\"rules_version\":\"p1-16-v1\",\"slot\":{\"inherited_scheme\":null,\"metric\":\"reps\",\"planned_sets\":{\"$number\":\"4\"},\"range\":{\"increment\":{\"$number\":\"1\"},\"maximum\":null,\"minimum\":{\"$number\":\"6\"}},\"remaining_sets\":{\"$number\":\"2\"},\"source_plan_exercise_id\":null,\"target_rir\":{\"$number\":\"2\"}},\"source_exercise_id\":{\"$number\":\"1\"},\"source_session_exercise_uuid\":null}"
+    },
+    {
+      "name": "open_range_omitted_maximum",
+      "context": {
+        "rules_version": "p1-16-v1",
+        "owner_scope": "account:a",
+        "source_exercise_id": 1,
+        "source_session_exercise_uuid": null,
+        "context_kind": "active_session",
+        "slot": {
+          "planned_sets": 4,
+          "remaining_sets": 2,
+          "metric": "reps",
+          "range": {
+            "minimum": 6,
+            "increment": 1
+          },
+          "target_rir": 2,
+          "inherited_scheme": null,
+          "source_plan_exercise_id": null
+        },
+        "inventory_revision": "i1",
+        "catalog_revision": "c1",
+        "observation_revision": "o1",
+        "history_revision": "h1",
+        "active_facts_revision": "f1",
+        "as_of": "2026-11-02T00:00:00Z",
+        "completeness": [],
+        "pain_by_exercise": {
+          "2": "ok",
+          "3": "ok",
+          "4": "ok",
+          "5": "caution",
+          "6": "limit",
+          "7": "ok",
+          "8": "ok"
+        },
+        "fatigued_muscles": [
+          "chest"
+        ],
+        "history_by_exercise": {
+          "2": 2,
+          "3": 20,
+          "4": null,
+          "5": 1,
+          "6": 1,
+          "7": null,
+          "8": null
+        },
+        "history_window_days": 10,
+        "favorite_exercise_ids": []
+      },
+      "expected": "{\"active_facts_revision\":\"f1\",\"as_of\":\"2026-11-02T00:00:00Z\",\"catalog_revision\":\"c1\",\"completeness\":[],\"context_kind\":\"active_session\",\"fatigued_muscles\":[\"chest\"],\"favorite_exercise_ids\":[],\"history_by_exercise\":{\"2\":{\"$number\":\"2\"},\"3\":{\"$number\":\"20\"},\"4\":null,\"5\":{\"$number\":\"1\"},\"6\":{\"$number\":\"1\"},\"7\":null,\"8\":null},\"history_revision\":\"h1\",\"history_window_days\":{\"$number\":\"10\"},\"inventory_revision\":\"i1\",\"observation_revision\":\"o1\",\"owner_scope\":\"account:a\",\"pain_by_exercise\":{\"2\":\"ok\",\"3\":\"ok\",\"4\":\"ok\",\"5\":\"caution\",\"6\":\"limit\",\"7\":\"ok\",\"8\":\"ok\"},\"rules_version\":\"p1-16-v1\",\"slot\":{\"inherited_scheme\":null,\"metric\":\"reps\",\"planned_sets\":{\"$number\":\"4\"},\"range\":{\"increment\":{\"$number\":\"1\"},\"maximum\":null,\"minimum\":{\"$number\":\"6\"}},\"remaining_sets\":{\"$number\":\"2\"},\"source_plan_exercise_id\":null,\"target_rir\":{\"$number\":\"2\"}},\"source_exercise_id\":{\"$number\":\"1\"},\"source_session_exercise_uuid\":null}"
     }
   ]
 }

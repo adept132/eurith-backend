@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import pytest
 from api.services.replacements.policy import remaining_working_sets, rank_candidate, rank_candidates, context_fingerprint, normalize_working_fact, history_policy
+from api.schemas.exercise_tracking import TrackingRange
 
 F = json.loads((Path(__file__).parent / 'fixtures/p116_replacements.json').read_text())
 
@@ -66,3 +67,16 @@ def test_equal_roles_history_favorite_and_unicode_codepoint_ties():
 def test_shared_fingerprint_vectors():
     for vector in F['fingerprints']:
         assert context_fingerprint(vector['context']) == vector['expected']
+
+def test_open_range_maximum_omitted_null_and_tracking_model_have_same_fingerprint():
+    omitted = {**F['context'], 'slot':{**F['context']['slot'], 'range':{'minimum':6, 'increment':1}}}
+    explicit_null = {**omitted, 'slot':{**omitted['slot'], 'range':{'minimum':6, 'maximum':None, 'increment':1}}}
+    model = {**omitted, 'slot':{**omitted['slot'], 'range':TrackingRange(minimum=6, increment=1)}}
+    expected = context_fingerprint(explicit_null)
+    assert context_fingerprint(omitted) == expected
+    assert context_fingerprint(model) == expected
+    assert 'maximum' not in omitted['slot']['range']
+
+def test_legacy_rep_range_shape_is_preserved_in_fingerprint():
+    ctx = {**F['context'], 'slot':{**F['context']['slot'], 'range':{'rep_min':6, 'rep_max':12}}}
+    assert json.loads(context_fingerprint(ctx))['slot']['range'] == {'rep_min':{'$number':'6'},'rep_max':{'$number':'12'}}

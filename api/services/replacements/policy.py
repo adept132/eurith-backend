@@ -63,6 +63,17 @@ def context_fingerprint(context: ReplacementContext) -> str:
     independently rebuild authorized context. Numbers use normalized decimals.
     """
     fields = {k:context.get(k) for k in _FIELDS}
+    slot = fields['slot']
+    if isinstance(slot, dict):
+        slot = dict(slot)
+        range_value = slot.get('range')
+        if hasattr(range_value, 'model_dump'):
+            range_value = range_value.model_dump(mode='json')
+        if isinstance(range_value, dict) and 'minimum' in range_value and 'increment' in range_value:
+            # TrackingRange.maximum is optional locally and defaults to None on wire.
+            # Copy only the known range; legacy rep_min/rep_max keeps its own shape.
+            slot['range'] = {**range_value, 'maximum':range_value.get('maximum')}
+        fields['slot'] = slot
     for k in ('completeness','fatigued_muscles','favorite_exercise_ids'):
         fields[k] = sorted(set(fields[k] or []))
     return json.dumps(_canonical(fields), ensure_ascii=True, separators=(',', ':'))
