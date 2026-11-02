@@ -9,6 +9,43 @@ from pydantic import BaseModel, Field, model_validator, field_validator
 from api.schemas.warmups import WarmupGroupSnapshot, WarmupRowSnapshot
 
 
+class ReplacementSlotRequest(BaseModel):
+    planned_sets: int | None = Field(default=None, ge=0, le=1000)
+    remaining_sets: int | None = Field(default=None, ge=0, le=1000)
+    metric: Literal['reps','seconds','steps'] = 'reps'
+    range: dict | None = None
+    target_rir: int | None = Field(default=None, ge=0, le=4)
+    inherited_scheme: str | None = None
+    source_plan_exercise_id: int | None = None
+
+
+class ReplacementPreviewRequest(BaseModel):
+    source_exercise_id: int = Field(gt=0)
+    candidate_exercise_id: int | None = Field(default=None, gt=0)
+    context_kind: Literal['active_session','plan_draft','generator_draft']
+    workout_uuid: str | None = None
+    source_session_exercise_uuid: str | None = None
+    draft_slot: ReplacementSlotRequest | None = None
+    active_snapshot: dict | None = None
+    expected_context_fingerprint: str | None = None
+    context_as_of: datetime | None = None
+
+    @field_validator('active_snapshot')
+    @classmethod
+    def validate_active_snapshot(cls,value):
+        if value is not None:
+            from api.schemas.sync import SyncWorkoutSnapshot
+            return SyncWorkoutSnapshot.model_validate(value).model_dump(mode='json')
+        return value
+
+
+class ReplacementCandidatesResponse(BaseModel):
+    context: dict
+    candidates: list[dict]
+    completeness: list[str]
+    fatigue_evidence: dict | None = None
+
+
 class ExerciseListItemResponse(BaseModel):
     catalog_key: str | None = None
     tracking_profile: TrackingProfile | None = None

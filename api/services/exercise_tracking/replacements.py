@@ -88,3 +88,48 @@ async def replacement_prescription(db,row,workout,owner_id,environment):
     prescription=plan_exercise(ctx,override=override_for(settings,row.exercise_id))
     repo.persist_prescription(row,prescription)
     return prescription
+
+
+async def replacement_history_ages(db,owner_id,candidates,environment,*,now,as_of):
+    """Two history queries for the entire pool; physical compatibility is P1-11's.
+
+    No current equipment preference query per candidate. Stock and available
+    setups are already resolved by replacement_environment.
+    """
+    from sqlalchemy import select
+    from api.services.models import WorkoutSession, WorkoutSessionExercise, WorkoutSessionSet
+    from api.services.progression.metric_repository import load_metric_history_batch
+    from api.services.exercise_tracking.current_equipment import assemble_tracking_defaults
+    from api.services.exercise_tracking.compatibility import recommendation_compatible
+    from api.schemas.exercise_tracking import TrackingSetSnapshot, TrackingResult, TrackingLoad, EquipmentContext
+    from api.services.exercise_tracking.legacy import legacy_scalar_eligible
+    _,settings,gym,setups,bands=environment
+    metric=[e for e in candidates if e.tracking_profile]
+    history=await load_metric_history_batch(db,owner_id,[e.id for e in metric])
+    result={}; incomplete=[]
+    orders={(b.id,b.order_revision):tuple(x.id for x in sorted(b.bands,key=lambda x:x.position)) for b in bands}
+    for e in metric:
+        _,setup=replacement_eligibility(e,settings,gym,setups,bands)
+        defaults=assemble_tracking_defaults(e,gym,bands,setup=setup)
+        equipment=defaults['equipment']; loads=equipment['loads']
+        if not loads:
+            incomplete.append('history_compatibility_required');continue
+        probes=[TrackingSetSnapshot(schema_version=1,profile=e.tracking_profile,equipment_context=EquipmentContext.model_validate(equipment['context']),
+            result=TrackingResult(state='pending',load=TrackingLoad.model_validate(load))) for load in loads]
+        eligible=[f.at for f in history.get(e.id,()) if f.at<=now and not f.anomalous and f.snapshot.result.state=='performed'
+            and any(recommendation_compatible(f.snapshot,p,orders) for p in probes)]
+        result[str(e.id)]=round(max(0,(as_of-max(eligible)).total_seconds()/86400),6) if eligible else None
+    legacy=[e for e in candidates if not e.tracking_profile]
+    rows=(await db.execute(select(WorkoutSessionExercise.exercise_id,WorkoutSession.finished_at,WorkoutSessionSet).join(
+        WorkoutSessionSet,WorkoutSessionSet.workout_session_exercise_id==WorkoutSessionExercise.id).join(
+        WorkoutSession,WorkoutSessionExercise.workout_session_id==WorkoutSession.id).where(
+        WorkoutSession.app_user_id==owner_id,WorkoutSession.status=='finished',WorkoutSession.finished_at<=now,
+        WorkoutSessionExercise.exercise_id.in_([e.id for e in legacy]),WorkoutSessionSet.is_completed.is_(True),
+        WorkoutSessionSet.is_anomalous.is_(False),WorkoutSessionSet.set_type=='normal',WorkoutSessionSet.parent_set_id.is_(None)))).all() if legacy else []
+    by_id={e.id:[] for e in legacy}
+    for id,at,fact in rows:
+        # Machine context requires a known basis; never reuse generic history.
+        if fact.load_mode in ('stack','plate_loaded') or not legacy_scalar_eligible(fact.performance_snapshot): continue
+        if fact.weight is not None and fact.reps and fact.reps>0: by_id[id].append(at)
+    result.update({str(id):round(max(0,(as_of-max(dates)).total_seconds()/86400),6) if dates else None for id,dates in by_id.items()})
+    return result,{'metric':history,'legacy':[(id,at,row.id,row.performance_revision,row.updated_at) for id,at,row in rows]},incomplete

@@ -119,6 +119,7 @@ class ReplacementPreviewRequest(TypedDict):
     draft_slot: NotRequired[ReplacementSlot | None]
     active_snapshot: NotRequired[dict | None]
     expected_context_fingerprint: NotRequired[str | None]
+    context_as_of: NotRequired[str | None]
 
 class ApplySessionReplacementRequest(ReplacementPreviewRequest):
     operation: ReplacementOperation

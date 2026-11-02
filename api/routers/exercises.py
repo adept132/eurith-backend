@@ -33,6 +33,15 @@ from api.schemas.exercises import (
 
 router = APIRouter(tags=["exercises"])
 
+
+from api.schemas.exercises import ReplacementPreviewRequest, ReplacementCandidatesResponse
+
+@router.post('/exercises/replacements/alternatives', response_model=ReplacementCandidatesResponse)
+async def replacement_alternatives(payload: ReplacementPreviewRequest,
+    db: AsyncSession = Depends(get_db), app_user: AppUser = Depends(get_current_app_user)):
+    from api.services.replacements.context import contextual_alternatives
+    return await contextual_alternatives(db,app_user.id,payload.model_dump(mode='json'))
+
 @router.get("/exercises/tracking-capabilities")
 async def tracking_capabilities(current_user=Depends(get_current_app_user)):
     from api.services.exercise_tracking.config import capabilities

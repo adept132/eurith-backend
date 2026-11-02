@@ -62,7 +62,8 @@ class _Loaded:
 
 
 async def _load(
-    db: AsyncSession, app_user_id: int, now: datetime, p: FatigueParams
+    db: AsyncSession, app_user_id: int, now: datetime, p: FatigueParams,
+    *, exclude_workout_uuid: str | None = None,
 ) -> _Loaded:
     since = now - timedelta(days=p.window_days)
 
@@ -101,6 +102,9 @@ async def _load(
         )
     )
 
+    if exclude_workout_uuid:
+        from sqlalchemy import or_
+        stmt = stmt.where(or_(WorkoutSession.client_uuid.is_(None),WorkoutSession.client_uuid != exclude_workout_uuid))
     out = _Loaded()
     seen_sessions: dict[int, bool] = {}
 
@@ -145,6 +149,111 @@ async def _load(
 Event = tuple[datetime, float]
 
 
+async def load_replacement_fatigue_evidence(db, owner_id: int, *, now: datetime,
+                                          active_workout_uuid=None, active_snapshot=None):
+    """Owner-only replay input; active snapshot replaces, never adds to, DB facts.
+
+    This exports deployed legacy model input without capturing regional references
+    or writing analytics. Canonical observations accompany the input with explicit
+    incomplete coverage until the tracking model's reference input is available.
+    """
+    from dataclasses import asdict
+    from api.services.replacements.policy import normalize_working_fact
+    from api.services.exercise_tracking.legacy import legacy_scalar_eligible
+    loaded=await _load(db,owner_id,now,DEFAULT_PARAMS,exclude_workout_uuid=active_workout_uuid)
+    historical=[asdict(i) for i in loaded.impulses]
+    for item in historical: item['at']=item['at'].isoformat()
+    active=[]; covered=[]; incomplete=[]
+    from api.services.models import ExerciseLoadReference
+    # Raw saved P1-11 inputs preserve alternative metrics. Full canonical history
+    # is needed to choose an immutable first-observation reference locally.
+    tracking_rows=(await db.execute(select(WorkoutSession.client_uuid,WorkoutSession.started_at,
+        WorkoutSession.analytics_snapshot,WorkoutSessionSet,WorkoutSessionExercise.exercise_id,
+        Exercise.source,Exercise.main_muscle_group,Exercise.secondary_muscle_groups,Exercise.fatigue_tier).select_from(WorkoutSessionSet).join(
+        WorkoutSessionExercise,WorkoutSessionSet.workout_session_exercise_id==WorkoutSessionExercise.id).join(
+        WorkoutSession,WorkoutSessionExercise.workout_session_id==WorkoutSession.id).join(
+        Exercise,WorkoutSessionExercise.exercise_id==Exercise.id).where(
+        WorkoutSession.app_user_id==owner_id,WorkoutSession.started_at<=now))).all()
+    tracking=[]; active_rows=[]
+    for uuid,at,analytics,fact,exercise_id,source,main,secondary,tier in tracking_rows:
+        if active_snapshot and uuid==active_workout_uuid: continue
+        if uuid==active_workout_uuid:
+            covered.append(fact.client_uuid or f'server:{fact.id}')
+            if fact.is_completed and fact.set_type=='normal' and not fact.parent_set_id and not fact.is_anomalous and fact.weight is not None and fact.reps is not None:
+                impulse=core.SetImpulse(at,float(fact.weight),fact.reps,effort_to_rir(fact.effort_level),to_system_key(main) or main,
+                    tuple(to_system_key(m) or m for m in secondary or []),int(tier or 2))
+                loaded.impulses.append(impulse);active.append({**asdict(impulse),'at':at.isoformat()})
+        if fact.performance_snapshot is not None:
+            event=dict(at=at.isoformat(),client_uuid=fact.client_uuid or f'server:{fact.id}',exercise_id=exercise_id,exercise_source=source,
+                performance_snapshot=fact.performance_snapshot,performance_revision=fact.performance_revision,analytics_load_snapshot=fact.analytics_load_snapshot,
+                analytics_snapshot=analytics,set_type=fact.set_type,parent_set_id=fact.parent_set_id,is_anomalous=fact.is_anomalous,is_completed=fact.is_completed,
+                main_muscle_group=main,secondary_muscle_groups=secondary or [],fatigue_tier=tier or 2)
+            (active_rows if uuid==active_workout_uuid else tracking).append(event)
+    references=(await db.scalars(select(ExerciseLoadReference).where(ExerciseLoadReference.owner==owner_id))).all()
+    if active_snapshot:
+        started=active_snapshot.get('started_at') or now
+        if isinstance(started,str): started=datetime.fromisoformat(started.replace('Z','+00:00'))
+        exercises=(await db.scalars(select(Exercise).where(Exercise.id.in_([r['exercise_id'] for r in active_snapshot.get('exercises',[])]),
+            (Exercise.app_user_id.is_(None)) | (Exercise.app_user_id==owner_id)))).all()
+        by_id={e.id:e for e in exercises}
+        seen=set()
+        for row in active_snapshot.get('exercises',[]):
+            if row.get('deleted'): continue
+            e=by_id[row['exercise_id']]
+            for raw in row.get('sets',[]):
+                if raw.get('deleted') or raw['client_uuid'] in seen: continue
+                seen.add(raw['client_uuid']); covered.append(raw['client_uuid'])
+                fact=normalize_working_fact({**raw,'anomalous':raw.get('anomalous',raw.get('is_anomalous',False))})
+                if raw.get('performance_snapshot'):
+                    active_rows.append(dict(at=started.isoformat(),client_uuid=raw['client_uuid'],exercise_id=e.id,exercise_source=e.source,
+                        performance_snapshot=raw['performance_snapshot'],performance_revision=raw.get('performance_revision',0),analytics_load_snapshot=raw.get('analytics_load_snapshot'),
+                        analytics_snapshot=active_snapshot.get('analytics_snapshot'),set_type=raw.get('set_type','normal'),parent_set_id=raw.get('parent_client_uuid'),
+                        is_anomalous=raw.get('is_anomalous',False),is_completed=fact['state']=='performed',main_muscle_group=e.main_muscle_group,
+                        secondary_muscle_groups=e.secondary_muscle_groups or [],fatigue_tier=e.fatigue_tier or 2))
+                if fact['state']!='performed' or fact['set_type']!='normal' or fact['parent_client_uuid'] or fact['anomalous']: continue
+                if not legacy_scalar_eligible(raw.get('performance_snapshot')):
+                    incomplete.append('fatigue_tracking_input_required'); continue
+                if raw.get('weight') is None or raw.get('reps') is None: continue
+                impulse=core.SetImpulse(started,float(raw['weight']),raw['reps'],effort_to_rir(raw.get('effort_level')),
+                    to_system_key(e.main_muscle_group) or e.main_muscle_group,
+                    tuple(to_system_key(m) or m for m in e.secondary_muscle_groups or []),int(e.fatigue_tier or 2))
+                loaded.impulses.append(impulse); active.append({**asdict(impulse),'at':started.isoformat()})
+    report=await _compute_legacy_readiness(db,owner_id,now,loaded=loaded)
+    fatigued=sorted(m for m,r in report.muscular.items() if r.band=='fatigued')
+    # Match compute_readiness's existing unsupported-observation guard; never
+    # silently treat a time/steps/bodyweight observation as scalar kg*reps.
+    if any(not legacy_scalar_eligible(e['performance_snapshot']) and datetime.fromisoformat(e['at'])>=now-timedelta(days=DEFAULT_PARAMS.window_days) for e in tracking+active_rows):
+        incomplete.append('fatigue_tracking_input_required');fatigued=[]
+    if report.confidence==CONFIDENCE_COLD_START: incomplete.append('fatigue_insufficient_history')
+    if fatigue_mode()=='active':
+        from api.schemas.exercise_tracking import TrackingSetSnapshot
+        from api.schemas.analytics_context import WorkoutAnalyticsSnapshot
+        from api.services.volume.measure import contribution
+        from .tracking import tracking_impulse
+        muscular={}
+        for e in tracking+active_rows:
+            at=datetime.fromisoformat(e['at'])
+            if e['set_type']!='normal' or e['parent_set_id'] or e['is_anomalous'] or at<now-timedelta(days=DEFAULT_PARAMS.window_days): continue
+            saved=TrackingSetSnapshot.model_validate(e['performance_snapshot'])
+            if saved.result.state!='performed': continue
+            analytics=WorkoutAnalyticsSnapshot.model_validate(e['analytics_snapshot']) if e['analytics_snapshot'] else None
+            muscles={k:v.effective for k,v in contribution(e['main_muscle_group'],e['secondary_muscle_groups'],1).items()}
+            impulse=tracking_impulse(saved,analytics.body_mass if analytics else None,int(e['fatigue_tier']),muscles,load_context=e['analytics_load_snapshot'])
+            for m,value in impulse.muscle_au.items(): muscular.setdefault(m,[]).append((at,value))
+        fatigued=[]
+        for m,events in muscular.items():
+            days=min(DEFAULT_PARAMS.window_days,(now.date()-min(at.date() for at,_ in events)).days+1)
+            if core.readiness_z(_daily_series(events,48.,now,days),DEFAULT_PARAMS,tau_hours=48.).band=='fatigued': fatigued.append(m)
+        if any(fact.performance_snapshot is None and at>=now-timedelta(days=DEFAULT_PARAMS.window_days)
+               and not (active_snapshot and uuid==active_workout_uuid) for uuid,at,_,fact,*_ in tracking_rows):
+            fatigued=[];incomplete.append('fatigue_mixed_legacy_scale')
+    return dict(model_version=MODEL_VERSION,as_of=now.isoformat(),historical_events=historical,
+        active_workout_uuid=active_workout_uuid,covered_active_fact_ids=sorted(covered),active_events=active,
+        completeness=sorted(set(incomplete)),fatigued_muscles=sorted(fatigued),tracking_model_version=TRACKING_MODEL_VERSION,
+        tracking_historical_events=tracking,tracking_active_events=active_rows,
+        references=[{c.key:getattr(r,c.key) for c in r.__table__.columns if c.key!='owner'} for r in references])
+
+
 def _daily_series(
     events: list[Event], tau_hours: float, now: datetime, days: int
 ) -> list[float]:
@@ -182,9 +291,10 @@ async def _compute_legacy_readiness(
     app_user_id: int,
     now: datetime | None = None,
     p: FatigueParams = DEFAULT_PARAMS,
+    *, loaded: _Loaded | None = None,
 ) -> ReadinessReport:
     now = now or datetime.now(timezone.utc)
-    loaded = await _load(db, app_user_id, now, p)
+    loaded = loaded if loaded is not None else await _load(db, app_user_id, now, p)
 
     # Раскладываем каждый импульс по отсекам РОВНО ОДИН РАЗ и дальше работаем
     # с готовыми событиями. Иначе split_to_compartments со сборкой словарей
