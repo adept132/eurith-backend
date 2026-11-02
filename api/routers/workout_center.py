@@ -253,6 +253,7 @@ async def build_context(
     plans_stmt = select(WorkoutPlan).where(
         WorkoutPlan.app_user_id == app_user.id,
         WorkoutPlan.is_archived.is_(False),
+        WorkoutPlan.future_replacement_plan_id.is_(None),
     )
     plans_result = await session.execute(plans_stmt)
     available_plans_db = plans_result.scalars().all()
@@ -488,23 +489,26 @@ async def start_workout(
     if payload.source not in {"free", "by_parameters"}:
         raise HTTPException(status_code=400, detail="Invalid source")
 
-    existing = await get_active_workout(session, app_user.id)
-    if existing:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Active workout already exists",
-        )
-
     plan_context = None
     if payload.plan_id is not None:
         plan_context = (await session.execute(
             select(WorkoutPlan).where(
                 WorkoutPlan.id == payload.plan_id,
                 WorkoutPlan.app_user_id == app_user.id,
-            ).options(selectinload(WorkoutPlan.exercises))
+            ).options(selectinload(WorkoutPlan.exercises)).with_for_update()
         )).scalar_one_or_none()
         if plan_context is None:
             raise HTTPException(status_code=404, detail="Plan not found")
+
+        from api.services.plan_replacement import reject_superseded_plan
+        await reject_superseded_plan(session, app_user.id, plan_context)
+
+    existing = await get_active_workout(session, app_user.id)
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Active workout already exists",
+        )
 
     split_day_tag = None
 
@@ -998,13 +1002,16 @@ async def update_workout_center_plan(
         new_selected_plans.pop(current_day_str, None)
     else:
         visible_plan = await session.scalar(
-            select(WorkoutPlan.id).where(
+            select(WorkoutPlan).where(
                 WorkoutPlan.id == payload.plan_id,
                 WorkoutPlan.app_user_id == app_user.id,
-                WorkoutPlan.is_archived.is_(False),
-            )
+            ).with_for_update()
         )
         if visible_plan is None:
+            raise HTTPException(status_code=404, detail="План не найден")
+        from api.services.plan_replacement import reject_superseded_plan
+        await reject_superseded_plan(session, app_user.id, visible_plan)
+        if visible_plan.is_archived:
             raise HTTPException(status_code=404, detail="План не найден")
         # Прикрепляем новый план
         new_selected_plans[current_day_str] = payload.plan_id

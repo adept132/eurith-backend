@@ -1432,6 +1432,14 @@ class WorkoutPlan(Base):
     meso_tag: Mapped[str] = mapped_column(String(20), nullable=False,
                                           index=True)  # 'deload', 'easy', 'medium', 'prefailure', 'failure', 'adaptive'
 
+    # Explicit P1-16 forward reference: history can retain an unarchived source,
+    # while future selections must use its replacement. Legacy replacements leave null.
+    future_replacement_plan_id: Mapped[Optional[int]] = mapped_column(
+        Integer,
+        ForeignKey("workout_plans.id", ondelete="RESTRICT", name="fk_plan_future_replacement"),
+        nullable=True,
+    )
+
     supersedes_plan_id: Mapped[Optional[int]] = mapped_column(
         Integer,
         ForeignKey("workout_plans.id", ondelete="SET NULL", name="fk_workout_plans_supersedes_plan_id"),

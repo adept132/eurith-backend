@@ -895,6 +895,7 @@ async def get_plans(
                 .where(
                     WorkoutPlan.app_user_id == current_user.id,
                     WorkoutPlan.is_archived.is_(False),
+                    WorkoutPlan.future_replacement_plan_id.is_(None),
                 )
                 .order_by(WorkoutPlan.id)
             )
@@ -1379,12 +1380,16 @@ async def apply_plan_to_calendar(
             WorkoutPlan.app_user_id == current_user.id
         )
         .options(selectinload(WorkoutPlan.exercises))
+        .with_for_update()
     )
     result = await db.execute(stmt)
     plan = result.scalar_one_or_none()
 
     if not plan:
         raise HTTPException(status_code=404, detail="План не найден")
+
+    from api.services.plan_replacement import reject_superseded_plan
+    await reject_superseded_plan(db, current_user.id, plan)
 
     # 2. Создаем новую тренировочную сессию
     new_session = WorkoutSession(

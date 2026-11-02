@@ -97,6 +97,7 @@ async def replace_plan_slot(db, owner_id, plan_id, source_plan_exercise_id,
     structure = WorkoutStructureDraft(name=plan.name, exercises=drafts)
     days = await _load_affected_days(db, owner_id, plan_id, date.today(), for_update=True, exclude_all_sessions=True)
     clone = await _clone_structure(db, owner_id, plan, structure, slot_metadata=metadata, preserve_metadata=True)
+    plan.future_replacement_plan_id = clone.id
     await _redirect_replacement(db, owner_id, plan, clone, days, date.today())
     db.add(PlanReplacementOperation(app_user_id=owner_id, idempotency_key=operation_id,
         request_fingerprint=fingerprint, new_plan_id=clone.id, affected_dates=[day.target_date.isoformat() for day in days]))

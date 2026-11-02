@@ -89,7 +89,9 @@ class SchedulingEngine:
         safe_target = target_day_name.lower()
 
         # Фильтруем планы, пытаясь найти совпадение тега плана и имени дня из блюпринта
-        valid_plans = [p for p in plans if p.day_tag.lower() in safe_target or safe_target in p.day_tag.lower()]
+        valid_plans = [p for p in plans
+                       if getattr(p, "future_replacement_plan_id", None) is None
+                       and (p.day_tag.lower() in safe_target or safe_target in p.day_tag.lower())]
 
         if not valid_plans:
             return None

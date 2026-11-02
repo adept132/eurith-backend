@@ -285,6 +285,7 @@ async def test_apply_clones_metadata_and_rebinds_only_unfinished_inactive_days(
     )
     assert active_session.plan_id == plan.id
     assert old_plan.is_archived is False
+    assert old_plan.future_replacement_plan_id is None
 
 
 async def test_apply_returns_refreshed_preview_for_a_stale_token(client, db, test_user):

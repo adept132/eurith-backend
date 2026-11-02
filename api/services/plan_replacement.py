@@ -692,3 +692,21 @@ async def _redirect_replacement(db, user_id, target_plan, new_plan, affected_day
     )
     if remaining_calendar_reference is None and active_session_reference is None:
         target_plan.is_archived = True
+
+async def reject_superseded_plan(db: AsyncSession, owner_id: int, plan: WorkoutPlan) -> None:
+    """Fresh selection/start guard only; existing session reads never call this."""
+    from fastapi import HTTPException
+    current = plan
+    seen = {plan.id}
+    while current.future_replacement_plan_id is not None:
+        replacement_id = current.future_replacement_plan_id
+        if replacement_id in seen:
+            raise HTTPException(409, dict(code='invalid_plan_replacement_chain'))
+        seen.add(replacement_id)
+        current = await db.scalar(select(WorkoutPlan).where(
+            WorkoutPlan.id == replacement_id, WorkoutPlan.app_user_id == owner_id))
+        if current is None:
+            raise HTTPException(404, 'Plan not found')
+    if current.id != plan.id:
+        raise HTTPException(409, dict(code='stale_plan_revision',
+            replacement_plan_id=current.id, revision=current.revision, refresh_preview=True))
