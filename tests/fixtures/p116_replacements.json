@@ -1,0 +1,276 @@
+{
+  "rules_version": "p1-16-v1",
+  "facts": [
+    {
+      "client_uuid": "a",
+      "set_type": "working",
+      "state": "performed",
+      "has_manual_input": true,
+      "anomalous": false
+    },
+    {
+      "client_uuid": "b",
+      "set_type": "working",
+      "state": "performed",
+      "has_manual_input": true,
+      "anomalous": true
+    },
+    {
+      "client_uuid": "warm",
+      "set_type": "warmup",
+      "state": "performed",
+      "has_manual_input": true,
+      "anomalous": false
+    },
+    {
+      "client_uuid": "drop",
+      "set_type": "drop",
+      "parent_client_uuid": "a",
+      "state": "performed",
+      "has_manual_input": true,
+      "anomalous": false
+    },
+    {
+      "client_uuid": "pending",
+      "set_type": "working",
+      "state": "pending",
+      "has_manual_input": true,
+      "anomalous": false
+    },
+    {
+      "client_uuid": "skip",
+      "set_type": "working",
+      "state": "skipped",
+      "has_manual_input": false,
+      "anomalous": false
+    }
+  ],
+  "context": {
+    "rules_version": "p1-16-v1",
+    "owner_scope": "account:a",
+    "source_exercise_id": 1,
+    "source_session_exercise_uuid": null,
+    "context_kind": "active_session",
+    "slot": {
+      "planned_sets": 4,
+      "remaining_sets": 2,
+      "metric": "reps",
+      "range": {
+        "minimum": 6,
+        "maximum": 12,
+        "increment": 1
+      },
+      "target_rir": 2,
+      "inherited_scheme": null,
+      "source_plan_exercise_id": null
+    },
+    "inventory_revision": "i1",
+    "catalog_revision": "c1",
+    "observation_revision": "o1",
+    "history_revision": "h1",
+    "active_facts_revision": "f1",
+    "as_of": "2026-11-02T00:00:00Z",
+    "completeness": [],
+    "pain_by_exercise": {
+      "2": "ok",
+      "3": "ok",
+      "4": "ok",
+      "5": "caution",
+      "6": "limit",
+      "7": "ok",
+      "8": "ok"
+    },
+    "fatigued_muscles": [
+      "chest"
+    ],
+    "history_by_exercise": {
+      "2": 2,
+      "3": 20,
+      "4": null,
+      "5": 1,
+      "6": 1,
+      "7": null,
+      "8": null
+    },
+    "history_window_days": 10,
+    "favorite_exercise_ids": []
+  },
+  "source": {
+    "id": 1,
+    "name": "Source",
+    "action": "push",
+    "vector": "horizontal",
+    "laterality": "bilateral"
+  },
+  "candidates": [
+    {
+      "id": 4,
+      "name": "Main",
+      "action": "push",
+      "muscle_roles": {
+        "chest": "main"
+      }
+    },
+    {
+      "id": 3,
+      "name": "Secondary",
+      "action": "push",
+      "muscle_roles": {
+        "chest": "secondary"
+      }
+    },
+    {
+      "id": 2,
+      "name": "None",
+      "action": "push",
+      "muscle_roles": {
+        "chest": "none"
+      }
+    },
+    {
+      "id": 5,
+      "name": "Caution",
+      "action": "push",
+      "vector": "horizontal",
+      "laterality": "bilateral",
+      "muscle_roles": {
+        "chest": "none"
+      }
+    },
+    {
+      "id": 6,
+      "name": "Limit",
+      "action": "push",
+      "muscle_roles": {
+        "chest": "none"
+      }
+    },
+    {
+      "id": 7,
+      "name": "Unknown",
+      "action": "push",
+      "muscle_roles": null
+    },
+    {
+      "id": 8,
+      "name": "Old none",
+      "action": "push",
+      "muscle_roles": {
+        "chest": "none"
+      }
+    }
+  ],
+  "expected_ids": [
+    2,
+    8,
+    3,
+    4,
+    7,
+    5
+  ],
+  "expected_remaining": 2,
+  "fingerprints": [
+    {
+      "context": {
+        "rules_version": "p1-16-v1",
+        "owner_scope": "account:a",
+        "source_exercise_id": 1,
+        "source_session_exercise_uuid": null,
+        "context_kind": "active_session",
+        "slot": {
+          "planned_sets": 4,
+          "remaining_sets": 2,
+          "metric": "reps",
+          "range": {
+            "minimum": 6,
+            "maximum": 12,
+            "increment": 1
+          },
+          "target_rir": 2,
+          "inherited_scheme": null,
+          "source_plan_exercise_id": null
+        },
+        "inventory_revision": "i1",
+        "catalog_revision": "c1",
+        "observation_revision": "o1",
+        "history_revision": "h1",
+        "active_facts_revision": "f1",
+        "as_of": "2026-11-02T00:00:00Z",
+        "completeness": [],
+        "pain_by_exercise": {
+          "2": "ok",
+          "3": "ok",
+          "4": "ok",
+          "5": "caution",
+          "6": "limit",
+          "7": "ok",
+          "8": "ok"
+        },
+        "fatigued_muscles": [
+          "chest"
+        ],
+        "history_by_exercise": {
+          "2": 2,
+          "3": 20,
+          "4": null,
+          "5": 1,
+          "6": 1,
+          "7": null,
+          "8": null
+        },
+        "history_window_days": 10,
+        "favorite_exercise_ids": []
+      },
+      "expected": "{\"active_facts_revision\":\"f1\",\"as_of\":\"2026-11-02T00:00:00Z\",\"catalog_revision\":\"c1\",\"completeness\":[],\"context_kind\":\"active_session\",\"fatigued_muscles\":[\"chest\"],\"favorite_exercise_ids\":[],\"history_by_exercise\":{\"2\":{\"$number\":\"2\"},\"3\":{\"$number\":\"20\"},\"4\":null,\"5\":{\"$number\":\"1\"},\"6\":{\"$number\":\"1\"},\"7\":null,\"8\":null},\"history_revision\":\"h1\",\"history_window_days\":{\"$number\":\"10\"},\"inventory_revision\":\"i1\",\"observation_revision\":\"o1\",\"owner_scope\":\"account:a\",\"pain_by_exercise\":{\"2\":\"ok\",\"3\":\"ok\",\"4\":\"ok\",\"5\":\"caution\",\"6\":\"limit\",\"7\":\"ok\",\"8\":\"ok\"},\"rules_version\":\"p1-16-v1\",\"slot\":{\"inherited_scheme\":null,\"metric\":\"reps\",\"planned_sets\":{\"$number\":\"4\"},\"range\":{\"increment\":{\"$number\":\"1\"},\"maximum\":{\"$number\":\"12\"},\"minimum\":{\"$number\":\"6\"}},\"remaining_sets\":{\"$number\":\"2\"},\"source_plan_exercise_id\":null,\"target_rir\":{\"$number\":\"2\"}},\"source_exercise_id\":{\"$number\":\"1\"},\"source_session_exercise_uuid\":null}"
+    },
+    {
+      "context": {
+        "rules_version": "p1-16-v1",
+        "owner_scope": "account:\u042f\ud83d\ude00",
+        "source_exercise_id": 2147483648,
+        "source_session_exercise_uuid": null,
+        "context_kind": "active_session",
+        "slot": {
+          "planned_sets": 4,
+          "remaining_sets": 2,
+          "metric": "reps",
+          "range": {
+            "minimum": 6.125,
+            "maximum": 12,
+            "increment": 1
+          },
+          "target_rir": 2,
+          "inherited_scheme": null,
+          "source_plan_exercise_id": null
+        },
+        "inventory_revision": "i1",
+        "catalog_revision": "c1",
+        "observation_revision": "o1",
+        "history_revision": "h1",
+        "active_facts_revision": "f1",
+        "as_of": "2026-11-02T00:00:00Z",
+        "completeness": [],
+        "pain_by_exercise": {
+          "10": "caution",
+          "2": "ok"
+        },
+        "fatigued_muscles": [
+          "z",
+          "a",
+          "z"
+        ],
+        "history_by_exercise": {
+          "10": 1.25,
+          "2": null
+        },
+        "history_window_days": 10,
+        "favorite_exercise_ids": [
+          10,
+          2,
+          10
+        ]
+      },
+      "expected": "{\"active_facts_revision\":\"f1\",\"as_of\":\"2026-11-02T00:00:00Z\",\"catalog_revision\":\"c1\",\"completeness\":[],\"context_kind\":\"active_session\",\"fatigued_muscles\":[\"a\",\"z\"],\"favorite_exercise_ids\":[{\"$number\":\"2\"},{\"$number\":\"10\"}],\"history_by_exercise\":{\"10\":{\"$number\":\"1.25\"},\"2\":null},\"history_revision\":\"h1\",\"history_window_days\":{\"$number\":\"10\"},\"inventory_revision\":\"i1\",\"observation_revision\":\"o1\",\"owner_scope\":\"account:\\u042f\\ud83d\\ude00\",\"pain_by_exercise\":{\"10\":\"caution\",\"2\":\"ok\"},\"rules_version\":\"p1-16-v1\",\"slot\":{\"inherited_scheme\":null,\"metric\":\"reps\",\"planned_sets\":{\"$number\":\"4\"},\"range\":{\"increment\":{\"$number\":\"1\"},\"maximum\":{\"$number\":\"12\"},\"minimum\":{\"$number\":\"6.125\"}},\"remaining_sets\":{\"$number\":\"2\"},\"source_plan_exercise_id\":null,\"target_rir\":{\"$number\":\"2\"}},\"source_exercise_id\":{\"$number\":\"2147483648\"},\"source_session_exercise_uuid\":null}"
+    }
+  ]
+}
