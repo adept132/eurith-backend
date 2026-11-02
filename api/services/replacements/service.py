@@ -31,6 +31,11 @@ def fact_signature(raw):
     return {k:parsed.get(k) for k in ('weight','reps','is_completed','performance_snapshot','notes','effort_level','set_type','parent_client_uuid','warmup_snapshot','shown_target_snapshot')}
 
 
+def persisted_facts(row):
+    parents={s.id:s.client_uuid for s in row.sets}
+    return [{**row_dict(s),'parent_client_uuid':parents.get(s.parent_set_id)} for s in row.sets]
+
+
 async def validate_slot(db, owner_id, workout, slot_id):
     if slot_id is None:
         return
@@ -47,7 +52,7 @@ async def validate_replacement_journal(db, owner_id, workout, payload, loaded_ro
     ledger = deepcopy(workout.replacement_operations or {})
     current = {r.client_uuid: dict(exercise_id=r.exercise_id, replacement_context=r.replacement_context,
                target_sets=r.target_sets, source_plan_exercise_id=r.source_plan_exercise_id,
-               sets=[row_dict(s) for s in r.sets], server_id=r.id) for r in loaded_rows if r.client_uuid}
+               sets=persisted_facts(r), server_id=r.id) for r in loaded_rows if r.client_uuid}
     rows_by_id = {r.id:r for r in loaded_rows}
     final = {s.client_uuid:s for s in payload.exercises if not s.deleted}
     validated = {}
@@ -104,7 +109,7 @@ async def validate_replacement_journal(db, owner_id, workout, payload, loaded_ro
             if prior is None and sid is not None:
                 r = rows_by_id[sid]
                 prior = dict(exercise_id=r.exercise_id,replacement_context=r.replacement_context,target_sets=r.target_sets,
-                             source_plan_exercise_id=r.source_plan_exercise_id,sets=[row_dict(s) for s in r.sets])
+                             source_plan_exercise_id=r.source_plan_exercise_id,sets=persisted_facts(r))
             evidence = deepcopy(source)
             evidence['exercise_id'] = project(source['exercise_id'])
             if evidence['exercise_id'] != project(ctx['source_exercise_id']):

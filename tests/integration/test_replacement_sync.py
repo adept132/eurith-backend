@@ -138,9 +138,15 @@ async def test_empty_technical_set_allows_validated_reassignment(client,fresh_ex
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('tamper',[False,True])
-async def test_split_keeps_source_facts(client,fresh_exercise,test_user,candidate,tamper):
+@pytest.mark.parametrize('persisted',[False,True])
+async def test_split_keeps_source_facts(client,fresh_exercise,test_user,candidate,tamper,persisted):
     body=snapshot(fresh_exercise.id,sets=[dict(client_uuid='performed',set_number=1,weight=12,reps=8,is_completed=True)])
     source=body['exercises'][0];source['target_sets']=4
+    source['sets'].append(dict(client_uuid='child',set_number=2,set_type='drop',parent_client_uuid='performed',weight=8,reps=6,is_completed=True))
+    if persisted:
+        initial=await client.post('/sync/workouts',json=body)
+        assert initial.status_code==200,initial.text
+        body['base_version']=initial.json()['sync_version']
     journal=record(source,candidate.id,test_user.id)
     journal['context']['slot']['planned_sets']=4
     fp=context_fingerprint(journal['context']);journal['operation']['context_fingerprint']=fp;journal['assignment']['context_fingerprint']=fp
