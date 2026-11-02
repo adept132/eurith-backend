@@ -209,3 +209,42 @@ async def test_active_model_unknown_dose_preserves_incomplete_muscle_coverage(db
     evidence=await load_replacement_fatigue_evidence(db,test_user.id,now=now,active_workout_uuid=local['client_uuid'],active_snapshot=local)
     assert evidence['fatigued_muscles']==[]
     assert 'fatigue_muscle_coverage_incomplete' in evidence['completeness']
+
+@pytest.mark.asyncio
+async def test_adopted_owned_server_workout_new_local_uuid_before_first_sync(client,db,fresh_exercise,test_user):
+    w=WorkoutSession(app_user_id=test_user.id,source='free',status='active',started_at=datetime.now(timezone.utc))
+    db.add(w);await db.flush()
+    e=WorkoutSessionExercise(workout_session_id=w.id,exercise_id=fresh_exercise.id,order_index=0,target_sets=4)
+    db.add(e);await db.flush()
+    f=WorkoutSessionSet(workout_session_exercise_id=e.id,set_number=1,set_type='normal',weight=40,reps=8,is_completed=True)
+    db.add(f);await db.commit()
+    local_uuid,ex_uuid,set_uuid=map(lambda _:str(uuid4()),range(3))
+    body=dict(source_exercise_id=fresh_exercise.id,context_kind='active_session',workout_uuid=local_uuid,source_session_exercise_uuid=ex_uuid,
+        active_snapshot=dict(client_uuid=local_uuid,server_id=w.id,source='free',status='active',started_at=w.started_at.isoformat(),
+            exercises=[dict(client_uuid=ex_uuid,server_id=e.id,exercise_id=fresh_exercise.id,order_index=0,target_sets=4,
+                sets=[dict(client_uuid=set_uuid,server_id=f.id,set_number=1,set_type='normal',weight=40,reps=8,is_completed=True)])]))
+    r=await client.post('/exercises/replacements/alternatives',json=body)
+    assert r.status_code==200,r.text
+    data=r.json()
+    assert data['context']['slot']['remaining_sets']==3
+    evidence=data['fatigue_evidence']
+    assert evidence['historical_events']==[]
+    assert len(evidence['active_events'])==1
+    assert evidence['params']['cold_start_days']==14
+    assert evidence['mode'] in {'active','legacy','shadow'}
+    body['active_snapshot']['server_id']=2147483000
+    assert (await client.post('/exercises/replacements/alternatives',json=body)).status_code==404
+    from api.services.models import AppUser
+    foreign=AppUser(firebase_uid='foreign-'+uuid4().hex,email=uuid4().hex+'@example.com')
+    db.add(foreign);await db.flush()
+    foreign_workout=WorkoutSession(app_user_id=foreign.id,client_uuid=str(uuid4()),source='free',status='active',started_at=w.started_at)
+    db.add(foreign_workout);await db.commit()
+    try:
+        body['active_snapshot']['server_id']=foreign_workout.id
+        assert (await client.post('/exercises/replacements/alternatives',json=body)).status_code==404
+        # An own server alias never authorizes another owner's UUID either.
+        body['active_snapshot']['server_id']=w.id
+        body['workout_uuid']=body['active_snapshot']['client_uuid']=foreign_workout.client_uuid
+        assert (await client.post('/exercises/replacements/alternatives',json=body)).status_code==404
+    finally:
+        await db.delete(foreign_workout);await db.delete(foreign);await db.commit()

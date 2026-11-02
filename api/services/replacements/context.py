@@ -78,6 +78,12 @@ async def _resolve_active(db,owner_id,request):
     uuid=request.get('workout_uuid') or (snapshot or {}).get('client_uuid')
     if not uuid: raise HTTPException(422,'workout_uuid required')
     workout=(await db.scalars(select(WorkoutSession).where(WorkoutSession.client_uuid==uuid,WorkoutSession.app_user_id==owner_id).options(selectinload(WorkoutSession.exercises).selectinload(WorkoutSessionExercise.sets)))).first()
+    # Adopted own HTTP workouts acquire local UUIDs before their first sync.
+    # A bounded owner-checked server alias is the existing sync snapshot protocol.
+    if workout is None and snapshot and snapshot.get('server_id') is not None:
+        if (await db.scalars(select(WorkoutSession.id).where(WorkoutSession.client_uuid==uuid))).first():
+            raise HTTPException(404,'Workout not found')
+        workout=(await db.scalars(select(WorkoutSession).where(WorkoutSession.id==snapshot['server_id'],WorkoutSession.app_user_id==owner_id).options(selectinload(WorkoutSession.exercises).selectinload(WorkoutSessionExercise.sets)))).first()
     if workout is None and not snapshot: raise HTTPException(404,'Workout not found')
     if workout and workout.status!='active': raise HTTPException(409,'Workout is not active')
     if snapshot:
@@ -163,7 +169,7 @@ async def _collect(db,owner_id,request):
     linked=list((await db.scalars(select(UserObservation).where(UserObservation.app_user_id==owner_id,UserObservation.client_uuid==linked_uuid))).all()) if linked_uuid and checkin_enabled(settings) else []
     readiness=await verdict_for_checkin(db,owner_id,linked_uuid,settings)
     if checkin_enabled(settings) and readiness is None: completeness.append('readiness_incomplete')
-    evidence=await load_replacement_fatigue_evidence(db,owner_id,now=now,active_workout_uuid=getattr(workout,'client_uuid',None),active_snapshot=snapshot) if workout else None
+    evidence=await load_replacement_fatigue_evidence(db,owner_id,now=now,active_workout_uuid=getattr(workout,'client_uuid',None),active_workout_id=getattr(workout,'id',None),active_snapshot=snapshot) if workout else None
     fatigued=[]
     if evidence:
         fatigued=evidence.pop('fatigued_muscles',[])

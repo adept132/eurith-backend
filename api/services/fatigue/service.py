@@ -63,7 +63,7 @@ class _Loaded:
 
 async def _load(
     db: AsyncSession, app_user_id: int, now: datetime, p: FatigueParams,
-    *, exclude_workout_uuid: str | None = None,
+    *, exclude_workout_uuid: str | None = None, exclude_workout_id: int | None = None,
 ) -> _Loaded:
     since = now - timedelta(days=p.window_days)
 
@@ -105,6 +105,8 @@ async def _load(
     if exclude_workout_uuid:
         from sqlalchemy import or_
         stmt = stmt.where(or_(WorkoutSession.client_uuid.is_(None),WorkoutSession.client_uuid != exclude_workout_uuid))
+    if exclude_workout_id is not None:
+        stmt = stmt.where(WorkoutSession.id != exclude_workout_id)
     out = _Loaded()
     seen_sessions: dict[int, bool] = {}
 
@@ -150,7 +152,7 @@ Event = tuple[datetime, float]
 
 
 async def load_replacement_fatigue_evidence(db, owner_id: int, *, now: datetime,
-                                          active_workout_uuid=None, active_snapshot=None):
+                                          active_workout_uuid=None, active_snapshot=None, active_workout_id=None):
     """Owner-only replay input; active snapshot replaces, never adds to, DB facts.
 
     This exports deployed legacy model input without capturing regional references
@@ -162,26 +164,28 @@ async def load_replacement_fatigue_evidence(db, owner_id: int, *, now: datetime,
     from api.services.exercise_tracking.legacy import legacy_scalar_eligible
     from api.services.volume.measure import is_working_row
     from types import SimpleNamespace
-    loaded=await _load(db,owner_id,now,DEFAULT_PARAMS,exclude_workout_uuid=active_workout_uuid)
+    loaded=await _load(db,owner_id,now,DEFAULT_PARAMS,exclude_workout_uuid=active_workout_uuid,exclude_workout_id=active_workout_id)
     historical=[asdict(i) for i in loaded.impulses]
     for item in historical: item['at']=item['at'].isoformat()
     active=[]; covered=[]; incomplete=[]
     from api.services.models import ExerciseLoadReference
     # Raw saved P1-11 inputs preserve alternative metrics. Full canonical history
     # is needed to choose an immutable first-observation reference locally.
-    tracking_rows=(await db.execute(select(WorkoutSession.client_uuid,WorkoutSession.started_at,
+    tracking_rows=(await db.execute(select(WorkoutSession.id,WorkoutSession.client_uuid,WorkoutSession.started_at,
         WorkoutSession.analytics_snapshot,WorkoutSessionSet,WorkoutSessionExercise.exercise_id,
         Exercise.source,Exercise.main_muscle_group,Exercise.secondary_muscle_groups,Exercise.fatigue_tier).select_from(WorkoutSessionSet).join(
         WorkoutSessionExercise,WorkoutSessionSet.workout_session_exercise_id==WorkoutSessionExercise.id).join(
         WorkoutSession,WorkoutSessionExercise.workout_session_id==WorkoutSession.id).join(
         Exercise,WorkoutSessionExercise.exercise_id==Exercise.id).where(
         WorkoutSession.app_user_id==owner_id,WorkoutSession.started_at<=now))).all()
-    tracking=[]; active_rows=[]; legacy_count=0
-    for uuid,at,analytics,fact,exercise_id,source,main,secondary,tier in tracking_rows:
-        if active_snapshot and uuid==active_workout_uuid: continue
+    tracking=[]; active_rows=[]; legacy_count=0; legacy_historical_count=0
+    for workout_id,uuid,at,analytics,fact,exercise_id,source,main,secondary,tier in tracking_rows:
+        is_active=(active_workout_id is not None and workout_id==active_workout_id) or (active_workout_uuid is not None and uuid==active_workout_uuid)
+        if active_snapshot and is_active: continue
         if fact.performance_snapshot is None and at>=now-timedelta(days=DEFAULT_PARAMS.window_days) and is_working_row(fact):
             legacy_count+=1
-        if uuid==active_workout_uuid:
+            if not is_active: legacy_historical_count+=1
+        if is_active:
             covered.append(fact.client_uuid or f'server:{fact.id}')
             if is_working_row(fact) and fact.weight is not None and fact.reps is not None:
                 impulse=core.SetImpulse(at,float(fact.weight),fact.reps,effort_to_rir(fact.effort_level),to_system_key(main) or main,
@@ -193,7 +197,7 @@ async def load_replacement_fatigue_evidence(db, owner_id: int, *, now: datetime,
                 analytics_snapshot=analytics,set_type=fact.set_type,parent_set_id=fact.parent_set_id,is_anomalous=fact.is_anomalous,is_completed=fact.is_completed,
                 main_muscle_group=main,secondary_muscle_groups=secondary or [],fatigue_tier=tier or 2,
                 weight=None if fact.weight is None else float(fact.weight),reps=fact.reps,effort_level=fact.effort_level)
-            (active_rows if uuid==active_workout_uuid else tracking).append(event)
+            (active_rows if is_active else tracking).append(event)
     references=(await db.scalars(select(ExerciseLoadReference).where(ExerciseLoadReference.owner==owner_id))).all()
     if active_snapshot:
         started=active_snapshot.get('started_at') or now
@@ -247,7 +251,15 @@ async def load_replacement_fatigue_evidence(db, owner_id: int, *, now: datetime,
             if core.readiness_z(_daily_series(events,48.,now,days),DEFAULT_PARAMS,tau_hours=48.).band=='fatigued': fatigued.append(m)
         if admitted_tracking.legacy_count:
             fatigued=[];incomplete.append('fatigue_mixed_legacy_scale')
+    from api.services.progression.params import EFFORT_TO_RIR
+    for event in tracking+active_rows:
+        main=to_system_key(event['main_muscle_group'])
+        roles={to_system_key(m):'secondary' for m in event['secondary_muscle_groups'] if to_system_key(m)}
+        if main: roles[main]='main'
+        event['muscle_roles']=roles
     return dict(model_version=MODEL_VERSION,as_of=now.isoformat(),historical_events=historical,
+        params=asdict(DEFAULT_PARAMS),mode=fatigue_mode(),effort_to_rir=EFFORT_TO_RIR,tracking_nonreps_internal=7.5,
+        legacy_historical_count=legacy_historical_count,
         active_workout_uuid=active_workout_uuid,covered_active_fact_ids=sorted(covered),active_events=active,
         completeness=sorted(set(incomplete)),fatigued_muscles=sorted(fatigued),tracking_model_version=TRACKING_MODEL_VERSION,
         tracking_historical_events=tracking,tracking_active_events=active_rows,
