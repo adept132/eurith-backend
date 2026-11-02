@@ -83,12 +83,17 @@ def assignment_from_context(ctx, candidate_id, slot, context, explicit_scheme=No
         # Retain measured strength but remove comparisons against a different
         # assignment before engine rebuild_state() can reconstruct miss counters.
         # Shown targets override the session prescription in evaluate(), including
-        # sessions without a prescription. Every comparison basis is independent.
-        history=replace(ctx.history,sessions=tuple(replace(s,
-            prescription=s.prescription if compatible_prescription(s.prescription) else None,
-            initial_prescription=s.initial_prescription if compatible_prescription(s.initial_prescription) else None,
-            sets=tuple(f if compatible_target(f.shown_target) else replace(f,shown_target=None) for f in s.sets))
-            for s in ctx.history.sessions))
+        # sessions without a prescription. Check each target, but keep its known
+        # parent scheme/range: numeric containment alone cannot prove compatibility.
+        def comparison_session(session):
+            parent=session.prescription if session.prescription is not None else session.initial_prescription
+            parent_compatible=compatible_prescription(parent)
+            return replace(session,
+                prescription=session.prescription if compatible_prescription(session.prescription) else None,
+                initial_prescription=session.initial_prescription if compatible_prescription(session.initial_prescription) else None,
+                sets=tuple(f if parent_compatible and compatible_target(f.shown_target)
+                    else replace(f,shown_target=None) for f in session.sets))
+        history=replace(ctx.history,sessions=tuple(comparison_session(s) for s in ctx.history.sessions))
         ctx=replace(ctx,history=history)
         prescription=plan_exercise(ctx,override=override)
         result.update(scheme=prescription.scheme,range=range_value or dict(rep_min=low,rep_max=high))

@@ -63,6 +63,22 @@ def test_incompatible_initial_prescription_is_reset_independently():
     assert expected['prescription']['sets'][0]['weight_kg']==35
     assert got==expected
 
+@pytest.mark.parametrize('old_scheme,old_range,expected_weight',[
+    ('fixed_increment',[6,8],40),
+    ('double',[6,10],40),
+    ('double',[6,8],35),
+])
+def test_shown_comparison_requires_compatible_known_parent(old_scheme,old_range,expected_weight):
+    from api.services.replacements.assignment import assignment_from_context
+    ctx,slot,context=inputs()
+    shown=SetPrescription(1,40,8,8,0)
+    parent=Prescription(old_scheme,(shown,),'no_available_step','',basis={'rep_range':old_range})
+    sessions=tuple(SessionFact(i,None,parent,(SetFact(1,40,7,2,shown_target=shown),)) for i in range(3))
+    got=assignment_from_context(replace(ctx,history=ExerciseHistory(2,sessions)),2,slot,context,explicit_scheme='double')
+    assert got['prescription']['sets'][0]['weight_kg']==expected_weight
+    assert got['prescription']['scheme']=='double' and got['basis']=='own_history'
+    assert sessions[0].sets[0].shown_target==shown  # adapter leaves saved facts untouched
+
 def test_already_adapted_volume_not_trimmed_again():
     from api.services.replacements.assignment import assignment_from_context
     ctx,slot,context=inputs(); slot.update(remaining_sets=4,volume_adapted=True)
