@@ -85,6 +85,17 @@ def test_metric_assignment_dispatches_own_positions(case):
     first=got['prescription']['sets'][0]
     assert (first['target']['value'] if first['target'] else None)==case['expected']['value']
 
+def test_changed_metric_range_cannot_replay_old_two_miss_reduction():
+    from api.services.replacements.assignment import assignment_from_context
+    from api.services.progression.metric_types import MetricContext
+    case=next(c for c in METRIC if c['name']=='two_misses')
+    mc=MetricContext.model_validate(case['context']);ctx,slot,context=inputs()
+    original=mc.history[-1].snapshot.target
+    slot.update(remaining_sets=1,metric=mc.profile.metric,range=dict(minimum=1,maximum=100,increment=1),target_rir=mc.target_rir)
+    got=assignment_from_context(replace(ctx,metric_context=mc),2,slot,context)
+    first=got['prescription']['sets'][0]
+    assert first['target']['value']==original.value and first['misses']==0
+
 def test_volume_flag_false_fingerprints_like_absent():
     from api.services.replacements.policy import context_fingerprint
     _,slot,context=inputs()

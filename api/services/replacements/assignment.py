@@ -55,7 +55,9 @@ def assignment_from_context(ctx, candidate_id, slot, context, explicit_scheme=No
         mc=mc.model_copy(update=dict(range=r,target_rir=rir,working_ordinals=tuple(range(1,count+1)),retained_targets={}))
         # First resolve physical compatibility using the existing engine; only
         # then seed changed assignments from those own targets with a new identity.
-        initial=plan_exercise(replace(ctx,metric_context=mc))
+        basis_history=tuple(f.model_copy(update={'snapshot':f.snapshot.model_copy(update={
+            'result':f.snapshot.result.model_copy(update={'state':'pending'})})}) for f in mc.history)
+        initial=plan_exercise(replace(ctx,metric_context=mc.model_copy(update={'history':basis_history})))
         retained={}
         for s in initial.sets:
             if s.target and (changed or s.target.target_rir!=rir or s.target.value<r.minimum or (r.maximum is not None and s.target.value>r.maximum)):
