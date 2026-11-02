@@ -10,6 +10,7 @@ from api.schemas.warmups import WarmupGroupSnapshot, WarmupRowSnapshot
 
 
 class ReplacementSlotRequest(BaseModel):
+    volume_adapted: bool = False
     planned_sets: int | None = Field(default=None, ge=0, le=1000)
     remaining_sets: int | None = Field(default=None, ge=0, le=1000)
     metric: Literal['reps','seconds','steps'] = 'reps'
@@ -20,6 +21,8 @@ class ReplacementSlotRequest(BaseModel):
 
 
 class ReplacementPreviewRequest(BaseModel):
+    selection_source: Literal['recommended','manual'] = 'recommended'
+    readiness_checkin_uuid: str | None = Field(default=None, max_length=64)
     source_exercise_id: int = Field(gt=0)
     candidate_exercise_id: int | None = Field(default=None, gt=0)
     context_kind: Literal['active_session','plan_draft','generator_draft']

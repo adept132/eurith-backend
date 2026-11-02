@@ -27,7 +27,7 @@ def apply_volume_trim(
     prescription: Prescription, ctx: SchemeContext
 ) -> Prescription:
     """Снять подходы с конца по уровню готовности упражнения."""
-    if not prescription.sets:
+    if not prescription.sets or ctx.volume_already_adapted:
         return prescription
     if ctx.readiness_source is None:
         return prescription

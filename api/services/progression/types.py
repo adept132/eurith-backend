@@ -206,3 +206,4 @@ class SchemeContext:
     # семантику ради одного правила нельзя.
     last_session_skipped: bool = False
     metric_context: Any = None
+    volume_already_adapted: bool = False

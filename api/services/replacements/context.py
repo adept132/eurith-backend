@@ -61,10 +61,11 @@ def slot_from_row(row,exercise):
     if range_value is None:
         low=first.get('rep_min',row.get('recommended_rep_min'))
         high=first.get('rep_max',row.get('recommended_rep_max'))
-        if low is not None: range_value={'rep_min':low,'rep_max':high if high is not None else low}
+        if low is not None: range_value={'rep_min':low,'rep_max':high}
     return dict(planned_sets=quota,remaining_sets=remaining_working_sets(quota,facts) if quota is not None else None,
         metric=profile.get('metric','reps'),range=range_value,target_rir=prescription.get('target_rir',first.get('rir',row.get('recommended_rir'))),
-        inherited_scheme=prescription.get('scheme'),source_plan_exercise_id=None)
+        inherited_scheme=prescription.get('scheme'),source_plan_exercise_id=None,
+        **({'volume_adapted':True} if prescription.get('volume_delta',0)<0 else {}))
 
 async def _owned_exercise(db,owner_id,id):
     row=(await db.scalars(get_base_exercise_query(owner_id).where(Exercise.id==id))).first()
@@ -150,9 +151,18 @@ async def _collect(db,owner_id,request):
     prefs=await ExerciseSearchService.preference_map(db,owner_id)
     catalog=list((await db.scalars(get_base_exercise_query(owner_id))).all())
     pool=[e for e in catalog if e.id!=source.id and matches_source(source,e) and prefs.get(e.id)!='disliked' and replacement_eligibility(e,settings,gym,setups,bands)[0]]
+    evaluated_pool=list(pool)
+    if request.get('selection_source')=='manual' and request.get('candidate_exercise_id') not in {e.id for e in pool}:
+        explicit=await _owned_exercise(db,owner_id,request['candidate_exercise_id'])
+        evaluated_pool.append(explicit)
     # Freshness and future bounds use wall time, independent of reusable anchor.
     observations=list((await db.scalars(select(UserObservation).where(UserObservation.app_user_id==owner_id,UserObservation.kind==params.KIND_PAIN,UserObservation.observed_at>=now-timedelta(days=params.PAIN_ACTIVE_DAYS),UserObservation.observed_at<=now).order_by(UserObservation.observed_at,UserObservation.id))).all()) if workout and checkin_enabled(settings) else []
     pain={r.subject:int(r.value) for r in observations if r.subject}
+    from api.services.readiness.repository import verdict_for_checkin
+    linked_uuid=request.get('readiness_checkin_uuid')
+    linked=list((await db.scalars(select(UserObservation).where(UserObservation.app_user_id==owner_id,UserObservation.client_uuid==linked_uuid))).all()) if linked_uuid and checkin_enabled(settings) else []
+    readiness=await verdict_for_checkin(db,owner_id,linked_uuid,settings)
+    if workout and checkin_enabled(settings) and readiness is None: completeness.append('readiness_incomplete')
     evidence=await load_replacement_fatigue_evidence(db,owner_id,now=now,active_workout_uuid=getattr(workout,'client_uuid',None),active_snapshot=snapshot) if workout else None
     fatigued=[]
     if evidence:
@@ -160,16 +170,22 @@ async def _collect(db,owner_id,request):
         completeness.extend(evidence['completeness'])
     else: completeness.append('fatigue_not_current')
     from api.services.exercise_tracking.replacements import replacement_history_ages
-    history,histories,history_incomplete=await replacement_history_ages(db,owner_id,pool,environment,now=now,as_of=anchor)
+    history,histories,history_incomplete=await replacement_history_ages(db,owner_id,evaluated_pool,environment,now=now,as_of=anchor)
     completeness.extend(history_incomplete)
     if exercise_projection(source)['muscle_roles'] is None or any(exercise_projection(e)['muscle_roles'] is None for e in pool): completeness.append('muscle_profile_incomplete')
     context=dict(rules_version=P116_RULES_VERSION,owner_scope=f'account:{owner_id}',source_exercise_id=source.id,
         source_session_exercise_uuid=request.get('source_session_exercise_uuid'),context_kind=request['context_kind'],slot=slot,
         inventory_revision=revision([settings,row_dict(gym) if hasattr(gym,'__table__') else vars(gym),[row_dict(s) for s in setups],bands]),
-        catalog_revision=revision([row_dict(e) for e in catalog]),observation_revision=revision([row_dict(r) for r in observations]),
+        catalog_revision=revision([row_dict(e) for e in catalog]),observation_revision=revision([row_dict(r) for r in observations+linked]),
         history_revision=revision(histories),active_facts_revision=revision(snapshot or (row if workout else None)),as_of=anchor.isoformat(),completeness=sorted(set(completeness)),
-        pain_by_exercise={str(e.id):pain_for_exercise(e,pain,known=bool(observations)) for e in pool},fatigued_muscles=fatigued,
+        pain_by_exercise={str(e.id):pain_for_exercise(e,pain,known=bool(observations)) for e in evaluated_pool},fatigued_muscles=fatigued,
         history_by_exercise=history,history_window_days=history_policy()['history_window_days'],favorite_exercise_ids=sorted(k for k,v in prefs.items() if v=='favorite'))
+    if workout:
+        # Primitive server-produced assembly metadata, never a client authority.
+        # Effective physical inventory is already covered by inventory_revision.
+        context['assignment_environment']=json.loads(json.dumps({k:getattr(workout,k,None) for k in ('gym_profile_id','gym_snapshot','band_availability_overrides','app_user_mesocycle_id','mesocycle_phase','training_block_id')},default=str))
+    if linked_uuid: context['readiness_checkin_uuid']=linked_uuid
+    if readiness is not None: context['readiness']=readiness.to_dict()
     return context,source,pool,evidence
 
 async def build_replacement_context(db,owner_id,request):

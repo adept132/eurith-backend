@@ -63,9 +63,14 @@ def context_fingerprint(context: ReplacementContext) -> str:
     independently rebuild authorized context. Numbers use normalized decimals.
     """
     fields = {k:context.get(k) for k in _FIELDS}
+    for key in ('assignment_environment','readiness','readiness_checkin_uuid'):
+        if context.get(key) is not None:
+            fields[key]=context[key]
     slot = fields['slot']
     if isinstance(slot, dict):
         slot = dict(slot)
+        if not slot.get('volume_adapted'):
+            slot.pop('volume_adapted', None)
         range_value = slot.get('range')
         if hasattr(range_value, 'model_dump'):
             range_value = range_value.model_dump(mode='json')

@@ -1,0 +1,80 @@
+from datetime import datetime, timezone
+from uuid import uuid4
+import pytest
+from sqlalchemy import event
+from app.database import engine
+from api.services.models import Exercise, WorkoutSession, WorkoutSessionExercise, WorkoutSessionSet
+
+@pytest.mark.asyncio
+async def test_preview_preserves_active_slot_readonly_and_rejects_stale_context(client,db,fresh_exercise,test_user):
+    fresh_exercise.main_muscle_group='Грудь'
+    candidate=Exercise(app_user_id=test_user.id,source='custom',name=uuid4().hex,category='isolation',difficulty='beginner',main_muscle_group='Грудь',equipment_needed=[])
+    db.add(candidate)
+    workout=WorkoutSession(app_user_id=test_user.id,client_uuid=str(uuid4()),source='free',status='active',started_at=datetime.now(timezone.utc))
+    db.add(workout);await db.flush()
+    row=WorkoutSessionExercise(workout_session_id=workout.id,client_uuid=str(uuid4()),exercise_id=fresh_exercise.id,order_index=0,target_sets=4,recommended_weight=80,recommended_rep_min=6,recommended_rep_max=8,recommended_rir=0)
+    db.add(row);await db.flush()
+    for ordinal in (1,2):
+        db.add(WorkoutSessionSet(workout_session_exercise_id=row.id,client_uuid=str(uuid4()),set_number=ordinal,set_type='normal',weight=80,reps=6,is_completed=True))
+    await db.commit()
+    body=dict(source_exercise_id=fresh_exercise.id,candidate_exercise_id=candidate.id,context_kind='active_session',workout_uuid=workout.client_uuid,source_session_exercise_uuid=row.client_uuid)
+    statements=[]
+    def capture(conn,cursor,statement,parameters,context,executemany): statements.append(statement)
+    event.listen(engine.sync_engine,'before_cursor_execute',capture)
+    try:
+        response=await client.post('/exercises/replacements/preview',json=body)
+        assert response.status_code==200,response.text
+        data=response.json();assignment=data['assignment']
+        assert assignment['target_sets']==2 and assignment['target_rir']==0
+        assert assignment['range']==dict(rep_min=6,rep_max=8)
+        assert assignment['basis']=='manual_required' and assignment['prescription'] is None
+        body.update(context_as_of=data['context']['as_of'],expected_context_fingerprint=data['context_fingerprint'])
+        assert (await client.post('/exercises/replacements/preview',json=body)).json()==data
+        body['expected_context_fingerprint']='stale'
+        assert (await client.post('/exercises/replacements/preview',json=body)).status_code==409
+        assert all(s.lstrip().lower().startswith('select') for s in statements)
+    finally: event.remove(engine.sync_engine,'before_cursor_execute',capture)
+
+@pytest.mark.asyncio
+async def test_manual_preview_can_warn_about_pain_limit_outside_auto_family(client,db,fresh_exercise,test_user):
+    from api.services.models import UserObservation
+    candidate=Exercise(app_user_id=test_user.id,source='custom',name=uuid4().hex,category='isolation',difficulty='beginner',main_muscle_group='Грудь',equipment_needed=[])
+    db.add(candidate)
+    workout=WorkoutSession(app_user_id=test_user.id,client_uuid=str(uuid4()),source='free',status='active',started_at=datetime.now(timezone.utc))
+    db.add(workout);await db.flush()
+    row=WorkoutSessionExercise(workout_session_id=workout.id,client_uuid=str(uuid4()),exercise_id=fresh_exercise.id,order_index=0,target_sets=4,recommended_rep_min=6,recommended_rep_max=8,recommended_rir=0)
+    db.add(row)
+    db.add(UserObservation(app_user_id=test_user.id,client_uuid=str(uuid4()),kind='pain',subject='chest',value=2,source='checkin',observed_at=datetime.now(timezone.utc)))
+    await db.commit()
+    body=dict(source_exercise_id=fresh_exercise.id,candidate_exercise_id=candidate.id,context_kind='active_session',workout_uuid=workout.client_uuid,source_session_exercise_uuid=row.client_uuid,selection_source='manual')
+    response=await client.post('/exercises/replacements/preview',json=body)
+    assert response.status_code==200,response.text
+    assert response.json()['candidate']['pain']=='limit'
+    assert 'pain_limit' in response.json()['candidate']['reason_codes']
+    assert response.json()['selection_source']=='manual'
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('already_trimmed',[False,True])
+async def test_exact_linked_checkin_applies_volume_once(client,db,fresh_exercise,test_user,already_trimmed):
+    from api.services.models import UserObservation
+    fresh_exercise.main_muscle_group='Грудь'
+    candidate=Exercise(app_user_id=test_user.id,source='custom',name=uuid4().hex,category='isolation',difficulty='beginner',main_muscle_group='Грудь',equipment_needed=[])
+    db.add(candidate);await db.flush()
+    now=datetime.now(timezone.utc)
+    past=WorkoutSession(app_user_id=test_user.id,source='free',status='finished',started_at=now,finished_at=now)
+    db.add(past);await db.flush()
+    history=WorkoutSessionExercise(workout_session_id=past.id,exercise_id=candidate.id,order_index=0)
+    db.add(history);await db.flush()
+    db.add(WorkoutSessionSet(workout_session_exercise_id=history.id,set_number=1,set_type='normal',weight=40,reps=8,is_completed=True))
+    linked=str(uuid4())
+    for kind,value in [('sleep',1),('stress',5)]:
+        db.add(UserObservation(app_user_id=test_user.id,client_uuid=linked,kind=kind,value=value,source='checkin',observed_at=now))
+    await db.commit()
+    slot=dict(planned_sets=4,remaining_sets=4,metric='reps',range={'rep_min':6,'rep_max':8},target_rir=0,volume_adapted=already_trimmed)
+    body=dict(source_exercise_id=fresh_exercise.id,candidate_exercise_id=candidate.id,context_kind='generator_draft',draft_slot=slot,readiness_checkin_uuid=linked)
+    response=await client.post('/exercises/replacements/preview',json=body)
+    assert response.status_code==200,response.text
+    data=response.json();assert data['assignment']['target_sets']==(4 if already_trimmed else 2)
+    assert data['context']['readiness']['level']=='limit'
+    body.update(context_as_of=data['context']['as_of'],expected_context_fingerprint=data['context_fingerprint'])
+    assert (await client.post('/exercises/replacements/preview',json=body)).json()==data

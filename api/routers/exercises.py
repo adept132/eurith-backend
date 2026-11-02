@@ -36,6 +36,12 @@ router = APIRouter(tags=["exercises"])
 
 from api.schemas.exercises import ReplacementPreviewRequest, ReplacementCandidatesResponse
 
+@router.post('/exercises/replacements/preview')
+async def replacement_preview(payload: ReplacementPreviewRequest,
+    db: AsyncSession = Depends(get_db), app_user: AppUser = Depends(get_current_app_user)):
+    from api.services.replacements.assignment import preview_replacement
+    return await preview_replacement(db,app_user.id,payload.model_dump(mode='json'))
+
 @router.post('/exercises/replacements/alternatives', response_model=ReplacementCandidatesResponse)
 async def replacement_alternatives(payload: ReplacementPreviewRequest,
     db: AsyncSession = Depends(get_db), app_user: AppUser = Depends(get_current_app_user)):

@@ -28,9 +28,10 @@ class WorkingFact(TypedDict):
 
 class LegacyRepRange(TypedDict):
     rep_min: int
-    rep_max: int
+    rep_max: int | None
 
 class ReplacementSlot(TypedDict):
+    volume_adapted: NotRequired[bool]
     planned_sets: int | None
     remaining_sets: int | None
     metric: TrackingMetric
@@ -40,6 +41,9 @@ class ReplacementSlot(TypedDict):
     source_plan_exercise_id: int | None
 
 class ReplacementContext(TypedDict):
+    assignment_environment: NotRequired[dict]
+    readiness: NotRequired[dict | None]
+    readiness_checkin_uuid: NotRequired[str | None]
     rules_version: str
     owner_scope: str
     source_exercise_id: int
@@ -111,6 +115,8 @@ class ReplacementResult(TypedDict):
     replacement_plan_id: NotRequired[int | None]
 
 class ReplacementPreviewRequest(TypedDict):
+    selection_source: NotRequired[Literal['recommended','manual']]
+    readiness_checkin_uuid: NotRequired[str | None]
     source_exercise_id: int
     candidate_exercise_id: NotRequired[int | None]
     context_kind: ContextKind

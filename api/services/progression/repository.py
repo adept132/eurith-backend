@@ -260,6 +260,7 @@ async def load_history(
     exercise_id: int,
     limit: int = HISTORY_LIMIT,
     load_context: EffectiveLoadContext | None = None,
+    fact_filter=None,
 ) -> ExerciseHistory:
     """Последние завершённые сессии с упражнением, от новой к старой."""
     stmt = (
@@ -325,6 +326,7 @@ async def load_history(
             for s in se.sets
             if s.is_completed and s.parent_set_id is None
             and (load_context is None or _matches_load_context(s, load_context))
+            and (fact_filter is None or fact_filter(s))
         )
 
         # P0-11: показанная цель важнее обещанной. live_prescription
