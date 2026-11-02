@@ -874,6 +874,13 @@ async def create_custom_exercise(
         if existing:
             return existing
 
+    if payload.tracking_profile is not None:
+        from api.services.exercise_tracking.config import enabled
+        from api.services.exercise_tracking.writes import require_tracking_creation
+        # Unseen UUIDs may be queued offline. Acceptance survives creation rollback.
+        if not (payload.client_uuid and enabled('P111_ACCEPT_TRACKING_V1')):
+            require_tracking_creation()
+
     # 1. Защита от дубликатов
     duplicate_stmt = select(Exercise).where(
         func.lower(Exercise.name) == payload.name.lower(),
@@ -918,7 +925,8 @@ async def create_custom_exercise(
 
     # === СОЗДАНИЕ ОБЪЕКТА ===
     new_exercise = Exercise(
-        tracking_profile=payload.tracking_profile.model_copy(update={'source': 'user_confirmed'}).model_dump(mode='json'),
+        tracking_profile=(payload.tracking_profile.model_copy(update={'source': 'user_confirmed'}).model_dump(mode='json')
+                          if payload.tracking_profile is not None else None),
         name=payload.name,
         source="custom",
         client_uuid=getattr(payload, "client_uuid", None),

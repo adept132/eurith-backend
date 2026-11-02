@@ -239,11 +239,13 @@ class ExerciseFullHistoryResponse(BaseModel):
     history: List[ExerciseHistoryPoint]
 
 class CustomExerciseCreate(BaseModel):
-    tracking_profile: TrackingProfile
+    tracking_profile: TrackingProfile | None = None
 
     @field_validator('tracking_profile', mode='before')
     @classmethod
     def validate_profile(cls, value):
+        if value is None:
+            return None
         try:
             return TrackingProfile.model_validate(value)
         except TrackingValidationError as exc:
@@ -259,6 +261,8 @@ class CustomExerciseCreate(BaseModel):
     @model_validator(mode='after')
     def explicit_carry_count(self):
         profile = self.tracking_profile
+        if profile is None:
+            return self
         if (profile.metric == 'steps' and profile.load_family == 'external'
                 and profile.weight_basis != 'plates_only' and profile.implement_count is None):
             raise ValueError('implement_count is required for custom loaded steps')

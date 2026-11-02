@@ -1,16 +1,12 @@
 from __future__ import annotations
 import uuid
 import pytest
-LEGACY_PROFILE = {"schema_version":1,"metric":"reps","load_family":"external",
-    "allowed_modes":["external_weight"],"weight_basis":"total","execution_kind":"dynamic",
-    "regional_profile":{"known":False,"regions":{},"source":"test","revision":1},
-    "source":"user_confirmed","revision":1}
 
 pytestmark = pytest.mark.asyncio
 
 
 async def payload(client):
-    exercise = await client.post('/exercises', json=dict(tracking_profile=LEGACY_PROFILE, name=f'Execution {uuid.uuid4().hex[:8]}',
+    exercise = await client.post('/exercises', json=dict(name=f'Execution {uuid.uuid4().hex[:8]}',
         main_muscle_group='Грудь', client_uuid=str(uuid.uuid4())))
     assert exercise.status_code in (200, 201), exercise.text
     exercise_id = exercise.json()['id']

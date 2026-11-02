@@ -5,10 +5,6 @@ import asyncio
 import uuid
 
 import pytest
-LEGACY_PROFILE = {"schema_version":1,"metric":"reps","load_family":"external",
-    "allowed_modes":["external_weight"],"weight_basis":"total","execution_kind":"dynamic",
-    "regional_profile":{"known":False,"regions":{},"source":"test","revision":1},
-    "source":"user_confirmed","revision":1}
 from sqlalchemy import select
 
 from api.services.models import AppUser, WorkoutRoutine
@@ -21,7 +17,6 @@ async def _create_exercise(client, *, name_prefix: str = "Routine") -> int:
     response = await client.post(
         "/exercises",
         json={
-            "tracking_profile": LEGACY_PROFILE,
             "name": f"{name_prefix} {uuid.uuid4().hex[:8]}",
             "main_muscle_group": "Грудь",
             "client_uuid": uuid.uuid4().hex,
@@ -192,7 +187,7 @@ async def test_save_as_routine_drops_weights(client):
     )
 
     assert response.status_code == 201, response.text
-    assert '"weight":' not in response.text
+    assert "weight" not in response.text
     assert response.json()["exercises"][0]["target_sets"] == 1
 
 
