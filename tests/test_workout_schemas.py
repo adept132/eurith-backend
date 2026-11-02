@@ -107,3 +107,11 @@ def test_secondary_muscle_keys_exclude_primary_key():
     )
     assert resp.muscle_key == "chest"
     assert resp.secondary_muscle_keys == ["triceps"]
+
+
+def test_nested_legacy_exercise_without_tracking_profile_stays_readable():
+    from types import SimpleNamespace
+    from api.schemas.workouts import ExerciseShortResponse
+    exercise = ExerciseShortResponse.model_validate(SimpleNamespace(id=1, name='Legacy exercise', main_muscle_group='back'))
+    assert exercise.tracking_profile is None
+    assert exercise.catalog_key is None

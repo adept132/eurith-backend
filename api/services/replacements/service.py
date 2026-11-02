@@ -400,7 +400,9 @@ async def _apply_session_replacement(db, owner_id, request):
     else:
         rows[rows.index(source_snap)]=target
     assignment=request['assignment']
-    target.update(skip_remaining=False,exercise_id=op['target_exercise_id'],replacement_context=op,target_sets=assignment['target_sets'],
+    # Execution slots belong to the source identity, just like recorded facts.
+    # Retained source rows keep their bindings; the target starts without them.
+    target.update(skip_remaining=False,execution_state=None,exercise_id=op['target_exercise_id'],replacement_context=op,target_sets=assignment['target_sets'],
         prescription=assignment['prescription'],live_prescription=None,tracking_defaults=None,
         analytics_load_defaults=None,active_load_mode=None,active_setup_id=None,warmup_group=None,
         recommended_weight=None,recommended_rir=assignment['target_rir'],recommended_rep_min=None,recommended_rep_max=None,

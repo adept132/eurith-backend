@@ -16,7 +16,7 @@ from api.services.models import Mesocycle, MesocyclePhase, WorkoutPlan, AppUserP
     WorkoutSession, WorkoutSessionExercise, WorkoutSessionSet, PlanReplacementOperation
 from api.services.validator import AntiSuicideValidator, PlanExerciseInput
 from api.services.scheduling_engine import SchedulingEngine
-from api.services.models import UserSplit, SplitBlueprint, SplitDaySlot, DayBlueprint, Exercise, UserCalendarDay, UserExercisePreference, AppUserMicrocycle, AdvancedGeneratorPreset, UserGoal
+from api.services.models import AppUser, UserSplit, SplitBlueprint, SplitDaySlot, DayBlueprint, Exercise, UserCalendarDay, UserExercisePreference, AppUserMicrocycle, AdvancedGeneratorPreset, UserGoal
 from api.services.volume_service import VolumeService
 from api.services.plan_generator_service import build_day, filter_tracking_pool
 from api.services.plan_generation_insights import (
@@ -34,6 +34,7 @@ from api.services.milestones.service import milestone_accents
 from api.services.models import GymProfile, GymExerciseSetup, ExerciseLoadPreference
 from api.services.gym_selection import eligible_for_gym
 from api.services.load_context import resolve_allowed_modes, resolve_load_context
+from api.services.active_workout_guard import ActiveWorkoutExists, ensure_no_other_active_workout
 from api.schemas.plan import (
     GeneratePlanRequest, GeneratePlanResponse, GeneratedDayOut, GeneratedExerciseOut,
     ConfirmPlanRequest, ConfirmPlanResponse, GenerationInputSummary,
@@ -1391,12 +1392,14 @@ async def apply_plan_to_calendar(
 ):
     """Применить план к календарю (создать тренировочную сессию)."""
 
+    await db.execute(select(AppUser.id).where(AppUser.id == current_user.id).with_for_update())
     # 1. Достаем план вместе с его упражнениями
     stmt = (
         select(WorkoutPlan)
         .where(
             WorkoutPlan.id == plan_id,
-            WorkoutPlan.app_user_id == current_user.id
+            WorkoutPlan.app_user_id == current_user.id,
+            WorkoutPlan.is_archived.is_(False),
         )
         .options(selectinload(WorkoutPlan.exercises))
         .with_for_update()
@@ -1409,6 +1412,11 @@ async def apply_plan_to_calendar(
 
     from api.services.plan_replacement import reject_superseded_plan
     await reject_superseded_plan(db, current_user.id, plan)
+
+    try:
+        await ensure_no_other_active_workout(db, current_user.id)
+    except ActiveWorkoutExists as exc:
+        raise HTTPException(status_code=409, detail="Active workout already exists") from exc
 
     # 2. Создаем новую тренировочную сессию
     new_session = WorkoutSession(

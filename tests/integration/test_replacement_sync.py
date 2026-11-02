@@ -160,7 +160,8 @@ async def test_split_keeps_source_facts(client,fresh_exercise,test_user,candidat
     assert response.status_code==(409 if tamper else 200),response.text
 
 @pytest.mark.asyncio
-async def test_custom_creation_uuid_binds_alias(client,fresh_exercise,test_user):
+async def test_custom_creation_uuid_binds_alias(client,fresh_exercise,test_user,monkeypatch):
+    monkeypatch.setenv('P111_ACCEPT_TRACKING_V1','1')
     uid=str(uuid4())
     profile=dict(schema_version=1,metric='reps',load_family='bodyweight',allowed_modes=['bodyweight'],weight_basis='none',execution_kind='dynamic',regional_profile=dict(known=False,regions={},source='test',revision=1),source='test',revision=1)
     created=await client.post('/exercises',json=dict(name='Offline '+uid,main_muscle_group='back',client_uuid=uid,tracking_profile=profile))
@@ -355,4 +356,5 @@ async def test_contextual_sync_rejects_actual_foreign_plan_without_slot(client,d
     source.update(exercise_id=candidate.id,replacement_context=journal['operation'])
     body['replacement_operations']=[journal]
     response=await client.post('/sync/workouts',json=body)
-    assert response.status_code==404,response.text
+    assert response.status_code==422,response.text
+    assert response.json()['detail']['error']=='invalid_plan_id'

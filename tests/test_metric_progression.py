@@ -56,3 +56,27 @@ def test_positions_are_independent_and_only_working_ordinals_count():
     # Repository assigns ordinals after excluding warmups; zero is never a position.
     with pytest.raises(ValueError):
         MetricContext.model_validate(dict(ctx, history=[dict(second, working_ordinal=0)]))
+
+
+@pytest.mark.parametrize('actual,effort,count,reason,value,misses', [
+    (30, 'medium', 1, 'dose_up', 35, 0),
+    (37, 'failure', 1, 'effort_exceeded', 30, 0),
+    (29, 'medium', 1, 'first_miss', 30, 1),
+    (0, 'medium', 2, 'dose_down', 25, 0),
+])
+def test_actual_seconds_drive_progression(actual, effort, count, reason, value, misses):
+    from copy import deepcopy
+    from api.schemas.exercise_tracking import TrackingSetSnapshot
+    from api.services.progression.metric_types import MetricContext
+    from api.services.progression.metric_engine import plan_metric_positions
+    ctx = deepcopy(GOLDEN[0]['context'])
+    snapshot = deepcopy(ctx['history'][0]['snapshot'])
+    snapshot['result']['actual_seconds'] = actual
+    del snapshot['result']['goal_met']
+    snapshot['result'].update(effort_level=effort, effort_source='user')
+    TrackingSetSnapshot.model_validate(snapshot)
+    ctx['history'] = [dict(working_ordinal=1, snapshot=snapshot, at=f'2026-11-0{i + 1}T10:00:00Z') for i in range(count)]
+    result = plan_metric_positions(MetricContext.model_validate(ctx)).sets[0]
+    assert result.reason_code == reason
+    assert result.target.value == value
+    assert result.misses == misses

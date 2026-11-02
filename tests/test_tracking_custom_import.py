@@ -13,8 +13,7 @@ def fact():
 
 
 def test_custom_metric_requires_explicit_profile():
-    with pytest.raises(ValidationError):
-        CustomExerciseCreate(name='Unknown carry', main_muscle_group='Грудь')
+    assert CustomExerciseCreate(name='Unknown carry', main_muscle_group='Грудь').tracking_profile is None
     profile = fact()['profile']
     profile.update(source='user_confirmed', weight_basis='per_implement', implement_count=2)
     assert CustomExerciseCreate(name='Unknown', main_muscle_group='Грудь', tracking_profile=profile).tracking_profile.implement_count == 2

@@ -131,7 +131,7 @@ async def apply_tracking_catalog(db: AsyncSession, entries: Sequence[CatalogTrac
         if row is None:
             report.created.append(entry.catalog_key)
             if not dry_run:
-                row = Exercise(name=entry.name, category='base', difficulty='beginner', source='catalog', **values)
+                row = Exercise(name=entry.name, category='base', difficulty='beginner', source='default', **values)
                 db.add(row)
         elif all(getattr(row, key) == value for key, value in values.items()):
             report.unchanged.append(entry.catalog_key)

@@ -19,6 +19,7 @@ MuscleRole = Literal['none', 'secondary', 'main', 'unknown']
 History = Literal['recent', 'old', 'none', 'unknown']
 
 class WorkingFact(TypedDict):
+    execution_extra: NotRequired[bool]
     client_uuid: str
     set_type: str
     parent_client_uuid: NotRequired[str | None]

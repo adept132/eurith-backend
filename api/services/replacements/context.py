@@ -55,8 +55,10 @@ def slot_from_row(row,exercise):
     """Quota belongs to this row, never an inferred original replacement chain."""
     prescription=row.get('live_prescription') or row.get('prescription') or {}
     sets=prescription.get('sets') or []
-    quota=row.get('target_sets')
-    if quota is None and sets: quota=len(sets)
+    # Match the deployed execution view: a shown adapted prescription owns
+    # today's slot count; raw target_sets still records the original structure.
+    shown_sets=(row.get('prescription') or {}).get('sets') or []
+    quota=row.get('target_sets') if row.get('replacement_context') else (len(shown_sets) if shown_sets else row.get('target_sets'))
     facts=[]
     parent_ids={s['id']:s.get('client_uuid') or f"server:{s['id']}" for s in row.get('sets',[]) if s.get('id') is not None}
     for s in row.get('sets',[]):

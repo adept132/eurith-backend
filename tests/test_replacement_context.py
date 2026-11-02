@@ -18,6 +18,23 @@ def test_slot_uses_row_quota_and_canonical_result():
     assert slot['remaining_sets']==3
     assert slot['range']['minimum']==20
 
+
+def test_deployed_execution_quota_uses_shown_adaptation_then_final_replacement_count():
+    row=dict(target_sets=3,prescription={'sets':[{}]},sets=[])
+    assert slot_from_row(row,exercise())['remaining_sets']==1
+    row.update(target_sets=2,replacement_context={'assignment_revision':1},live_prescription={'sets':[{}, {}, {}, {}]})
+    assert slot_from_row(row,exercise())['remaining_sets']==2
+
+
+def test_extra_performed_fact_is_retained_without_consuming_planned_remainder():
+    from api.services.replacements.policy import normalize_working_fact, remaining_working_sets
+    from api.services.replacements.service import factual
+    extra=dict(client_uuid='extra',is_completed=True,shown_target_snapshot={'execution':{'extra':True}})
+    normal=dict(client_uuid='planned',is_completed=True)
+    assert factual(extra)
+    assert remaining_working_sets(3,[normalize_working_fact(extra),normal])==2
+    assert slot_from_row(dict(target_sets=3,sets=[extra,normal]),exercise())['remaining_sets']==2
+
 def test_pain_only_and_unknown_annotation():
     assert pain_for_exercise(exercise(),{},known=False)=='unknown'
     assert pain_for_exercise(exercise(),{},known=True)=='ok'

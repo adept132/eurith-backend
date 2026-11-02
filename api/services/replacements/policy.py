@@ -19,9 +19,11 @@ def normalize_working_fact(raw: dict) -> WorkingFact:
         raise ValueError('invalid working fact state')
     if not isinstance(raw.get('client_uuid'), str) or not raw['client_uuid']:
         raise ValueError('working fact identity required')
+    extra = raw.get('execution_extra') is True or ((raw.get('shown_target_snapshot') or {}).get('execution') or {}).get('extra') is True
     return {'client_uuid':raw['client_uuid'], 'set_type':raw.get('set_type', 'working'),
             'parent_client_uuid':raw.get('parent_client_uuid'), 'state':state,
-            'has_manual_input':raw.get('has_manual_input', False), 'anomalous':raw.get('anomalous', False)}
+            'has_manual_input':raw.get('has_manual_input', False), 'anomalous':raw.get('anomalous', False),
+            **({'execution_extra':True} if extra else {})}
 
 def remaining_working_sets(planned: int, facts: Sequence[WorkingFact]) -> int:
     if type(planned) is not int or not 0 <= planned <= 1_000_000_000:
@@ -33,7 +35,7 @@ def remaining_working_sets(planned: int, facts: Sequence[WorkingFact]) -> int:
         if key in unique and unique[key] != fact:
             raise ValueError('contradictory working fact identity')
         unique[key] = fact
-    performed = sum(f['state']=='performed' and f['set_type']!='warmup' and not f['parent_client_uuid'] for f in unique.values())
+    performed = sum(f['state']=='performed' and f['set_type']!='warmup' and not f['parent_client_uuid'] and not f.get('execution_extra') for f in unique.values())
     return max(0, planned-performed)
 
 _FIELDS = ('rules_version','owner_scope','source_exercise_id','source_session_exercise_uuid','context_kind','slot','inventory_revision','catalog_revision','observation_revision','history_revision','active_facts_revision','as_of','completeness','pain_by_exercise','fatigued_muscles','history_by_exercise','history_window_days','favorite_exercise_ids')

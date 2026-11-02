@@ -1,5 +1,6 @@
 from __future__ import annotations
 from api.services.exercise_tracking.writes import apply_tracking_payload, apply_tracking_defaults, validate_tracking_defaults_owner
+from api.services.execution_state import merge_mode, merge_exercise, retire_slots
 
 from api.services.analytics.writes import apply_field, apply_set_context, apply_session_context, fingerprint, json_value
 from api.services.analytics.state import mark_dirty
@@ -37,6 +38,7 @@ from api.services.models import (
     WorkoutRoutine,
     WorkoutSessionExercise,
     WorkoutSessionSet,
+    WorkoutPlan,
 )
 from api.services.notification_service import create_notification
 from api.services.progression import repository as progression_repo
@@ -46,6 +48,8 @@ from api.services.progression.resolve import override_for
 from api.services.readiness import repository as readiness_repo
 from api.services.readiness.types import CheckinSignals
 from api.services.workout_set_context import CONTEXT_KEYS, resolve_set_context
+from api.services.workout_lifecycle import apply_snapshot
+from api.services.active_workout_guard import ActiveWorkoutExists, ensure_no_other_active_workout
 
 router = APIRouter(tags=["sync"])
 
@@ -253,16 +257,49 @@ async def _apply_snapshot(
 
     before_analytics = await fingerprint(db, workout.id) if workout is not None else None
     is_new = workout is None
+    if payload.status in ("active", "paused"):
+        try:
+            await ensure_no_other_active_workout(
+                db,
+                app_user_id,
+                exclude_workout_id=workout.id if workout is not None else None,
+            )
+        except ActiveWorkoutExists as exc:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Active workout already exists",
+            ) from exc
     if is_new:
         workout = WorkoutSession(
             app_user_id=app_user_id,
             client_uuid=payload.client_uuid,
+            status="active",
+            paused_duration_seconds=0,
         )
         db.add(workout)
 
+    if payload.plan_id is not None and (
+        is_new or workout.plan_id != payload.plan_id
+    ):
+        plan_exists = await db.scalar(
+            select(
+                exists().where(
+                    WorkoutPlan.id == payload.plan_id,
+                    WorkoutPlan.app_user_id == app_user_id,
+                    WorkoutPlan.is_archived.is_(False),
+                )
+            )
+        )
+        if not plan_exists:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail={"error": "invalid_plan_id"},
+            )
+
     # 4. Скалярные поля (клиент-авторитетно).
+    if payload.execution_state is not None:
+        workout.execution_state = merge_mode(workout.execution_state, payload.execution_state.model_dump(mode="json"))
     workout.source = payload.source
-    workout.status = payload.status
     workout.split_day_id = payload.split_day_id
     workout.plan_id = payload.plan_id
     if payload.routine_id is not None:
@@ -309,7 +346,14 @@ async def _apply_snapshot(
         await validate_overrides(db, app_user_id, payload.band_availability_overrides)
         workout.band_availability_overrides = {str(k): v for k, v in payload.band_availability_overrides.items()}
     workout.started_at = payload.started_at
-    workout.finished_at = payload.finished_at
+    apply_snapshot(
+        workout,
+        status=payload.status,
+        paused_at=payload.paused_at,
+        paused_duration_seconds=payload.paused_duration_seconds,
+        finished_at=payload.finished_at,
+        now=datetime.now(timezone.utc),
+    )
     await db.flush()
 
     id_map: dict[str, int] = {payload.client_uuid: workout.id}
@@ -434,6 +478,25 @@ async def _apply_snapshot(
             exercise.source_plan_exercise_id = ex_snap.source_plan_exercise_id
         if 'skip_remaining' in ex_snap.model_fields_set:
             exercise.skip_remaining = ex_snap.skip_remaining
+        if ex_snap.execution_state is not None:
+            state = ex_snap.execution_state.model_dump(mode='json')
+            if state['exercise_id'] != ex_snap.exercise_id:
+                raise HTTPException(422, 'Execution state belongs to another exercise')
+            deleted_uuids = {str(row.client_uuid) for row in ex_snap.sets if row.deleted}
+            with db.no_autoflush:
+                deleted_uuids.update(str(uuid) for uuid in (await db.scalars(select(SyncTombstone.client_uuid).where(
+                    SyncTombstone.app_user_id == app_user_id, SyncTombstone.workout_session_id == workout.id,
+                    SyncTombstone.entity_type == 'workout_set', SyncTombstone.client_uuid.is_not(None),
+                ))).all())
+            state = retire_slots(merge_exercise(exercise.execution_state, state, ex_snap.exercise_id), deleted_uuids)
+            own_sets = ({str(row.client_uuid) for row in exercise.sets} | {
+                str(row.client_uuid) for row in ex_snap.sets if not row.deleted
+            }) - deleted_uuids
+            if any(slot['set_client_uuid'] not in own_sets for slot in state['slots'].values() if slot['state'] == 'draft'):
+                raise HTTPException(422, 'Execution slot references a foreign or missing set')
+            exercise.execution_state = state
+        elif exercise.exercise_id != ex_snap.exercise_id:
+            exercise.execution_state = None
         exercise.exercise_id = ex_snap.exercise_id
         exercise.order_index = target_order_by_snapshot[id(ex_snap)]
         exercise.superset_group = ex_snap.superset_group
@@ -473,6 +536,18 @@ async def _apply_snapshot(
         if ex_snap.live_prescription:
             exercise.live_prescription = ex_snap.live_prescription.model_dump(mode="json")
         await db.flush()
+        if workout.source == 'free' and workout.status == 'active' and not exercise_changed and not assignment_changed and replacement is None:
+            # Never assign a new target behind a recorded/pending row. A fresh
+            # empty addition may have only a partial offline history (no_basis).
+            if not ex_snap.sets and (ex_is_new or not exercise.sets):
+                from api.services.models import Exercise
+                from api.services.exercise_utils import get_base_exercise_query
+                from api.services.exercise_tracking.free_workout import enrich_free_prescription
+                catalog = (await db.execute(get_base_exercise_query(app_user_id).where(Exercise.id == exercise.exercise_id))).scalar_one_or_none()
+                if catalog is None:
+                    raise HTTPException(404, 'Exercise not found')
+                exercise.exercise = catalog
+                await enrich_free_prescription(db, exercise, workout, app_user_id)
         if exercise_changed and replacement is None:
             from api.services.exercise_tracking.replacements import replacement_environment, replacement_eligibility, replacement_prescription
             from api.services.models import Exercise
@@ -889,7 +964,7 @@ async def sync_changes(
         # локально нужны незавершённая сессия и недавний контекст.
         stmt = stmt.where(
             or_(
-                WorkoutSession.status == "active",
+                WorkoutSession.status.in_(("active", "paused")),
                 WorkoutSession.updated_at > now - INITIAL_PULL_WINDOW,
             )
         )
