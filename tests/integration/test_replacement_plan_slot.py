@@ -154,6 +154,9 @@ async def test_superseded_plan_hidden_and_fresh_starts_rejected_without_changing
     replacement_id=response.json()['new_plan_id']
     await db.refresh(plan)
     assert plan.is_archived is False  # retained historical calendar/session case
+    source_read=await client.get(f'/plans/{plan.id}')
+    assert source_read.status_code==200,source_read.text
+    assert source_read.json()['future_replacement_plan_id']==replacement_id
     listed=await client.get('/plans/')
     assert {p['id'] for p in listed.json()}=={replacement_id}
     context=await client.get('/workout-center/context')
