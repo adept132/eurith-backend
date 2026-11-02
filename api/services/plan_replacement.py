@@ -390,12 +390,13 @@ async def _load_affected_days(
     today: date,
     *,
     for_update: bool = False,
+    exclude_all_sessions: bool = False,
 ) -> list[UserCalendarDay]:
     active_session = exists(
         select(WorkoutSession.id).where(
             WorkoutSession.calendar_day_id == UserCalendarDay.id,
             WorkoutSession.app_user_id == user_id,
-            WorkoutSession.status.in_(("active", "paused")),
+            *([] if exclude_all_sessions else [WorkoutSession.status.in_(("active", "paused"))]),
         )
     )
     query = (
@@ -472,6 +473,39 @@ def _superset_uuid(value: str | None) -> uuid.UUID | None:
         return uuid.UUID(value)
     except ValueError:
         return uuid.uuid5(uuid.NAMESPACE_URL, f"fitpilot:superset:{value}")
+
+
+async def _clone_structure(db, user_id, target_plan, structure, *, slot_metadata=None, preserve_metadata=False):
+    """Shared immutable clone; legacy modes retain their original projection."""
+    new_plan = WorkoutPlan(
+        **({"gym_profile_id": target_plan.gym_profile_id, "gym_snapshot": target_plan.gym_snapshot} if preserve_metadata else {}),
+        app_user_id=user_id,
+        name=target_plan.name,
+        day_tag=target_plan.day_tag,
+        micro_tag=target_plan.micro_tag,
+        meso_tag=target_plan.meso_tag,
+        supersedes_plan_id=target_plan.id,
+        is_archived=False,
+        revision=target_plan.revision + 1,
+    )
+    db.add(new_plan)
+    await db.flush()
+    db.add_all(
+        [
+            WorkoutPlanExercise(**{**dict(
+                plan_id=new_plan.id,
+                exercise_id=item.exercise_id,
+                order_index=item.order_index,
+                superset_group_id=_superset_uuid(item.superset_group),
+                target_sets=item.target_sets,
+                override_reps=_override_reps(item),
+                override_rir=item.target_rir,
+                tracking_prescription=item.tracking_prescription,
+            ), **(slot_metadata[index] if slot_metadata is not None else {})})
+            for index, item in enumerate(structure.exercises)
+        ]
+    )
+    return new_plan
 
 
 async def apply_replacement(
@@ -586,33 +620,27 @@ async def apply_replacement(
         )
     AntiSuicideValidator.validate_workout_plan(experience, validator_rows)
 
-    new_plan = WorkoutPlan(
-        app_user_id=user_id,
-        name=target_plan.name,
-        day_tag=target_plan.day_tag,
-        micro_tag=target_plan.micro_tag,
-        meso_tag=target_plan.meso_tag,
-        supersedes_plan_id=target_plan.id,
-        is_archived=False,
-        revision=target_plan.revision + 1,
+    new_plan = await _clone_structure(db, user_id, target_plan, structure)
+    await _redirect_replacement(db, user_id, target_plan, new_plan, affected_days, today)
+
+    db.add(
+        PlanReplacementOperation(
+            app_user_id=user_id,
+            idempotency_key=idempotency_key,
+            request_fingerprint=request_fingerprint,
+            new_plan_id=new_plan.id,
+            affected_dates=[value.isoformat() for value in current_preview.affected_dates],
+        )
     )
-    db.add(new_plan)
-    await db.flush()
-    db.add_all(
-        [
-            WorkoutPlanExercise(
-                plan_id=new_plan.id,
-                exercise_id=item.exercise_id,
-                order_index=item.order_index,
-                superset_group_id=_superset_uuid(item.superset_group),
-                target_sets=item.target_sets,
-                override_reps=_override_reps(item),
-                override_rir=item.target_rir,
-                tracking_prescription=item.tracking_prescription,
-            )
-            for item in structure.exercises
-        ]
+
+    await db.commit()
+    return PlanReplacementResult(
+        new_plan_id=new_plan.id,
+        affected_dates=current_preview.affected_dates,
     )
+
+
+async def _redirect_replacement(db, user_id, target_plan, new_plan, affected_days, today):
     selected_splits = list(
         (
             await db.execute(
@@ -664,19 +692,3 @@ async def apply_replacement(
     )
     if remaining_calendar_reference is None and active_session_reference is None:
         target_plan.is_archived = True
-
-    db.add(
-        PlanReplacementOperation(
-            app_user_id=user_id,
-            idempotency_key=idempotency_key,
-            request_fingerprint=request_fingerprint,
-            new_plan_id=new_plan.id,
-            affected_dates=[value.isoformat() for value in current_preview.affected_dates],
-        )
-    )
-
-    await db.commit()
-    return PlanReplacementResult(
-        new_plan_id=new_plan.id,
-        affected_dates=current_preview.affected_dates,
-    )

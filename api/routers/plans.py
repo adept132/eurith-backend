@@ -29,7 +29,7 @@ from api.services.plan_duration import DurationConfig, estimate_duration_seconds
 from api.services.rest_timer_policy import rest_timer_policy
 from api.services.progression import repository as progression_repo
 from api.services.progression.engine import plan_exercise
-from api.services.progression.resolve import override_for
+from api.services.progression.resolve import override_for, plan_slot_override, apply_plan_slot_range
 from api.services.milestones.service import milestone_accents
 from api.services.models import GymProfile, GymExerciseSetup, ExerciseLoadPreference
 from api.services.gym_selection import eligible_for_gym
@@ -966,7 +966,7 @@ async def create_workout_plan(  # <--- СДЕЛАЛИ ASYNC
         new_ex = WorkoutPlanExercise(
             plan_id=new_plan.id, exercise_id=ex.exercise_id,
             order_index=ex.order_index, superset_group_id=ex.superset_group_id,
-            target_sets=ex.target_sets, override_reps=ex.override_reps,
+            target_sets=ex.target_sets, progression_scheme=ex.progression_scheme, override_reps=ex.override_reps,
             override_rir=ex.override_rir,
             tracking_prescription=ex.tracking_prescription,
         )
@@ -1069,7 +1069,7 @@ async def update_workout_plan(
         new_ex = WorkoutPlanExercise(
             plan_id=plan.id, exercise_id=ex.exercise_id,
             order_index=ex.order_index, superset_group_id=ex.superset_group_id,
-            target_sets=ex.target_sets, override_reps=ex.override_reps,
+            target_sets=ex.target_sets, progression_scheme=ex.progression_scheme, override_reps=ex.override_reps,
             override_rir=ex.override_rir,
             tracking_prescription=ex.tracking_prescription,
         )
@@ -1460,12 +1460,9 @@ async def apply_plan_to_calendar(
             )
             db.add(new_set)
 
-        # session_ex.recommended_rep_min/max тут по-прежнему не заполняются
-        # (пред-существующий разрыв этого эндпоинта, вне периметра C1/C2/
-        # блокера 2 финального ревью) — build_context сам откатится на
-        # TIER_REP_FALLBACK по fatigue_tier упражнения. target_sets теперь
-        # заполняется явно выше.
+        # Resolve saved slot range/RIR before building the future assignment.
         session_ex.exercise = exercises_by_id.get(plan_ex.exercise_id)
+        apply_plan_slot_range(session_ex, plan_ex)
         ctx = await progression_repo.build_context(
             db,
             session_ex,
@@ -1476,7 +1473,7 @@ async def apply_plan_to_calendar(
             metric_history=metric_history,
         )
         prescription = plan_exercise(
-            ctx, override=override_for(settings, session_ex.exercise_id)
+            ctx, override=plan_slot_override(settings, session_ex.exercise_id, plan_ex, ctx)
         )
         progression_repo.persist_prescription(session_ex, prescription)
 

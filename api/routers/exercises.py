@@ -965,3 +965,12 @@ async def create_custom_exercise(
     await db.refresh(new_exercise)
 
     return new_exercise
+
+from api.schemas.replacements import ReplacePlanSlotRequest
+from api.schemas.plan_replacement import PlanReplacementResult
+
+@router.post('/exercises/replacements/plan-slot', response_model=PlanReplacementResult)
+async def replace_future_plan_slot(payload: ReplacePlanSlotRequest,
+    db: AsyncSession = Depends(get_db), app_user: AppUser = Depends(get_current_app_user)):
+    from api.services.replacements.plan_slot import replace_plan_slot
+    return await replace_plan_slot(db, app_user.id, **payload.model_dump())

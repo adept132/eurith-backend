@@ -219,7 +219,13 @@ async def test_plan_start_carries_actual_slot(client,db,seeded_plan,path):
 @pytest.mark.asyncio
 async def test_additive_migration_and_legacy_snapshot(client,db,fresh_exercise):
     from sqlalchemy import text
-    assert await db.scalar(text('select version_num from alembic_version'))=='20261102_01'
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+    scripts = ScriptDirectory.from_config(Config('alembic.ini'))
+    head = scripts.get_current_head()
+    assert '20261102_01' in {revision.revision for revision in scripts.walk_revisions(base='base', head=head)}
+    assert await db.scalar(text('select version_num from alembic_version')) == head
+    assert await db.scalar(text("select is_nullable from information_schema.columns where table_name='workout_plan_exercises' and column_name='progression_scheme'")) == 'YES'
     columns=(await db.execute(text("select column_name,is_nullable from information_schema.columns where table_name in ('workout_sessions','workout_session_exercises') and column_name in ('replacement_operations','replacement_context','source_plan_exercise_id')"))).all()
     assert len(columns)==3 and all(nullable=='YES' for _,nullable in columns)
     response=await client.post('/sync/workouts',json=snapshot(fresh_exercise.id))

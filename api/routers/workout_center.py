@@ -21,7 +21,7 @@ from api.services.calculate_exercise_recommendation import calculate_exercise_re
 from api.services.progression import params as progression_params
 from api.services.progression import repository as progression_repo
 from api.services.progression.engine import plan_exercise
-from api.services.progression.resolve import override_for
+from api.services.progression.resolve import override_for, plan_slot_override, apply_plan_slot_range
 from api.services.readiness import repository as readiness_repo
 
 # ОБНОВЛЕННЫЕ ИМПОРТЫ МОДЕЛЕЙ БАЗЫ ДАННЫХ
@@ -729,6 +729,7 @@ async def start_workout(
 
             new_ex.exercise = exercises_by_id.get(ex_data["exercise_id"])
 
+            apply_plan_slot_range(new_ex, plan_ex)
             ctx = await progression_repo.build_context(
                 session,
                 new_ex,
@@ -743,7 +744,7 @@ async def start_workout(
                 readiness=readiness_verdict,
             )
             prescription = plan_exercise(
-                ctx, override=override_for(settings, new_ex.exercise_id)
+                ctx, override=plan_slot_override(settings, new_ex.exercise_id, plan_ex, ctx)
             )
             progression_repo.persist_prescription(new_ex, prescription)
 

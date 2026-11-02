@@ -69,3 +69,24 @@ def resolve_scheme(ctx: SchemeContext, override: Optional[str] = None) -> str:
         return params.SCHEME_FIXED_INCREMENT
 
     return params.SCHEME_DOUBLE
+
+
+def plan_slot_override(settings, exercise_id, slot, ctx):
+    """Explicit candidate setting, compatible classic slot policy, dispatcher."""
+    if ctx.metric_context is not None:
+        return None
+    explicit = override_for(settings, exercise_id)
+    inherited = getattr(slot, 'progression_scheme', None)
+    return explicit or (inherited if inherited in KNOWN_SCHEMES else None)
+
+
+def apply_plan_slot_range(session_row, slot):
+    if slot is None:
+        return
+    from api.services.plan_replacement import _parse_rep_range
+    low, high = _parse_rep_range(slot.override_reps)
+    if low is not None:
+        session_row.recommended_rep_min = low
+        session_row.recommended_rep_max = high
+    if slot.override_rir is not None:
+        session_row.recommended_rir = slot.override_rir

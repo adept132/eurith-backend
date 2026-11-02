@@ -1465,6 +1465,7 @@ class WorkoutPlan(Base):
 
 
 class WorkoutPlanExercise(Base):
+    progression_scheme: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
     __tablename__ = "workout_plan_exercises"
     tracking_prescription: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True), nullable=True)
 

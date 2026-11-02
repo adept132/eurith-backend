@@ -10,6 +10,7 @@ from api.schemas.rest_timer import RestTimerPolicy
 
 # Описание упражнения внутри плана
 class PlanExerciseCreate(BaseModel):
+    progression_scheme: Literal["e1rm_factor", "double", "fixed_increment", "percent_1rm"] | None = None
     tracking_prescription: TrackingTemplateJSON | None = None
     exercise_id: int = Field(..., description="ID упражнения из глобальной базы")
     order_index: int = Field(..., description="Порядковый номер в тренировке")

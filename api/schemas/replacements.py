@@ -134,3 +134,19 @@ class ApplySessionReplacementRequest(ReplacementPreviewRequest):
     local_revision: str
     session_id: NotRequired[int]
     session_ex_id: NotRequired[int]
+
+from pydantic import BaseModel, ConfigDict, Field
+
+class FullPlanSlot(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    target_sets: int = Field(ge=1)
+    inherited_scheme: Literal['e1rm_factor', 'double', 'fixed_increment', 'percent_1rm'] | None = None
+
+class ReplacePlanSlotRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    plan_id: int = Field(gt=0)
+    source_plan_exercise_id: int = Field(gt=0)
+    candidate_id: int = Field(gt=0)
+    full_slot: FullPlanSlot
+    expected_revision: int = Field(ge=0)
+    operation_id: str = Field(min_length=8, max_length=64)
