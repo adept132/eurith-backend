@@ -120,6 +120,7 @@ async def _resolve_active(db,owner_id,request):
 
 async def _collect(db,owner_id,request):
     from api.services.readiness import params
+    from api.services.readiness.repository import checkin_enabled
     from api.services.exercise_search_service import ExerciseSearchService
     from api.services.progression.metric_repository import load_metric_history_batch
     from api.services.fatigue.service import load_replacement_fatigue_evidence
@@ -150,7 +151,7 @@ async def _collect(db,owner_id,request):
     catalog=list((await db.scalars(get_base_exercise_query(owner_id))).all())
     pool=[e for e in catalog if e.id!=source.id and matches_source(source,e) and prefs.get(e.id)!='disliked' and replacement_eligibility(e,settings,gym,setups,bands)[0]]
     # Freshness and future bounds use wall time, independent of reusable anchor.
-    observations=list((await db.scalars(select(UserObservation).where(UserObservation.app_user_id==owner_id,UserObservation.kind==params.KIND_PAIN,UserObservation.observed_at>=now-timedelta(days=params.PAIN_ACTIVE_DAYS),UserObservation.observed_at<=now).order_by(UserObservation.observed_at,UserObservation.id))).all()) if workout else []
+    observations=list((await db.scalars(select(UserObservation).where(UserObservation.app_user_id==owner_id,UserObservation.kind==params.KIND_PAIN,UserObservation.observed_at>=now-timedelta(days=params.PAIN_ACTIVE_DAYS),UserObservation.observed_at<=now).order_by(UserObservation.observed_at,UserObservation.id))).all()) if workout and checkin_enabled(settings) else []
     pain={r.subject:int(r.value) for r in observations if r.subject}
     evidence=await load_replacement_fatigue_evidence(db,owner_id,now=now,active_workout_uuid=getattr(workout,'client_uuid',None),active_snapshot=snapshot) if workout else None
     fatigued=[]

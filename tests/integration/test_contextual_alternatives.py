@@ -66,6 +66,31 @@ async def test_stale_pain_does_not_become_current(client,db,fresh_exercise,test_
     assert response.status_code==200,response.text
     assert all(c['pain']=='unknown' for c in response.json()['candidates'])
 
+
+@pytest.mark.asyncio
+async def test_disabled_checkin_does_not_restore_saved_pain(client,db,fresh_exercise,test_user):
+    from api.services.models import AppUserProfile
+    from sqlalchemy import select
+    fresh_exercise.main_muscle_group='Грудь'
+    other=Exercise(app_user_id=test_user.id,source='custom',name=uuid4().hex,category='isolation',difficulty='beginner',main_muscle_group='Грудь',equipment_needed=[])
+    db.add(other)
+    profile=(await db.scalars(select(AppUserProfile).where(AppUserProfile.app_user_id==test_user.id))).first()
+    if profile is None:
+        profile=AppUserProfile(app_user_id=test_user.id);db.add(profile)
+    profile.settings={**(profile.settings or {}),'readiness':{'checkin_enabled':False}}
+    now=datetime.now(timezone.utc)
+    w=WorkoutSession(app_user_id=test_user.id,client_uuid=str(uuid4()),source='free',status='active',started_at=now)
+    db.add(w);await db.flush()
+    e=WorkoutSessionExercise(workout_session_id=w.id,client_uuid=str(uuid4()),exercise_id=fresh_exercise.id,order_index=0,target_sets=4)
+    db.add(e)
+    db.add(UserObservation(app_user_id=test_user.id,client_uuid=str(uuid4()),kind='pain',subject='chest',value=2,source='checkin',observed_at=now))
+    await db.commit()
+    response=await client.post('/exercises/replacements/alternatives',json=dict(source_exercise_id=fresh_exercise.id,context_kind='active_session',workout_uuid=w.client_uuid,source_session_exercise_uuid=e.client_uuid))
+    assert response.status_code==200,response.text
+    candidate=next(c for c in response.json()['candidates'] if c['exercise_id']==other.id)
+    assert candidate['pain']=='unknown'
+    assert 'pain_incomplete' in candidate['reason_codes']
+
 @pytest.mark.asyncio
 async def test_non_midnight_history_and_query_count(client,db,fresh_exercise,test_user):
     from sqlalchemy import event
