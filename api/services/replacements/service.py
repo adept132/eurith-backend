@@ -186,6 +186,12 @@ async def validate_replacement_journal(db, owner_id, workout, payload, loaded_ro
                 if len(matches)!=1 or matches[0].id!=slot_id:
                     conflict('Source plan slot cannot be confirmed unambiguously')
             candidate = await _owned_exercise(db,owner_id,op['target_exercise_id'])
+            structure=ctx.get('assignment_environment',{}).get('replacement_structure')
+            if structure is not None:
+                from api.services.replacements.assignment import accepted_structure
+                accepted=accepted_structure(structure,slot,(candidate.tracking_profile or {}).get('metric','reps'))
+                if assignment['metric']!=accepted['metric'] or assignment['range']!=accepted['range'] or assignment['target_rir']!=accepted['target_rir']:
+                    conflict('Replacement structure changed')
             if assignment['exercise_id'] != candidate.id or candidate.id == source_ex.id:
                 conflict('Invalid candidate')
             from api.services.exercise_tracking.replacements import replacement_environment, replacement_eligibility
@@ -308,6 +314,7 @@ async def _apply_session_replacement(db, owner_id, request):
     fresh = await preview_replacement(db,owner_id,{**request,'active_snapshot':None,
         'workout_uuid':workout.client_uuid,'source_session_exercise_uuid':source.client_uuid,
         'source_exercise_id':source.exercise_id,'candidate_exercise_id':op['target_exercise_id'],
+        'accepted_structure':request['context'].get('assignment_environment',{}).get('replacement_structure'),
         'context_as_of':request['context']['as_of'],'expected_context_fingerprint':op['context_fingerprint']})
     if fresh['context_fingerprint'] != op['context_fingerprint'] or fresh['assignment'] != request['assignment']:
         conflict('Replacement preview changed')

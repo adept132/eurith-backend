@@ -20,7 +20,24 @@ class ReplacementSlotRequest(BaseModel):
     source_plan_exercise_id: int | None = None
 
 
+class AcceptedReplacementStructure(BaseModel):
+    model_config = {'extra': 'forbid'}
+    metric: Literal['reps', 'seconds', 'steps']
+    range: dict
+    target_rir: int = Field(ge=0, le=4, strict=True)
+
+    @field_validator('range')
+    @classmethod
+    def validate_range(cls, value):
+        from api.schemas.exercise_tracking import TrackingRange
+        try:
+            return TrackingRange.model_validate(value).model_dump(mode='json')
+        except (TrackingValidationError, ValueError) as exc:
+            raise ValueError('Invalid replacement range') from exc
+
+
 class ReplacementPreviewRequest(BaseModel):
+    accepted_structure: AcceptedReplacementStructure | None = None
     selection_source: Literal['recommended','manual'] = 'recommended'
     readiness_checkin_uuid: str | None = Field(default=None, max_length=64)
     source_exercise_id: int = Field(gt=0)

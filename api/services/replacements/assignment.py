@@ -28,13 +28,37 @@ def classic_fact_compatible(fact, probe, *, machine_context=False):
     except ValueError: return False
 
 
+def accepted_structure(raw, slot, metric):
+    """Only absent/nonapplicable structure can be accepted; quota is authoritative."""
+    from api.schemas.exercises import AcceptedReplacementStructure
+    from api.schemas.exercise_tracking import TrackingValidationError
+    from pydantic import ValidationError
+    try:
+        value = AcceptedReplacementStructure.model_validate(raw).model_dump(mode='json')
+    except (ValidationError, TrackingValidationError, ValueError) as exc:
+        raise HTTPException(422, dict(code='replacement_structure_invalid')) from exc
+    if value['metric'] != metric or (slot['metric'] == metric and slot.get('range') is not None and slot.get('target_rir') is not None):
+        raise HTTPException(422, dict(code='replacement_structure_not_applicable'))
+    if slot['metric'] == metric:
+        original_range=slot.get('range')
+        if original_range is not None:
+            normalized=TrackingRange.model_validate(original_range if 'minimum' in original_range else dict(minimum=original_range['rep_min'],maximum=original_range['rep_max'],increment=1)).model_dump(mode='json')
+            if normalized != value['range']:
+                raise HTTPException(422,dict(code='replacement_structure_not_applicable'))
+        if slot.get('target_rir') is not None and slot['target_rir'] != value['target_rir']:
+            raise HTTPException(422,dict(code='replacement_structure_not_applicable'))
+    return value
+
+
 def assignment_from_context(ctx, candidate_id, slot, context, explicit_scheme=None) -> ReplacementAssignment:
     count=slot['remaining_sets']
     fingerprint=context_fingerprint(context)
     metric=ctx.metric_context.profile.metric if ctx.metric_context else 'reps'
     compatible=slot['metric']==metric
-    range_value=slot['range'] if compatible else None
-    rir=slot['target_rir'] if compatible and slot['target_rir'] is not None else ctx.target_rir
+    raw=context.get('assignment_environment',{}).get('replacement_structure')
+    structure=accepted_structure(raw,slot,metric) if raw is not None else None
+    range_value=structure['range'] if structure else slot['range'] if compatible else None
+    rir=structure['target_rir'] if structure else slot['target_rir'] if compatible and slot['target_rir'] is not None else ctx.target_rir
     inherited=slot['inherited_scheme'] if compatible else None
     override=explicit_scheme if explicit_scheme in KNOWN_SCHEMES else inherited if inherited in KNOWN_SCHEMES else None
     result=dict(exercise_id=candidate_id,target_sets=count if count is not None else 0,metric=metric,
@@ -162,7 +186,13 @@ async def preview_replacement(db,owner_id,request):
         candidate={**rank_candidate(exercise_projection(source),exercise_projection(exercise),response['context']),
             'exercise':exercise_projection(exercise)}
     if candidate is None: raise HTTPException(409,'Replacement is unavailable')
-    context=response['context']; fingerprint=context_fingerprint(context)
+    context=response['context']
+    if request.get('accepted_structure') is not None:
+        metric=(candidate['exercise'].get('tracking_profile') or {}).get('metric','reps')
+        structure=accepted_structure(request['accepted_structure'],context['slot'],metric)
+        context={**context,'assignment_environment':{**context.get('assignment_environment',{}),'replacement_structure':structure}}
+    fingerprint=context_fingerprint(context)
+    candidate={**candidate,'context_fingerprint':fingerprint}
     if request.get('expected_context_fingerprint') not in (None,fingerprint): raise HTTPException(409,'Replacement context changed')
     assignment=await build_replacement_assignment(db,owner_id,candidate_id,context['slot'],context)
     return dict(context=context,candidate=candidate,assignment=assignment,context_fingerprint=fingerprint,selection_source='manual' if manual else 'recommended')

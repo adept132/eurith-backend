@@ -149,3 +149,64 @@ def test_assignment_metadata_invalidates_fingerprint_but_null_equals_absent(key,
     _,_,context=inputs();before=context_fingerprint(context)
     assert context_fingerprint({**context,key:None})==before
     assert context_fingerprint({**context,key:value})!=before
+def test_accepted_structure_rebuilds_classic_own_history_without_changing_source_quota():
+    from api.services.replacements.assignment import assignment_from_context, accepted_structure
+    ctx, slot, context = inputs()
+    slot.update(metric='seconds', range={'minimum':20,'maximum':60,'increment':5})
+    structure=accepted_structure({'metric':'reps','range':{'minimum':6,'maximum':8,'increment':1},'target_rir':0},slot,'reps')
+    context['assignment_environment']={'replacement_structure':structure}
+    ctx=replace(ctx,history=ExerciseHistory(2,(SessionFact(1,None,None,(SetFact(1,40,8,2),)),)))
+    got=assignment_from_context(ctx,2,slot,context)
+    assert got['basis']=='own_history' and got['target_sets']==2
+    assert got['range']==structure['range'] and got['target_rir']==0
+    assert slot['metric']=='seconds' and slot['remaining_sets']==2
+
+
+def test_accepted_structure_rebuilds_typed_own_history_through_dispatcher():
+    from api.services.replacements.assignment import assignment_from_context, accepted_structure
+    from api.services.progression.metric_types import MetricContext
+    case=next(c for c in METRIC if c['expected']['value'] is not None)
+    mc=MetricContext.model_validate(case['context'])
+    ctx,slot,context=inputs()
+    slot['metric']='steps' if mc.profile.metric!='steps' else 'seconds'
+    structure=accepted_structure({'metric':mc.profile.metric,'range':mc.range.model_dump(mode='json'),'target_rir':mc.target_rir},slot,mc.profile.metric)
+    context['assignment_environment']={'replacement_structure':structure}
+    got=assignment_from_context(replace(ctx,metric_context=mc),2,slot,context)
+    assert got['prescription']['sets'][0]['target'] is not None
+    assert got['metric']==mc.profile.metric and got['target_rir']==mc.target_rir
+
+
+@pytest.mark.parametrize('patch',[{'metric':'seconds'},{'target_rir':5},{'target_rir':True},{'target_rir':'0'},{'range':{'minimum':8,'maximum':6,'increment':1}},{'target_sets':99}])
+def test_accepted_structure_rejects_bad_metric_rir_shape_and_quota(patch):
+    from api.services.replacements.assignment import accepted_structure
+    from fastapi import HTTPException
+    _,slot,_=inputs();slot['metric']='seconds'
+    raw={'metric':'reps','range':{'minimum':6,'maximum':None,'increment':1},'target_rir':0,**patch}
+    with pytest.raises(HTTPException) as error: accepted_structure(raw,slot,'reps')
+    assert error.value.status_code==422
+
+
+def test_accepted_structure_cannot_change_compatible_source_assignment():
+    from api.services.replacements.assignment import accepted_structure
+    from fastapi import HTTPException
+    _,slot,_=inputs()
+    with pytest.raises(HTTPException): accepted_structure({'metric':'reps','range':{'minimum':8,'maximum':12,'increment':1},'target_rir':2},slot,'reps')
+@pytest.mark.asyncio
+async def test_preview_adapter_accepts_valid_structure_and_reconstructs_fingerprint(monkeypatch):
+    from api.services.replacements import assignment, context as context_module
+    from api.services.replacements.policy import context_fingerprint
+    ctx,slot,context=inputs();slot['metric']='seconds'
+    ctx=replace(ctx,history=ExerciseHistory(2,(SessionFact(1,None,None,(SetFact(1,40,8,2),)),)))
+    candidate={'exercise_id':2,'exercise':{'id':2,'tracking_profile':None}}
+    async def alternatives(*args): return {'context':copy.deepcopy(context),'candidates':[candidate]}
+    async def build(db,owner,candidate_id,slot_value,context_value): return assignment.assignment_from_context(ctx,candidate_id,slot_value,context_value)
+    monkeypatch.setattr(context_module,'contextual_alternatives',alternatives)
+    monkeypatch.setattr(assignment,'build_replacement_assignment',build)
+    raw={'metric':'reps','range':{'minimum':6,'maximum':8,'increment':1},'target_rir':0}
+    got=await assignment.preview_replacement(None,1,{'candidate_exercise_id':2,'accepted_structure':raw})
+    assert got['context']['slot']==slot
+    assert got['context_fingerprint']!=context_fingerprint(context)
+    assert got['assignment']['context_fingerprint']==got['context_fingerprint']
+    assert got['assignment']['basis']=='own_history'
+    again=await assignment.preview_replacement(None,1,{'candidate_exercise_id':2,'accepted_structure':raw,'expected_context_fingerprint':got['context_fingerprint']})
+    assert again['context_fingerprint']==got['context_fingerprint']

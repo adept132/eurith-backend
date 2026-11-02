@@ -78,3 +78,30 @@ async def test_exact_linked_checkin_applies_volume_once(client,db,fresh_exercise
     assert data['context']['readiness']['level']=='limit'
     body.update(context_as_of=data['context']['as_of'],expected_context_fingerprint=data['context_fingerprint'])
     assert (await client.post('/exercises/replacements/preview',json=body)).json()==data
+@pytest.mark.asyncio
+async def test_preview_accepted_structure_api_uses_owned_classic_history_and_rejects_invalid_override(client,db,fresh_exercise,test_user):
+    fresh_exercise.main_muscle_group='Грудь'
+    candidate=Exercise(app_user_id=test_user.id,source='custom',name=uuid4().hex,category='isolation',difficulty='beginner',main_muscle_group='Грудь',equipment_needed=[])
+    db.add(candidate);await db.flush()
+    now=datetime.now(timezone.utc)
+    past=WorkoutSession(app_user_id=test_user.id,source='free',status='finished',started_at=now,finished_at=now)
+    db.add(past);await db.flush()
+    history=WorkoutSessionExercise(workout_session_id=past.id,exercise_id=candidate.id,order_index=0)
+    db.add(history);await db.flush()
+    db.add(WorkoutSessionSet(workout_session_exercise_id=history.id,set_number=1,set_type='normal',weight=40,reps=8,is_completed=True))
+    await db.commit()
+    slot=dict(planned_sets=4,remaining_sets=2,metric='seconds',range={'minimum':20,'maximum':None,'increment':5},target_rir=2)
+    structure=dict(metric='reps',range={'minimum':6,'maximum':8,'increment':1},target_rir=0)
+    body=dict(source_exercise_id=fresh_exercise.id,candidate_exercise_id=candidate.id,context_kind='generator_draft',draft_slot=slot,accepted_structure=structure)
+    response=await client.post('/exercises/replacements/preview',json=body)
+    assert response.status_code==200,response.text
+    data=response.json()
+    assert data['context']['slot']['metric']=='seconds' and data['assignment']['target_sets']==2
+    assert data['assignment']['range']==structure['range'] and data['assignment']['target_rir']==0
+    assert data['assignment']['basis']=='own_history'
+    body.update(context_as_of=data['context']['as_of'],expected_context_fingerprint=data['context_fingerprint'])
+    assert (await client.post('/exercises/replacements/preview',json=body)).json()==data
+    body.pop('expected_context_fingerprint')
+    for patch in [dict(metric='seconds'),dict(target_rir=5),dict(target_sets=99),dict(range={'minimum':10,'maximum':5,'increment':1})]:
+        invalid={**body,'accepted_structure':{**structure,**patch}}
+        assert (await client.post('/exercises/replacements/preview',json=invalid)).status_code==422
