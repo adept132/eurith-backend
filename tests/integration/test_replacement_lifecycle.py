@@ -118,6 +118,9 @@ async def test_actual_cold_browser_snapshot_admitted_by_asgi(client, fresh_exerc
     from api.services.replacements.policy import context_fingerprint
     body=json.loads((Path(__file__).parents[1]/'fixtures/p116_browser_replacement.json').read_text(encoding='utf8'))['snapshot']
     journal=body['replacement_operations'][0]
+    wire_fingerprint=context_fingerprint(journal['context'])
+    assert wire_fingerprint==journal['operation']['context_fingerprint']
+    assert wire_fingerprint==journal['assignment']['context_fingerprint']
     # Only fixture account/catalog identities change at the ASGI boundary.
     journal['context']['owner_scope']=f'local:{test_user.firebase_uid}'
     journal['context']['source_exercise_id']=fresh_exercise.id
