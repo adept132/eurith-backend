@@ -73,14 +73,22 @@ def assignment_from_context(ctx, candidate_id, slot, context, explicit_scheme=No
         high=range_value.get('rep_max',range_value.get('maximum')) if range_value else ctx.rep_max
         if high is None: high=low
         ctx=replace(ctx,rep_min=int(low),rep_max=int(high))
+        def compatible_target(target):
+            return target is None or (low<=target.rep_min<=high and target.rep_max is not None
+                and target.rep_min<=target.rep_max<=high and target.rir==rir)
         def compatible_prescription(p):
             if p is None: return True
             old_range=p.basis.get('rep_range')
-            return (old_range==[low,high] if old_range else all(s.rep_min==low and s.rep_max==high for s in p.sets)) and all(s.rir==rir for s in p.sets) and (override is None or p.scheme==override)
+            return (old_range==[low,high] if old_range else all(s.rep_min==low and s.rep_max==high for s in p.sets)) and all(compatible_target(s) for s in p.sets) and (override is None or p.scheme==override)
         # Retain measured strength but remove comparisons against a different
         # assignment before engine rebuild_state() can reconstruct miss counters.
-        history=replace(ctx.history,sessions=tuple(s if compatible_prescription(s.prescription) else
-            replace(s,prescription=None,initial_prescription=None,sets=tuple(replace(f,shown_target=None) for f in s.sets)) for s in ctx.history.sessions))
+        # Shown targets override the session prescription in evaluate(), including
+        # sessions without a prescription. Every comparison basis is independent.
+        history=replace(ctx.history,sessions=tuple(replace(s,
+            prescription=s.prescription if compatible_prescription(s.prescription) else None,
+            initial_prescription=s.initial_prescription if compatible_prescription(s.initial_prescription) else None,
+            sets=tuple(f if compatible_target(f.shown_target) else replace(f,shown_target=None) for f in s.sets))
+            for s in ctx.history.sessions))
         ctx=replace(ctx,history=history)
         prescription=plan_exercise(ctx,override=override)
         result.update(scheme=prescription.scheme,range=range_value or dict(rep_min=low,rep_max=high))

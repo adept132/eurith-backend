@@ -39,6 +39,30 @@ def test_new_explicit_scheme_wins_and_old_range_misses_do_not_reduce_strength():
     assert all(s['rir']==0 and 6<=s['rep_min']<=8 for s in got['prescription']['sets'])
     assert got['prescription']['reason_code'] not in ('plateau','repeat_miss','stall')
 
+@pytest.mark.parametrize('has_session_prescription',[False,True])
+def test_incompatible_per_set_shown_targets_reset_independently(has_session_prescription):
+    from api.services.replacements.assignment import assignment_from_context
+    ctx,slot,context=inputs()
+    old_target=SetPrescription(1,40,10,12,3)
+    current=Prescription('double',(SetPrescription(1,40,6,8,0),),'no_available_step','',basis={'rep_range':[6,8]}) if has_session_prescription else None
+    facts=tuple(SessionFact(i,None,current,(SetFact(1,40,7,2,shown_target=old_target),)) for i in range(3))
+    got=assignment_from_context(replace(ctx,history=ExerciseHistory(2,facts)),2,slot,context,explicit_scheme='double')
+    clean=tuple(replace(s,sets=tuple(replace(f,shown_target=None) for f in s.sets)) for s in facts)
+    expected=assignment_from_context(replace(ctx,history=ExerciseHistory(2,clean)),2,slot,context,explicit_scheme='double')
+    assert expected['prescription']['sets'][0]['weight_kg']==40
+    assert got==expected
+
+def test_incompatible_initial_prescription_is_reset_independently():
+    from api.services.replacements.assignment import assignment_from_context
+    ctx,slot,context=inputs()
+    current=Prescription('double',(SetPrescription(1,40,8,8,0),),'no_available_step','',basis={'rep_range':[6,8]})
+    old=Prescription('double',(SetPrescription(1,5,1,1,0),),'no_available_step','')
+    facts=tuple(SessionFact(i,None,current,(SetFact(1,40,7,2),),initial_prescription=old) for i in range(3))
+    got=assignment_from_context(replace(ctx,history=ExerciseHistory(2,facts)),2,slot,context,explicit_scheme='double')
+    expected=assignment_from_context(replace(ctx,history=ExerciseHistory(2,tuple(replace(s,initial_prescription=None) for s in facts))),2,slot,context,explicit_scheme='double')
+    assert expected['prescription']['sets'][0]['weight_kg']==35
+    assert got==expected
+
 def test_already_adapted_volume_not_trimmed_again():
     from api.services.replacements.assignment import assignment_from_context
     ctx,slot,context=inputs(); slot.update(remaining_sets=4,volume_adapted=True)
