@@ -55,6 +55,32 @@ async def validate_replacement_journal(db, owner_id, workout, payload, loaded_ro
                sets=persisted_facts(r), server_id=r.id) for r in loaded_rows if r.client_uuid}
     rows_by_id = {r.id:r for r in loaded_rows}
     final = {s.client_uuid:s for s in payload.exercises if not s.deleted}
+    deletion_intents = {s.client_uuid:s for s in payload.exercises if s.deleted}
+    if final.keys() & deletion_intents.keys():
+        conflict('Contradictory row deletion intent')
+    deletion_cache = {}
+
+    async def deletion_confirmed(uuid):
+        """Only an explicit matching intent or owned durable tombstone is proof."""
+        if uuid in deletion_cache:
+            return deletion_cache[uuid]
+        intent=deletion_intents.get(uuid)
+        if intent is not None:
+            if intent.server_id is not None:
+                row=rows_by_id.get(intent.server_id)
+                from api.services.models import SyncTombstone
+                prior_deletion = row is None and await db.scalar(select(SyncTombstone.id).where(
+                    SyncTombstone.app_user_id==owner_id,SyncTombstone.workout_session_id==workout.id,
+                    SyncTombstone.entity_type=='workout_exercise',SyncTombstone.client_uuid==uuid,
+                    SyncTombstone.server_id==intent.server_id).limit(1))
+                if (row is None and not prior_deletion) or (row is not None and row.client_uuid not in (None,uuid)) or any(
+                    r.client_uuid==uuid and r.id!=intent.server_id for r in loaded_rows):
+                    raise HTTPException(404,'Deleted replacement row not found')
+            deletion_cache[uuid]=True
+        else:
+            from api.services.workout_tombstones import child_was_deleted
+            deletion_cache[uuid]=await child_was_deleted(db,workout,'workout_exercise',uuid)
+        return deletion_cache[uuid]
     validated = {}
     newly_applied = set()
     owner = await db.get(AppUser,owner_id) if payload.replacement_operations else None
@@ -90,6 +116,9 @@ async def validate_replacement_journal(db, owner_id, workout, payload, loaded_ro
                 saved = ledger[key]
                 if saved['request_payload'] != record['request_payload'] or saved['operation'] != op or saved['result'] != result:
                     conflict('Operation replay changed')
+                for uuid in (op['source_session_exercise_uuid'],result['target_session_exercise_uuid']):
+                    if uuid in deletion_intents:
+                        await deletion_confirmed(uuid)
                 validated[result['target_session_exercise_uuid']] = op
                 continue
             if op.get('expected_workout_version') is not None and op['expected_workout_version'] != (workout.sync_version or 0):
@@ -160,7 +189,7 @@ async def validate_replacement_journal(db, owner_id, workout, payload, loaded_ro
                 or result['status'] != ('added' if has_facts else 'replaced') or not result['session_applied']
                 or result['remaining_sets'] != assignment['target_sets']):
                 conflict('Invalid replacement result')
-            if has_facts:
+            if has_facts and not await deletion_confirmed(source_uuid):
                 retained=final.get(source_uuid)
                 if retained is None or retained.exercise_id!=source_ex.id:
                     conflict('Source facts must remain attached')
@@ -180,6 +209,8 @@ async def validate_replacement_journal(db, owner_id, workout, payload, loaded_ro
         except (KeyError,TypeError,ValueError) as error:
             raise HTTPException(409,'Invalid replacement evidence') from error
     for uuid in newly_applied:
+        if await deletion_confirmed(uuid):
+            continue
         if uuid not in final or final[uuid].replacement_context != current[uuid]['replacement_context']:
             conflict('Final snapshot does not contain the applied assignment')
     for uuid, snap in final.items():

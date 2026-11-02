@@ -245,3 +245,56 @@ async def test_journal_cannot_acknowledge_a_discarded_assignment(client,fresh_ex
     body=snapshot(fresh_exercise.id);row=body['exercises'][0];row['target_sets']=3
     body['replacement_operations']=[record(row,candidate.id,test_user.id)]
     assert (await client.post('/sync/workouts',json=body)).status_code==409
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('facts,delete_source',[(False,False),(True,False),(True,True)])
+async def test_deleted_offline_replacement_is_acknowledged_without_resurrection(client,db,fresh_exercise,test_user,candidate,facts,delete_source):
+    from api.services.models import WorkoutSession
+    body=snapshot(fresh_exercise.id);source=body['exercises'][0];source['target_sets']=4 if facts else 3
+    if facts:source['sets']=[dict(client_uuid='source-fact',set_number=1,weight=20,reps=8,is_completed=True)]
+    journal=record(source,candidate.id,test_user.id)
+    if facts:
+        journal['context']['slot']['planned_sets']=4
+        fp=context_fingerprint(journal['context']);journal['operation']['context_fingerprint']=fp;journal['assignment']['context_fingerprint']=fp
+        journal['result'].update(status='added',target_session_exercise_uuid='new-row')
+        journal['request_payload']=json.dumps({k:journal[k] for k in ('operation','assignment','context','local_revision','selection_source')})
+    target_uuid=journal['result']['target_session_exercise_uuid']
+    tombstone=dict(client_uuid=target_uuid,exercise_id=1,order_index=0,deleted=True,sets=[])
+    body['exercises']=([source] if facts else [])+[tombstone]
+    if delete_source:source.update(deleted=True)
+    body['replacement_operations']=[journal]
+    first=await client.post('/sync/workouts',json=body)
+    assert first.status_code==200,first.text
+    expected=1 if facts and not delete_source else 0
+    assert len(first.json()['workout']['exercises'])==expected
+    if expected:assert first.json()['workout']['exercises'][0]['sets'][0]['reps']==8
+    saved=await db.get(WorkoutSession,first.json()['workout']['id'])
+    assert journal['operation']['operation_id'] in saved.replacement_operations
+    # Identical retry and retry after acknowledgement clears local deletion intent.
+    second=await client.post('/sync/workouts',json=body)
+    assert second.status_code==200,second.text
+    body['base_version']=second.json()['sync_version']
+    body['exercises']=[e for e in body['exercises'] if not e.get('deleted')]
+    third=await client.post('/sync/workouts',json=body)
+    assert third.status_code==200,third.text
+    assert len(third.json()['workout']['exercises'])==expected
+    # A stale row cannot resurrect the authoritative deleted UUID.
+    body['base_version']=third.json()['sync_version']
+    body['exercises'].append(dict(client_uuid=target_uuid,exercise_id=candidate.id,order_index=1,target_sets=3,replacement_context=journal['operation']))
+    fourth=await client.post('/sync/workouts',json=body)
+    assert fourth.status_code==200,fourth.text
+    assert len(fourth.json()['workout']['exercises'])==expected
+    body['base_version']=fourth.json()['sync_version']
+    body['exercises'][-1].update(deleted=True,server_id=99999999)
+    assert (await client.post('/sync/workouts',json=body)).status_code==404
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('foreign_alias',[False,True])
+async def test_missing_target_requires_its_own_deletion_intent(client,fresh_exercise,test_user,candidate,foreign_alias):
+    body=snapshot(fresh_exercise.id);source=body['exercises'][0];source['target_sets']=3
+    journal=record(source,candidate.id,test_user.id)
+    tombstone=dict(client_uuid=source['client_uuid'] if foreign_alias else 'unrelated',exercise_id=1,order_index=0,deleted=True)
+    if foreign_alias:tombstone['server_id']=99999999
+    body.update(exercises=[tombstone],replacement_operations=[journal])
+    response=await client.post('/sync/workouts',json=body)
+    assert response.status_code in (404,409),response.text
