@@ -1,6 +1,7 @@
 from __future__ import annotations
 from api.schemas.exercise_tracking import TrackingSetSnapshot, TrackingProfile, TrackingValidationError
 from datetime import datetime, date
+from uuid import UUID
 from typing import Optional, List, Literal
 
 ExercisePreferenceValue = Literal["favorite", "disliked"]
@@ -43,6 +44,7 @@ class AcceptedReplacementStructure(BaseModel):
 
 
 class ReplacementPreviewRequest(BaseModel):
+    draft_gym_profile_id: UUID | None = None
     accepted_structure: AcceptedReplacementStructure | None = None
     selection_source: Literal['recommended','manual'] = 'recommended'
     readiness_checkin_uuid: str | None = Field(default=None, max_length=64)

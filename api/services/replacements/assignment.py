@@ -134,12 +134,12 @@ async def build_replacement_assignment(db, owner_id, candidate_id: int, slot: Re
     from api.services.models import WorkoutSession, WorkoutSessionExercise
     exercise=await _owned_exercise(db,owner_id,candidate_id)
     workout=None
-    if context.get('source_session_exercise_uuid'):
+    if context['context_kind']=='active_session' and context.get('source_session_exercise_uuid'):
         workout=(await db.scalars(select(WorkoutSession).join(WorkoutSessionExercise).where(
             WorkoutSession.app_user_id==owner_id,WorkoutSessionExercise.client_uuid==context['source_session_exercise_uuid']))).first()
-    if workout is None and context.get('assignment_environment'):
+    if workout is None and context['context_kind']=='active_session' and context.get('assignment_environment'):
         workout=SimpleNamespace(**context['assignment_environment'])
-    profile,settings,gym,setups,bands=await replacement_environment(db,owner_id,workout)
+    profile,settings,gym,setups,bands=await replacement_environment(db,owner_id,workout,draft_gym_profile_id=context.get('assignment_environment',{}).get('gym_profile_id') if context['context_kind']!='active_session' else None)
     eligible,setup=replacement_eligibility(exercise,settings,gym,setups,bands)
     if not eligible: raise HTTPException(409,'Replacement is unavailable')
     same_metric=slot['metric']==(exercise.tracking_profile or {}).get('metric','reps')

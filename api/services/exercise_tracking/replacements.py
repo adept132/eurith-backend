@@ -29,7 +29,7 @@ def replacement_sort_key(source,candidate):
     return (-replacement_score(source,candidate).total,_get(candidate,'name',''),_get(candidate,'id',0))
 
 
-async def replacement_environment(db,owner_id,workout=None):
+async def replacement_environment(db,owner_id,workout=None,*,draft_gym_profile_id=None):
     from sqlalchemy import select
     from types import SimpleNamespace
     from api.services.models import AppUserProfile, GymExerciseSetup, BandAvailabilityDefault
@@ -38,8 +38,9 @@ async def replacement_environment(db,owner_id,workout=None):
     from api.routers.plans import _allowed_equipment
     profile=(await db.scalars(select(AppUserProfile).where(AppUserProfile.app_user_id==owner_id))).first()
     settings=(profile.settings or {}) if profile else {}
-    gym_id=getattr(workout,'gym_profile_id',None)
+    gym_id=getattr(workout,'gym_profile_id',None) if workout is not None else draft_gym_profile_id
     gym=await owned_gym(db,owner_id,gym_id) if gym_id else None
+    gym_id=gym.id if gym else None
     setups=list((await db.scalars(select(GymExerciseSetup).where(GymExerciseSetup.gym_id==gym_id,GymExerciseSetup.deleted_at.is_(None),GymExerciseSetup.is_available.is_(True)))).all()) if gym_id else []
     defaults=(await db.scalars(select(BandAvailabilityDefault).where(BandAvailabilityDefault.app_user_id==owner_id,BandAvailabilityDefault.gym_id==gym_id))).all() if gym_id else []
     from uuid import UUID

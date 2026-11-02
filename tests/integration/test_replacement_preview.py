@@ -17,7 +17,7 @@ async def test_preview_preserves_active_slot_readonly_and_rejects_stale_context(
     for ordinal in (1,2):
         db.add(WorkoutSessionSet(workout_session_exercise_id=row.id,client_uuid=str(uuid4()),set_number=ordinal,set_type='normal',weight=80,reps=6,is_completed=True))
     await db.commit()
-    body=dict(source_exercise_id=fresh_exercise.id,candidate_exercise_id=candidate.id,context_kind='active_session',workout_uuid=workout.client_uuid,source_session_exercise_uuid=row.client_uuid)
+    body=dict(source_exercise_id=fresh_exercise.id,candidate_exercise_id=candidate.id,context_kind='active_session',draft_gym_profile_id=str(uuid4()),workout_uuid=workout.client_uuid,source_session_exercise_uuid=row.client_uuid)
     statements=[]
     def capture(conn,cursor,statement,parameters,context,executemany): statements.append(statement)
     event.listen(engine.sync_engine,'before_cursor_execute',capture)
@@ -110,3 +110,38 @@ async def test_preview_accepted_structure_api_uses_owned_classic_history_and_rej
     opened=await client.post('/exercises/replacements/preview',json=open_body)
     assert opened.status_code==200,opened.text
     assert opened.json()['assignment']['range']==open_body['accepted_structure']['range']
+
+@pytest.mark.asyncio
+async def test_selected_draft_gym_scopes_preview_and_rejects_foreign(client,db,fresh_exercise,test_user):
+    from api.services.models import GymProfile, AppUser
+    fresh_exercise.main_muscle_group='Грудь'
+    candidate=Exercise(app_user_id=test_user.id,source='custom',name=uuid4().hex,category='isolation',difficulty='beginner',main_muscle_group='Грудь',equipment_needed=['dumbbell'])
+    gyms=[GymProfile(app_user_id=test_user.id,name=uuid4().hex,equipment=['dumbbell']),GymProfile(app_user_id=test_user.id,name=uuid4().hex,equipment=['barbell'])]
+    foreign_user=AppUser(firebase_uid=str(uuid4()),email=f'{uuid4()}@example.invalid')
+    db.add_all([candidate,*gyms,foreign_user]);await db.flush()
+    foreign=GymProfile(app_user_id=foreign_user.id,name=uuid4().hex,equipment=['dumbbell']);db.add(foreign);await db.commit()
+    band_id=str(uuid4())
+    band=await client.put(f'/bands/sets/{band_id}',json={'id':band_id,'name':'Selected gym bands','ownership':'gym','gym_id':str(gyms[0].id),'expected_revision':0,'bands':[{'id':str(uuid4()),'label':'light','position':0}]})
+    assert band.status_code==200,band.text
+    from api.services.exercise_tracking.replacements import replacement_environment
+    for index,gym in enumerate(gyms):
+        environment=await replacement_environment(db,test_user.id,draft_gym_profile_id=str(gym.id))
+        assert [str(b.id) for b in environment[4]]==([band_id] if index==0 else [])
+    slot=dict(planned_sets=4,remaining_sets=4,metric='reps',range={'rep_min':6,'rep_max':8},target_rir=0)
+    body=dict(source_exercise_id=fresh_exercise.id,candidate_exercise_id=candidate.id,context_kind='generator_draft',draft_slot=slot)
+    contexts=[]
+    for index,gym in enumerate(gyms):
+        request={**body,'draft_gym_profile_id':str(gym.id)}
+        alternatives=await client.post('/exercises/replacements/alternatives',json=request)
+        assert alternatives.status_code==200,alternatives.text
+        data=alternatives.json();contexts.append(data['context'])
+        assert (candidate.id in [c['exercise_id'] for c in data['candidates']]) == (index==0)
+        assert data['context']['assignment_environment']['gym_profile_id']==str(gym.id)
+        for selection in ('recommended','manual'):
+            preview=await client.post('/exercises/replacements/preview',json={**request,'selection_source':selection})
+            assert preview.status_code==(200 if index==0 else 409),preview.text
+            if index==0:assert preview.json()['context']['inventory_revision']==data['context']['inventory_revision']
+    assert contexts[0]['inventory_revision']!=contexts[1]['inventory_revision']
+    for gym_id in (foreign.id,uuid4()):
+        response=await client.post('/exercises/replacements/preview',json={**body,'draft_gym_profile_id':str(gym_id),'selection_source':'manual'})
+        assert response.status_code==404,response.text

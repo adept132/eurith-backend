@@ -152,7 +152,7 @@ async def _collect(db,owner_id,request):
             plan_row=(await db.scalars(select(WorkoutPlanExercise).join(WorkoutPlan).where(WorkoutPlanExercise.id==pid,WorkoutPlan.app_user_id==owner_id))).first()
             if plan_row is None or plan_row.exercise_id!=source.id: raise HTTPException(404,'Plan exercise not found')
     if slot['remaining_sets'] is None: completeness.append('slot_incomplete')
-    environment=await replacement_environment(db,owner_id,workout)
+    environment=await replacement_environment(db,owner_id,workout,draft_gym_profile_id=request.get('draft_gym_profile_id') if request['context_kind']!='active_session' else None)
     profile,settings,gym,setups,bands=environment
     prefs=await ExerciseSearchService.preference_map(db,owner_id)
     catalog=list((await db.scalars(get_base_exercise_query(owner_id))).all())
@@ -190,6 +190,8 @@ async def _collect(db,owner_id,request):
         # Primitive server-produced assembly metadata, never a client authority.
         # Effective physical inventory is already covered by inventory_revision.
         context['assignment_environment']=json.loads(json.dumps({k:getattr(workout,k,None) for k in ('gym_profile_id','gym_snapshot','band_availability_overrides','app_user_mesocycle_id','mesocycle_phase','training_block_id')},default=str))
+    if request['context_kind']!='active_session':
+        context['assignment_environment']={'gym_profile_id':str(gym.id) if gym.id else None}
     if linked_uuid: context['readiness_checkin_uuid']=linked_uuid
     if readiness is not None: context['readiness']=readiness.to_dict()
     return context,source,pool,evidence

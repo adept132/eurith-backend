@@ -115,6 +115,7 @@ class ReplacementResult(TypedDict):
     replacement_plan_id: NotRequired[int | None]
 
 class ReplacementPreviewRequest(TypedDict):
+    draft_gym_profile_id: NotRequired[str | None]
     selection_source: NotRequired[Literal['recommended','manual']]
     readiness_checkin_uuid: NotRequired[str | None]
     source_exercise_id: int
