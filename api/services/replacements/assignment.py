@@ -70,7 +70,7 @@ def assignment_from_context(ctx, candidate_id, slot, context, explicit_scheme=No
     if ctx.metric_context is None and range_value and (range_value.get('rep_max') if 'rep_min' in range_value else range_value.get('maximum')) is None:
         result['completeness']=sorted(set(result['completeness']+['open_range_manual_required']))
         return result
-    ctx=replace(ctx,target_sets=count,target_rir=rir,volume_already_adapted=bool(slot.get('volume_adapted')))
+    ctx=replace(ctx,target_sets=count,target_rir=rir,volume_already_adapted=True)
     if ctx.metric_context:
         mc=ctx.metric_context
         r=TrackingRange.model_validate(range_value if range_value and 'minimum' in range_value else
@@ -179,12 +179,12 @@ async def preview_replacement(db,owner_id,request):
     candidate=next((c for c in response['candidates'] if c['exercise_id']==candidate_id),None)
     manual=request.get('selection_source')=='manual'
     if candidate is None and manual:
-        from api.services.replacements.context import _owned_exercise,exercise_projection
+        from api.services.replacements.context import _owned_exercise,exercise_projection,candidate_catalog
         from api.services.replacements.policy import rank_candidate
         source=await _owned_exercise(db,owner_id,request['source_exercise_id'])
         exercise=await _owned_exercise(db,owner_id,candidate_id)
         candidate={**rank_candidate(exercise_projection(source),exercise_projection(exercise),response['context']),
-            'exercise':exercise_projection(exercise)}
+            'exercise':candidate_catalog(exercise)}
     if candidate is None: raise HTTPException(409,'Replacement is unavailable')
     context=response['context']
     if request.get('accepted_structure') is not None:

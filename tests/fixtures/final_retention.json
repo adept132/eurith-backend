@@ -1,0 +1,59 @@
+[
+  {
+    "name": "technical",
+    "row": {},
+    "retained": false
+  },
+  {
+    "name": "skip",
+    "row": {
+      "performance_snapshot": {
+        "result": {
+          "state": "skipped"
+        }
+      }
+    },
+    "retained": true
+  },
+  {
+    "name": "manual-warmup",
+    "row": {
+      "warmup_snapshot": {
+        "manually_edited": true
+      }
+    },
+    "retained": true
+  },
+  {
+    "name": "manual-pending",
+    "row": {
+      "weight": 0,
+      "is_completed": false
+    },
+    "retained": true
+  },
+  {
+    "name": "stale-completed",
+    "row": {
+      "is_completed": true,
+      "performance_snapshot": {
+        "result": {
+          "state": "pending"
+        }
+      }
+    },
+    "retained": false
+  },
+  {
+    "name": "goal",
+    "row": {
+      "performance_snapshot": {
+        "result": {
+          "state": "pending",
+          "goal_met": false
+        }
+      }
+    },
+    "retained": true
+  }
+]

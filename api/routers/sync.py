@@ -432,6 +432,8 @@ async def _apply_snapshot(
             if not ex_is_new and exercise.source_plan_exercise_id not in (None, ex_snap.source_plan_exercise_id):
                 raise HTTPException(409, 'Plan provenance changed')
             exercise.source_plan_exercise_id = ex_snap.source_plan_exercise_id
+        if 'skip_remaining' in ex_snap.model_fields_set:
+            exercise.skip_remaining = ex_snap.skip_remaining
         exercise.exercise_id = ex_snap.exercise_id
         exercise.order_index = target_order_by_snapshot[id(ex_snap)]
         exercise.superset_group = ex_snap.superset_group

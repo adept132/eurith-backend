@@ -140,6 +140,7 @@ class WorkoutSessionSetResponse(BaseModel):
 
 
 class WorkoutSessionExerciseResponse(BaseModel):
+    skip_remaining: bool | None = None
     replacement_context: dict | None = None
     source_plan_exercise_id: int | None = None
 

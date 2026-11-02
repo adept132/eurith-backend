@@ -24,6 +24,15 @@ def exercise_projection(exercise):
     return dict(id=exercise.id,name=exercise.name,action=exercise.action,vector=exercise.vector,laterality=exercise.laterality,
                 tracking_profile=exercise.tracking_profile,muscle_roles=roles if main and all(secondary) else None)
 
+def candidate_catalog(exercise):
+    return dict(**exercise_projection(exercise),
+                source=exercise.source, exercise_source='user' if exercise.app_user_id is not None else 'global',
+                main_muscle_group=exercise.main_muscle_group, secondary_muscle_groups=exercise.secondary_muscle_groups or [],
+                equipment_needed=exercise.equipment_needed or [], fatigue_tier=exercise.fatigue_tier,
+                category=exercise.category, difficulty=exercise.difficulty, description=exercise.description,
+                catalog_key=exercise.catalog_key, localized_names=getattr(exercise,'localized_names',None),
+                localized_descriptions=getattr(exercise,'localized_descriptions',None))
+
 def matches_source(source,candidate):
     a,b=exercise_projection(source)['muscle_roles'],exercise_projection(candidate)['muscle_roles']
     sm,cm=to_system_key(source.main_muscle_group),to_system_key(candidate.main_muscle_group)
@@ -203,5 +212,5 @@ async def contextual_alternatives(db,owner_id,request):
     context,source,pool,evidence=await _collect(db,owner_id,request)
     decisions=rank_candidates(exercise_projection(source),[exercise_projection(e) for e in pool],context)
     by_id={e.id:e for e in pool}
-    candidates=[{**d,'exercise':{**exercise_projection(by_id[d['exercise_id']]),'source':by_id[d['exercise_id']].source,'main_muscle_group':by_id[d['exercise_id']].main_muscle_group,'secondary_muscle_groups':by_id[d['exercise_id']].secondary_muscle_groups or [],'equipment_needed':by_id[d['exercise_id']].equipment_needed or []}} for d in decisions]
+    candidates=[{**d,'exercise':candidate_catalog(by_id[d['exercise_id']])} for d in decisions]
     return dict(context=context,candidates=candidates,completeness=context['completeness'],fatigue_evidence=evidence)

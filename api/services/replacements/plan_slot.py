@@ -53,6 +53,8 @@ async def replace_plan_slot(db, owner_id, plan_id, source_plan_exercise_id,
         raise HTTPException(404, 'Plan slot not found')
     if full_slot['target_sets'] != slot.target_sets:
         raise HTTPException(409, dict(code='plan_slot_changed', refresh_preview=True))
+    if any(row.id != slot.id and row.exercise_id == candidate_id for row in plan.exercises):
+        raise HTTPException(409, dict(code='plan_duplicate_candidate'))
     candidate = await _owned_exercise(db, owner_id, candidate_id)
     source = await _owned_exercise(db, owner_id, slot.exercise_id)
     if candidate_id == source.id:

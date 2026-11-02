@@ -769,6 +769,7 @@ class WorkoutSession(Base):
 
 
 class WorkoutSessionExercise(Base):
+    skip_remaining: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
     replacement_context: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True), nullable=True)
     source_plan_exercise_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     __tablename__ = "workout_session_exercises"

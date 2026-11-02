@@ -1,0 +1,249 @@
+{
+  "replacement_operations": [
+    {
+      "context": {
+        "rules_version": "p1-16-v1",
+        "owner_scope": "local:final-plan-empty",
+        "source_exercise_id": 1,
+        "source_session_exercise_uuid": "47b76229-01a1-4003-aeea-9bc2c2777050",
+        "context_kind": "active_session",
+        "slot": {
+          "planned_sets": 4,
+          "remaining_sets": 4,
+          "metric": "reps",
+          "range": {
+            "rep_min": 6,
+            "rep_max": 8
+          },
+          "target_rir": 0,
+          "inherited_scheme": null,
+          "source_plan_exercise_id": 501
+        },
+        "inventory_revision": "[{\"equipment\":[\"barbell\",\"dumbbell\",\"smith\",\"free_machine\",\"block_machine\",\"bench\",\"pullup_bar\",\"dip_bars\",\"bodyweight\",\"kettlebell\",\"band\",\"plate\",\"ab_roller\",\"box\",\"wall\",\"exercise_ball\"],\"implements\":[],\"equipment_counts\":{},\"discs\":[]},[],[],{},null,null]",
+        "catalog_revision": "[{\"id\":1,\"name\":\"Exercise 1\",\"main_muscle_group\":\"Chest\",\"equipment_needed\":[],\"fatigue_tier\":3},{\"id\":2,\"name\":\"Exercise 2\",\"main_muscle_group\":\"Chest\",\"equipment_needed\":[],\"fatigue_tier\":3},{\"id\":3,\"name\":\"Exercise 3\",\"main_muscle_group\":\"Chest\",\"equipment_needed\":[],\"fatigue_tier\":3}]",
+        "observation_revision": "[{\"checkinUuid\":null,\"signals\":null,\"capturedAtMs\":1793614594678},[],null]",
+        "history_revision": "[]",
+        "active_facts_revision": "{\"client_uuid\":\"6883773d-01a1-4002-9c48-9bc2c2743a02\",\"base_version\":null,\"source\":\"free\",\"status\":\"active\",\"split_day_id\":null,\"plan_id\":51,\"gym_profile_id\":null,\"gym_snapshot\":null,\"notes\":null,\"session_rpe\":null,\"volume_targets\":null,\"started_at\":\"2026-11-02T10:16:34.676Z\",\"finished_at\":null,\"exercises\":[{\"source_plan_exercise_id\":501,\"client_uuid\":\"47b76229-01a1-4003-aeea-9bc2c2777050\",\"exercise_id\":1,\"order_index\":0,\"superset_group\":null,\"notes\":null,\"recommended_rir\":0,\"recommended_rep_min\":6,\"recommended_rep_max\":8,\"recommended_weight\":null,\"prescription\":null,\"live_prescription\":null,\"target_sets\":4,\"active_load_mode\":null,\"active_setup_id\":null,\"updated_at\":\"2026-11-02T10:16:34.679Z\",\"sets\":[]}]}",
+        "as_of": "2026-11-02T10:16:34.705Z",
+        "completeness": [
+          "fatigue_local_evidence_incomplete",
+          "history_incomplete",
+          "pain_incomplete"
+        ],
+        "pain_by_exercise": {
+          "1": "unknown",
+          "2": "unknown",
+          "3": "unknown"
+        },
+        "fatigued_muscles": [],
+        "history_by_exercise": {},
+        "history_window_days": null,
+        "favorite_exercise_ids": [],
+        "pain_evidence_as_of": "2026-11-02T10:16:34.705Z",
+        "readiness": null,
+        "readiness_checkin_uuid": null
+      },
+      "local_revision": "{\"slot\":{\"planned_sets\":4,\"remaining_sets\":4,\"metric\":\"reps\",\"range\":{\"rep_min\":6,\"rep_max\":8},\"target_rir\":0,\"inherited_scheme\":null,\"source_plan_exercise_id\":501},\"active_snapshot\":{\"client_uuid\":\"6883773d-01a1-4002-9c48-9bc2c2743a02\",\"base_version\":null,\"source\":\"free\",\"status\":\"active\",\"split_day_id\":null,\"plan_id\":51,\"gym_profile_id\":null,\"gym_snapshot\":null,\"notes\":null,\"session_rpe\":null,\"volume_targets\":null,\"started_at\":\"2026-11-02T10:16:34.676Z\",\"finished_at\":null,\"exercises\":[{\"source_plan_exercise_id\":501,\"client_uuid\":\"47b76229-01a1-4003-aeea-9bc2c2777050\",\"exercise_id\":1,\"order_index\":0,\"superset_group\":null,\"notes\":null,\"recommended_rir\":0,\"recommended_rep_min\":6,\"recommended_rep_max\":8,\"recommended_weight\":null,\"prescription\":null,\"live_prescription\":null,\"target_sets\":4,\"active_load_mode\":null,\"active_setup_id\":null,\"updated_at\":\"2026-11-02T10:16:34.679Z\",\"sets\":[]}]},\"inventory_revision\":\"[{\\\"equipment\\\":[\\\"barbell\\\",\\\"dumbbell\\\",\\\"smith\\\",\\\"free_machine\\\",\\\"block_machine\\\",\\\"bench\\\",\\\"pullup_bar\\\",\\\"dip_bars\\\",\\\"bodyweight\\\",\\\"kettlebell\\\",\\\"band\\\",\\\"plate\\\",\\\"ab_roller\\\",\\\"box\\\",\\\"wall\\\",\\\"exercise_ball\\\"],\\\"implements\\\":[],\\\"equipment_counts\\\":{},\\\"discs\\\":[]},[],[],{},null,null]\",\"catalog_revision\":\"[{\\\"id\\\":1,\\\"name\\\":\\\"Exercise 1\\\",\\\"main_muscle_group\\\":\\\"Chest\\\",\\\"equipment_needed\\\":[],\\\"fatigue_tier\\\":3},{\\\"id\\\":2,\\\"name\\\":\\\"Exercise 2\\\",\\\"main_muscle_group\\\":\\\"Chest\\\",\\\"equipment_needed\\\":[],\\\"fatigue_tier\\\":3},{\\\"id\\\":3,\\\"name\\\":\\\"Exercise 3\\\",\\\"main_muscle_group\\\":\\\"Chest\\\",\\\"equipment_needed\\\":[],\\\"fatigue_tier\\\":3}]\",\"observation_revision\":\"[{\\\"checkinUuid\\\":null,\\\"signals\\\":null,\\\"capturedAtMs\\\":1793614594678},[],null]\",\"history_revision\":\"[]\",\"favorite_exercise_ids\":[],\"readiness_checkin_uuid\":null,\"readiness\":null,\"pain_by_exercise\":{\"1\":\"unknown\",\"2\":\"unknown\",\"3\":\"unknown\"},\"active_impulses\":[],\"tracking_active_events\":[],\"active_legacy_count\":0,\"fatigue_local_incomplete\":false,\"pain_disabled\":false}",
+      "selection_source": "recommended",
+      "assignment": {
+        "exercise_id": 2,
+        "target_sets": 4,
+        "metric": "reps",
+        "range": {
+          "rep_min": 6,
+          "rep_max": 8
+        },
+        "target_rir": 0,
+        "scheme": null,
+        "prescription": {
+          "scheme": "double",
+          "reason_code": "manual",
+          "reason_text": "",
+          "basis": {
+            "exercise_id": 2
+          },
+          "engine_version": 1,
+          "provisional": false,
+          "volume_delta": 0,
+          "volume_reason_code": null,
+          "volume_reason_text": null,
+          "sets": [
+            {
+              "set_number": 1,
+              "weight_kg": 12,
+              "rep_min": 6,
+              "rep_max": 8,
+              "rir": 0,
+              "kind": "normal"
+            },
+            {
+              "set_number": 2,
+              "weight_kg": 12,
+              "rep_min": 6,
+              "rep_max": 8,
+              "rir": 0,
+              "kind": "normal"
+            },
+            {
+              "set_number": 3,
+              "weight_kg": 12,
+              "rep_min": 6,
+              "rep_max": 8,
+              "rir": 0,
+              "kind": "normal"
+            },
+            {
+              "set_number": 4,
+              "weight_kg": 12,
+              "rep_min": 6,
+              "rep_max": 8,
+              "rir": 0,
+              "kind": "normal"
+            }
+          ]
+        },
+        "basis": "manual_required",
+        "completeness": [
+          "fatigue_local_evidence_incomplete",
+          "history_incomplete",
+          "pain_incomplete",
+          "offline_basis_incomplete"
+        ],
+        "context_fingerprint": "{\"active_facts_revision\":\"{\\\"client_uuid\\\":\\\"6883773d-01a1-4002-9c48-9bc2c2743a02\\\",\\\"base_version\\\":null,\\\"source\\\":\\\"free\\\",\\\"status\\\":\\\"active\\\",\\\"split_day_id\\\":null,\\\"plan_id\\\":51,\\\"gym_profile_id\\\":null,\\\"gym_snapshot\\\":null,\\\"notes\\\":null,\\\"session_rpe\\\":null,\\\"volume_targets\\\":null,\\\"started_at\\\":\\\"2026-11-02T10:16:34.676Z\\\",\\\"finished_at\\\":null,\\\"exercises\\\":[{\\\"source_plan_exercise_id\\\":501,\\\"client_uuid\\\":\\\"47b76229-01a1-4003-aeea-9bc2c2777050\\\",\\\"exercise_id\\\":1,\\\"order_index\\\":0,\\\"superset_group\\\":null,\\\"notes\\\":null,\\\"recommended_rir\\\":0,\\\"recommended_rep_min\\\":6,\\\"recommended_rep_max\\\":8,\\\"recommended_weight\\\":null,\\\"prescription\\\":null,\\\"live_prescription\\\":null,\\\"target_sets\\\":4,\\\"active_load_mode\\\":null,\\\"active_setup_id\\\":null,\\\"updated_at\\\":\\\"2026-11-02T10:16:34.679Z\\\",\\\"sets\\\":[]}]}\",\"as_of\":\"2026-11-02T10:16:34.705Z\",\"catalog_revision\":\"[{\\\"id\\\":1,\\\"name\\\":\\\"Exercise 1\\\",\\\"main_muscle_group\\\":\\\"Chest\\\",\\\"equipment_needed\\\":[],\\\"fatigue_tier\\\":3},{\\\"id\\\":2,\\\"name\\\":\\\"Exercise 2\\\",\\\"main_muscle_group\\\":\\\"Chest\\\",\\\"equipment_needed\\\":[],\\\"fatigue_tier\\\":3},{\\\"id\\\":3,\\\"name\\\":\\\"Exercise 3\\\",\\\"main_muscle_group\\\":\\\"Chest\\\",\\\"equipment_needed\\\":[],\\\"fatigue_tier\\\":3}]\",\"completeness\":[\"fatigue_local_evidence_incomplete\",\"history_incomplete\",\"pain_incomplete\"],\"context_kind\":\"active_session\",\"fatigued_muscles\":[],\"favorite_exercise_ids\":[],\"history_by_exercise\":{},\"history_revision\":\"[]\",\"history_window_days\":null,\"inventory_revision\":\"[{\\\"equipment\\\":[\\\"barbell\\\",\\\"dumbbell\\\",\\\"smith\\\",\\\"free_machine\\\",\\\"block_machine\\\",\\\"bench\\\",\\\"pullup_bar\\\",\\\"dip_bars\\\",\\\"bodyweight\\\",\\\"kettlebell\\\",\\\"band\\\",\\\"plate\\\",\\\"ab_roller\\\",\\\"box\\\",\\\"wall\\\",\\\"exercise_ball\\\"],\\\"implements\\\":[],\\\"equipment_counts\\\":{},\\\"discs\\\":[]},[],[],{},null,null]\",\"observation_revision\":\"[{\\\"checkinUuid\\\":null,\\\"signals\\\":null,\\\"capturedAtMs\\\":1793614594678},[],null]\",\"owner_scope\":\"local:final-plan-empty\",\"pain_by_exercise\":{\"1\":\"unknown\",\"2\":\"unknown\",\"3\":\"unknown\"},\"rules_version\":\"p1-16-v1\",\"slot\":{\"inherited_scheme\":null,\"metric\":\"reps\",\"planned_sets\":{\"$number\":\"4\"},\"range\":{\"rep_max\":{\"$number\":\"8\"},\"rep_min\":{\"$number\":\"6\"}},\"remaining_sets\":{\"$number\":\"4\"},\"source_plan_exercise_id\":{\"$number\":\"501\"},\"target_rir\":{\"$number\":\"0\"}},\"source_exercise_id\":{\"$number\":\"1\"},\"source_session_exercise_uuid\":\"47b76229-01a1-4003-aeea-9bc2c2777050\"}"
+      },
+      "operation": {
+        "operation_id": "62601082-01a1-4004-b3d4-9bc2c2955b38",
+        "source_session_exercise_uuid": "47b76229-01a1-4003-aeea-9bc2c2777050",
+        "target_exercise_id": 2,
+        "assignment_revision": 1,
+        "expected_workout_version": null,
+        "context_fingerprint": "{\"active_facts_revision\":\"{\\\"client_uuid\\\":\\\"6883773d-01a1-4002-9c48-9bc2c2743a02\\\",\\\"base_version\\\":null,\\\"source\\\":\\\"free\\\",\\\"status\\\":\\\"active\\\",\\\"split_day_id\\\":null,\\\"plan_id\\\":51,\\\"gym_profile_id\\\":null,\\\"gym_snapshot\\\":null,\\\"notes\\\":null,\\\"session_rpe\\\":null,\\\"volume_targets\\\":null,\\\"started_at\\\":\\\"2026-11-02T10:16:34.676Z\\\",\\\"finished_at\\\":null,\\\"exercises\\\":[{\\\"source_plan_exercise_id\\\":501,\\\"client_uuid\\\":\\\"47b76229-01a1-4003-aeea-9bc2c2777050\\\",\\\"exercise_id\\\":1,\\\"order_index\\\":0,\\\"superset_group\\\":null,\\\"notes\\\":null,\\\"recommended_rir\\\":0,\\\"recommended_rep_min\\\":6,\\\"recommended_rep_max\\\":8,\\\"recommended_weight\\\":null,\\\"prescription\\\":null,\\\"live_prescription\\\":null,\\\"target_sets\\\":4,\\\"active_load_mode\\\":null,\\\"active_setup_id\\\":null,\\\"updated_at\\\":\\\"2026-11-02T10:16:34.679Z\\\",\\\"sets\\\":[]}]}\",\"as_of\":\"2026-11-02T10:16:34.705Z\",\"catalog_revision\":\"[{\\\"id\\\":1,\\\"name\\\":\\\"Exercise 1\\\",\\\"main_muscle_group\\\":\\\"Chest\\\",\\\"equipment_needed\\\":[],\\\"fatigue_tier\\\":3},{\\\"id\\\":2,\\\"name\\\":\\\"Exercise 2\\\",\\\"main_muscle_group\\\":\\\"Chest\\\",\\\"equipment_needed\\\":[],\\\"fatigue_tier\\\":3},{\\\"id\\\":3,\\\"name\\\":\\\"Exercise 3\\\",\\\"main_muscle_group\\\":\\\"Chest\\\",\\\"equipment_needed\\\":[],\\\"fatigue_tier\\\":3}]\",\"completeness\":[\"fatigue_local_evidence_incomplete\",\"history_incomplete\",\"pain_incomplete\"],\"context_kind\":\"active_session\",\"fatigued_muscles\":[],\"favorite_exercise_ids\":[],\"history_by_exercise\":{},\"history_revision\":\"[]\",\"history_window_days\":null,\"inventory_revision\":\"[{\\\"equipment\\\":[\\\"barbell\\\",\\\"dumbbell\\\",\\\"smith\\\",\\\"free_machine\\\",\\\"block_machine\\\",\\\"bench\\\",\\\"pullup_bar\\\",\\\"dip_bars\\\",\\\"bodyweight\\\",\\\"kettlebell\\\",\\\"band\\\",\\\"plate\\\",\\\"ab_roller\\\",\\\"box\\\",\\\"wall\\\",\\\"exercise_ball\\\"],\\\"implements\\\":[],\\\"equipment_counts\\\":{},\\\"discs\\\":[]},[],[],{},null,null]\",\"observation_revision\":\"[{\\\"checkinUuid\\\":null,\\\"signals\\\":null,\\\"capturedAtMs\\\":1793614594678},[],null]\",\"owner_scope\":\"local:final-plan-empty\",\"pain_by_exercise\":{\"1\":\"unknown\",\"2\":\"unknown\",\"3\":\"unknown\"},\"rules_version\":\"p1-16-v1\",\"slot\":{\"inherited_scheme\":null,\"metric\":\"reps\",\"planned_sets\":{\"$number\":\"4\"},\"range\":{\"rep_max\":{\"$number\":\"8\"},\"rep_min\":{\"$number\":\"6\"}},\"remaining_sets\":{\"$number\":\"4\"},\"source_plan_exercise_id\":{\"$number\":\"501\"},\"target_rir\":{\"$number\":\"0\"}},\"source_exercise_id\":{\"$number\":\"1\"},\"source_session_exercise_uuid\":\"47b76229-01a1-4003-aeea-9bc2c2777050\"}",
+        "source_plan_exercise_id": 501,
+        "original_target_sets": 4,
+        "inherited_scheme": null
+      },
+      "request_payload": "{\"context\":{\"rules_version\":\"p1-16-v1\",\"owner_scope\":\"local:final-plan-empty\",\"source_exercise_id\":1,\"source_session_exercise_uuid\":\"47b76229-01a1-4003-aeea-9bc2c2777050\",\"context_kind\":\"active_session\",\"slot\":{\"planned_sets\":4,\"remaining_sets\":4,\"metric\":\"reps\",\"range\":{\"rep_min\":6,\"rep_max\":8},\"target_rir\":0,\"inherited_scheme\":null,\"source_plan_exercise_id\":501},\"inventory_revision\":\"[{\\\"equipment\\\":[\\\"barbell\\\",\\\"dumbbell\\\",\\\"smith\\\",\\\"free_machine\\\",\\\"block_machine\\\",\\\"bench\\\",\\\"pullup_bar\\\",\\\"dip_bars\\\",\\\"bodyweight\\\",\\\"kettlebell\\\",\\\"band\\\",\\\"plate\\\",\\\"ab_roller\\\",\\\"box\\\",\\\"wall\\\",\\\"exercise_ball\\\"],\\\"implements\\\":[],\\\"equipment_counts\\\":{},\\\"discs\\\":[]},[],[],{},null,null]\",\"catalog_revision\":\"[{\\\"id\\\":1,\\\"name\\\":\\\"Exercise 1\\\",\\\"main_muscle_group\\\":\\\"Chest\\\",\\\"equipment_needed\\\":[],\\\"fatigue_tier\\\":3},{\\\"id\\\":2,\\\"name\\\":\\\"Exercise 2\\\",\\\"main_muscle_group\\\":\\\"Chest\\\",\\\"equipment_needed\\\":[],\\\"fatigue_tier\\\":3},{\\\"id\\\":3,\\\"name\\\":\\\"Exercise 3\\\",\\\"main_muscle_group\\\":\\\"Chest\\\",\\\"equipment_needed\\\":[],\\\"fatigue_tier\\\":3}]\",\"observation_revision\":\"[{\\\"checkinUuid\\\":null,\\\"signals\\\":null,\\\"capturedAtMs\\\":1793614594678},[],null]\",\"history_revision\":\"[]\",\"active_facts_revision\":\"{\\\"client_uuid\\\":\\\"6883773d-01a1-4002-9c48-9bc2c2743a02\\\",\\\"base_version\\\":null,\\\"source\\\":\\\"free\\\",\\\"status\\\":\\\"active\\\",\\\"split_day_id\\\":null,\\\"plan_id\\\":51,\\\"gym_profile_id\\\":null,\\\"gym_snapshot\\\":null,\\\"notes\\\":null,\\\"session_rpe\\\":null,\\\"volume_targets\\\":null,\\\"started_at\\\":\\\"2026-11-02T10:16:34.676Z\\\",\\\"finished_at\\\":null,\\\"exercises\\\":[{\\\"source_plan_exercise_id\\\":501,\\\"client_uuid\\\":\\\"47b76229-01a1-4003-aeea-9bc2c2777050\\\",\\\"exercise_id\\\":1,\\\"order_index\\\":0,\\\"superset_group\\\":null,\\\"notes\\\":null,\\\"recommended_rir\\\":0,\\\"recommended_rep_min\\\":6,\\\"recommended_rep_max\\\":8,\\\"recommended_weight\\\":null,\\\"prescription\\\":null,\\\"live_prescription\\\":null,\\\"target_sets\\\":4,\\\"active_load_mode\\\":null,\\\"active_setup_id\\\":null,\\\"updated_at\\\":\\\"2026-11-02T10:16:34.679Z\\\",\\\"sets\\\":[]}]}\",\"as_of\":\"2026-11-02T10:16:34.705Z\",\"completeness\":[\"fatigue_local_evidence_incomplete\",\"history_incomplete\",\"pain_incomplete\"],\"pain_by_exercise\":{\"1\":\"unknown\",\"2\":\"unknown\",\"3\":\"unknown\"},\"fatigued_muscles\":[],\"history_by_exercise\":{},\"history_window_days\":null,\"favorite_exercise_ids\":[],\"pain_evidence_as_of\":\"2026-11-02T10:16:34.705Z\",\"readiness\":null,\"readiness_checkin_uuid\":null},\"local_revision\":\"{\\\"slot\\\":{\\\"planned_sets\\\":4,\\\"remaining_sets\\\":4,\\\"metric\\\":\\\"reps\\\",\\\"range\\\":{\\\"rep_min\\\":6,\\\"rep_max\\\":8},\\\"target_rir\\\":0,\\\"inherited_scheme\\\":null,\\\"source_plan_exercise_id\\\":501},\\\"active_snapshot\\\":{\\\"client_uuid\\\":\\\"6883773d-01a1-4002-9c48-9bc2c2743a02\\\",\\\"base_version\\\":null,\\\"source\\\":\\\"free\\\",\\\"status\\\":\\\"active\\\",\\\"split_day_id\\\":null,\\\"plan_id\\\":51,\\\"gym_profile_id\\\":null,\\\"gym_snapshot\\\":null,\\\"notes\\\":null,\\\"session_rpe\\\":null,\\\"volume_targets\\\":null,\\\"started_at\\\":\\\"2026-11-02T10:16:34.676Z\\\",\\\"finished_at\\\":null,\\\"exercises\\\":[{\\\"source_plan_exercise_id\\\":501,\\\"client_uuid\\\":\\\"47b76229-01a1-4003-aeea-9bc2c2777050\\\",\\\"exercise_id\\\":1,\\\"order_index\\\":0,\\\"superset_group\\\":null,\\\"notes\\\":null,\\\"recommended_rir\\\":0,\\\"recommended_rep_min\\\":6,\\\"recommended_rep_max\\\":8,\\\"recommended_weight\\\":null,\\\"prescription\\\":null,\\\"live_prescription\\\":null,\\\"target_sets\\\":4,\\\"active_load_mode\\\":null,\\\"active_setup_id\\\":null,\\\"updated_at\\\":\\\"2026-11-02T10:16:34.679Z\\\",\\\"sets\\\":[]}]},\\\"inventory_revision\\\":\\\"[{\\\\\\\"equipment\\\\\\\":[\\\\\\\"barbell\\\\\\\",\\\\\\\"dumbbell\\\\\\\",\\\\\\\"smith\\\\\\\",\\\\\\\"free_machine\\\\\\\",\\\\\\\"block_machine\\\\\\\",\\\\\\\"bench\\\\\\\",\\\\\\\"pullup_bar\\\\\\\",\\\\\\\"dip_bars\\\\\\\",\\\\\\\"bodyweight\\\\\\\",\\\\\\\"kettlebell\\\\\\\",\\\\\\\"band\\\\\\\",\\\\\\\"plate\\\\\\\",\\\\\\\"ab_roller\\\\\\\",\\\\\\\"box\\\\\\\",\\\\\\\"wall\\\\\\\",\\\\\\\"exercise_ball\\\\\\\"],\\\\\\\"implements\\\\\\\":[],\\\\\\\"equipment_counts\\\\\\\":{},\\\\\\\"discs\\\\\\\":[]},[],[],{},null,null]\\\",\\\"catalog_revision\\\":\\\"[{\\\\\\\"id\\\\\\\":1,\\\\\\\"name\\\\\\\":\\\\\\\"Exercise 1\\\\\\\",\\\\\\\"main_muscle_group\\\\\\\":\\\\\\\"Chest\\\\\\\",\\\\\\\"equipment_needed\\\\\\\":[],\\\\\\\"fatigue_tier\\\\\\\":3},{\\\\\\\"id\\\\\\\":2,\\\\\\\"name\\\\\\\":\\\\\\\"Exercise 2\\\\\\\",\\\\\\\"main_muscle_group\\\\\\\":\\\\\\\"Chest\\\\\\\",\\\\\\\"equipment_needed\\\\\\\":[],\\\\\\\"fatigue_tier\\\\\\\":3},{\\\\\\\"id\\\\\\\":3,\\\\\\\"name\\\\\\\":\\\\\\\"Exercise 3\\\\\\\",\\\\\\\"main_muscle_group\\\\\\\":\\\\\\\"Chest\\\\\\\",\\\\\\\"equipment_needed\\\\\\\":[],\\\\\\\"fatigue_tier\\\\\\\":3}]\\\",\\\"observation_revision\\\":\\\"[{\\\\\\\"checkinUuid\\\\\\\":null,\\\\\\\"signals\\\\\\\":null,\\\\\\\"capturedAtMs\\\\\\\":1793614594678},[],null]\\\",\\\"history_revision\\\":\\\"[]\\\",\\\"favorite_exercise_ids\\\":[],\\\"readiness_checkin_uuid\\\":null,\\\"readiness\\\":null,\\\"pain_by_exercise\\\":{\\\"1\\\":\\\"unknown\\\",\\\"2\\\":\\\"unknown\\\",\\\"3\\\":\\\"unknown\\\"},\\\"active_impulses\\\":[],\\\"tracking_active_events\\\":[],\\\"active_legacy_count\\\":0,\\\"fatigue_local_incomplete\\\":false,\\\"pain_disabled\\\":false}\",\"selection_source\":\"recommended\",\"assignment\":{\"exercise_id\":2,\"target_sets\":4,\"metric\":\"reps\",\"range\":{\"rep_min\":6,\"rep_max\":8},\"target_rir\":0,\"scheme\":null,\"prescription\":{\"scheme\":\"double\",\"reason_code\":\"manual\",\"reason_text\":\"\",\"basis\":{\"exercise_id\":2},\"engine_version\":1,\"provisional\":false,\"volume_delta\":0,\"volume_reason_code\":null,\"volume_reason_text\":null,\"sets\":[{\"set_number\":1,\"weight_kg\":12,\"rep_min\":6,\"rep_max\":8,\"rir\":0,\"kind\":\"normal\"},{\"set_number\":2,\"weight_kg\":12,\"rep_min\":6,\"rep_max\":8,\"rir\":0,\"kind\":\"normal\"},{\"set_number\":3,\"weight_kg\":12,\"rep_min\":6,\"rep_max\":8,\"rir\":0,\"kind\":\"normal\"},{\"set_number\":4,\"weight_kg\":12,\"rep_min\":6,\"rep_max\":8,\"rir\":0,\"kind\":\"normal\"}]},\"basis\":\"manual_required\",\"completeness\":[\"fatigue_local_evidence_incomplete\",\"history_incomplete\",\"pain_incomplete\",\"offline_basis_incomplete\"],\"context_fingerprint\":\"{\\\"active_facts_revision\\\":\\\"{\\\\\\\"client_uuid\\\\\\\":\\\\\\\"6883773d-01a1-4002-9c48-9bc2c2743a02\\\\\\\",\\\\\\\"base_version\\\\\\\":null,\\\\\\\"source\\\\\\\":\\\\\\\"free\\\\\\\",\\\\\\\"status\\\\\\\":\\\\\\\"active\\\\\\\",\\\\\\\"split_day_id\\\\\\\":null,\\\\\\\"plan_id\\\\\\\":51,\\\\\\\"gym_profile_id\\\\\\\":null,\\\\\\\"gym_snapshot\\\\\\\":null,\\\\\\\"notes\\\\\\\":null,\\\\\\\"session_rpe\\\\\\\":null,\\\\\\\"volume_targets\\\\\\\":null,\\\\\\\"started_at\\\\\\\":\\\\\\\"2026-11-02T10:16:34.676Z\\\\\\\",\\\\\\\"finished_at\\\\\\\":null,\\\\\\\"exercises\\\\\\\":[{\\\\\\\"source_plan_exercise_id\\\\\\\":501,\\\\\\\"client_uuid\\\\\\\":\\\\\\\"47b76229-01a1-4003-aeea-9bc2c2777050\\\\\\\",\\\\\\\"exercise_id\\\\\\\":1,\\\\\\\"order_index\\\\\\\":0,\\\\\\\"superset_group\\\\\\\":null,\\\\\\\"notes\\\\\\\":null,\\\\\\\"recommended_rir\\\\\\\":0,\\\\\\\"recommended_rep_min\\\\\\\":6,\\\\\\\"recommended_rep_max\\\\\\\":8,\\\\\\\"recommended_weight\\\\\\\":null,\\\\\\\"prescription\\\\\\\":null,\\\\\\\"live_prescription\\\\\\\":null,\\\\\\\"target_sets\\\\\\\":4,\\\\\\\"active_load_mode\\\\\\\":null,\\\\\\\"active_setup_id\\\\\\\":null,\\\\\\\"updated_at\\\\\\\":\\\\\\\"2026-11-02T10:16:34.679Z\\\\\\\",\\\\\\\"sets\\\\\\\":[]}]}\\\",\\\"as_of\\\":\\\"2026-11-02T10:16:34.705Z\\\",\\\"catalog_revision\\\":\\\"[{\\\\\\\"id\\\\\\\":1,\\\\\\\"name\\\\\\\":\\\\\\\"Exercise 1\\\\\\\",\\\\\\\"main_muscle_group\\\\\\\":\\\\\\\"Chest\\\\\\\",\\\\\\\"equipment_needed\\\\\\\":[],\\\\\\\"fatigue_tier\\\\\\\":3},{\\\\\\\"id\\\\\\\":2,\\\\\\\"name\\\\\\\":\\\\\\\"Exercise 2\\\\\\\",\\\\\\\"main_muscle_group\\\\\\\":\\\\\\\"Chest\\\\\\\",\\\\\\\"equipment_needed\\\\\\\":[],\\\\\\\"fatigue_tier\\\\\\\":3},{\\\\\\\"id\\\\\\\":3,\\\\\\\"name\\\\\\\":\\\\\\\"Exercise 3\\\\\\\",\\\\\\\"main_muscle_group\\\\\\\":\\\\\\\"Chest\\\\\\\",\\\\\\\"equipment_needed\\\\\\\":[],\\\\\\\"fatigue_tier\\\\\\\":3}]\\\",\\\"completeness\\\":[\\\"fatigue_local_evidence_incomplete\\\",\\\"history_incomplete\\\",\\\"pain_incomplete\\\"],\\\"context_kind\\\":\\\"active_session\\\",\\\"fatigued_muscles\\\":[],\\\"favorite_exercise_ids\\\":[],\\\"history_by_exercise\\\":{},\\\"history_revision\\\":\\\"[]\\\",\\\"history_window_days\\\":null,\\\"inventory_revision\\\":\\\"[{\\\\\\\"equipment\\\\\\\":[\\\\\\\"barbell\\\\\\\",\\\\\\\"dumbbell\\\\\\\",\\\\\\\"smith\\\\\\\",\\\\\\\"free_machine\\\\\\\",\\\\\\\"block_machine\\\\\\\",\\\\\\\"bench\\\\\\\",\\\\\\\"pullup_bar\\\\\\\",\\\\\\\"dip_bars\\\\\\\",\\\\\\\"bodyweight\\\\\\\",\\\\\\\"kettlebell\\\\\\\",\\\\\\\"band\\\\\\\",\\\\\\\"plate\\\\\\\",\\\\\\\"ab_roller\\\\\\\",\\\\\\\"box\\\\\\\",\\\\\\\"wall\\\\\\\",\\\\\\\"exercise_ball\\\\\\\"],\\\\\\\"implements\\\\\\\":[],\\\\\\\"equipment_counts\\\\\\\":{},\\\\\\\"discs\\\\\\\":[]},[],[],{},null,null]\\\",\\\"observation_revision\\\":\\\"[{\\\\\\\"checkinUuid\\\\\\\":null,\\\\\\\"signals\\\\\\\":null,\\\\\\\"capturedAtMs\\\\\\\":1793614594678},[],null]\\\",\\\"owner_scope\\\":\\\"local:final-plan-empty\\\",\\\"pain_by_exercise\\\":{\\\"1\\\":\\\"unknown\\\",\\\"2\\\":\\\"unknown\\\",\\\"3\\\":\\\"unknown\\\"},\\\"rules_version\\\":\\\"p1-16-v1\\\",\\\"slot\\\":{\\\"inherited_scheme\\\":null,\\\"metric\\\":\\\"reps\\\",\\\"planned_sets\\\":{\\\"$number\\\":\\\"4\\\"},\\\"range\\\":{\\\"rep_max\\\":{\\\"$number\\\":\\\"8\\\"},\\\"rep_min\\\":{\\\"$number\\\":\\\"6\\\"}},\\\"remaining_sets\\\":{\\\"$number\\\":\\\"4\\\"},\\\"source_plan_exercise_id\\\":{\\\"$number\\\":\\\"501\\\"},\\\"target_rir\\\":{\\\"$number\\\":\\\"0\\\"}},\\\"source_exercise_id\\\":{\\\"$number\\\":\\\"1\\\"},\\\"source_session_exercise_uuid\\\":\\\"47b76229-01a1-4003-aeea-9bc2c2777050\\\"}\"},\"operation\":{\"operation_id\":\"62601082-01a1-4004-b3d4-9bc2c2955b38\",\"source_session_exercise_uuid\":\"47b76229-01a1-4003-aeea-9bc2c2777050\",\"target_exercise_id\":2,\"assignment_revision\":1,\"expected_workout_version\":null,\"context_fingerprint\":\"{\\\"active_facts_revision\\\":\\\"{\\\\\\\"client_uuid\\\\\\\":\\\\\\\"6883773d-01a1-4002-9c48-9bc2c2743a02\\\\\\\",\\\\\\\"base_version\\\\\\\":null,\\\\\\\"source\\\\\\\":\\\\\\\"free\\\\\\\",\\\\\\\"status\\\\\\\":\\\\\\\"active\\\\\\\",\\\\\\\"split_day_id\\\\\\\":null,\\\\\\\"plan_id\\\\\\\":51,\\\\\\\"gym_profile_id\\\\\\\":null,\\\\\\\"gym_snapshot\\\\\\\":null,\\\\\\\"notes\\\\\\\":null,\\\\\\\"session_rpe\\\\\\\":null,\\\\\\\"volume_targets\\\\\\\":null,\\\\\\\"started_at\\\\\\\":\\\\\\\"2026-11-02T10:16:34.676Z\\\\\\\",\\\\\\\"finished_at\\\\\\\":null,\\\\\\\"exercises\\\\\\\":[{\\\\\\\"source_plan_exercise_id\\\\\\\":501,\\\\\\\"client_uuid\\\\\\\":\\\\\\\"47b76229-01a1-4003-aeea-9bc2c2777050\\\\\\\",\\\\\\\"exercise_id\\\\\\\":1,\\\\\\\"order_index\\\\\\\":0,\\\\\\\"superset_group\\\\\\\":null,\\\\\\\"notes\\\\\\\":null,\\\\\\\"recommended_rir\\\\\\\":0,\\\\\\\"recommended_rep_min\\\\\\\":6,\\\\\\\"recommended_rep_max\\\\\\\":8,\\\\\\\"recommended_weight\\\\\\\":null,\\\\\\\"prescription\\\\\\\":null,\\\\\\\"live_prescription\\\\\\\":null,\\\\\\\"target_sets\\\\\\\":4,\\\\\\\"active_load_mode\\\\\\\":null,\\\\\\\"active_setup_id\\\\\\\":null,\\\\\\\"updated_at\\\\\\\":\\\\\\\"2026-11-02T10:16:34.679Z\\\\\\\",\\\\\\\"sets\\\\\\\":[]}]}\\\",\\\"as_of\\\":\\\"2026-11-02T10:16:34.705Z\\\",\\\"catalog_revision\\\":\\\"[{\\\\\\\"id\\\\\\\":1,\\\\\\\"name\\\\\\\":\\\\\\\"Exercise 1\\\\\\\",\\\\\\\"main_muscle_group\\\\\\\":\\\\\\\"Chest\\\\\\\",\\\\\\\"equipment_needed\\\\\\\":[],\\\\\\\"fatigue_tier\\\\\\\":3},{\\\\\\\"id\\\\\\\":2,\\\\\\\"name\\\\\\\":\\\\\\\"Exercise 2\\\\\\\",\\\\\\\"main_muscle_group\\\\\\\":\\\\\\\"Chest\\\\\\\",\\\\\\\"equipment_needed\\\\\\\":[],\\\\\\\"fatigue_tier\\\\\\\":3},{\\\\\\\"id\\\\\\\":3,\\\\\\\"name\\\\\\\":\\\\\\\"Exercise 3\\\\\\\",\\\\\\\"main_muscle_group\\\\\\\":\\\\\\\"Chest\\\\\\\",\\\\\\\"equipment_needed\\\\\\\":[],\\\\\\\"fatigue_tier\\\\\\\":3}]\\\",\\\"completeness\\\":[\\\"fatigue_local_evidence_incomplete\\\",\\\"history_incomplete\\\",\\\"pain_incomplete\\\"],\\\"context_kind\\\":\\\"active_session\\\",\\\"fatigued_muscles\\\":[],\\\"favorite_exercise_ids\\\":[],\\\"history_by_exercise\\\":{},\\\"history_revision\\\":\\\"[]\\\",\\\"history_window_days\\\":null,\\\"inventory_revision\\\":\\\"[{\\\\\\\"equipment\\\\\\\":[\\\\\\\"barbell\\\\\\\",\\\\\\\"dumbbell\\\\\\\",\\\\\\\"smith\\\\\\\",\\\\\\\"free_machine\\\\\\\",\\\\\\\"block_machine\\\\\\\",\\\\\\\"bench\\\\\\\",\\\\\\\"pullup_bar\\\\\\\",\\\\\\\"dip_bars\\\\\\\",\\\\\\\"bodyweight\\\\\\\",\\\\\\\"kettlebell\\\\\\\",\\\\\\\"band\\\\\\\",\\\\\\\"plate\\\\\\\",\\\\\\\"ab_roller\\\\\\\",\\\\\\\"box\\\\\\\",\\\\\\\"wall\\\\\\\",\\\\\\\"exercise_ball\\\\\\\"],\\\\\\\"implements\\\\\\\":[],\\\\\\\"equipment_counts\\\\\\\":{},\\\\\\\"discs\\\\\\\":[]},[],[],{},null,null]\\\",\\\"observation_revision\\\":\\\"[{\\\\\\\"checkinUuid\\\\\\\":null,\\\\\\\"signals\\\\\\\":null,\\\\\\\"capturedAtMs\\\\\\\":1793614594678},[],null]\\\",\\\"owner_scope\\\":\\\"local:final-plan-empty\\\",\\\"pain_by_exercise\\\":{\\\"1\\\":\\\"unknown\\\",\\\"2\\\":\\\"unknown\\\",\\\"3\\\":\\\"unknown\\\"},\\\"rules_version\\\":\\\"p1-16-v1\\\",\\\"slot\\\":{\\\"inherited_scheme\\\":null,\\\"metric\\\":\\\"reps\\\",\\\"planned_sets\\\":{\\\"$number\\\":\\\"4\\\"},\\\"range\\\":{\\\"rep_max\\\":{\\\"$number\\\":\\\"8\\\"},\\\"rep_min\\\":{\\\"$number\\\":\\\"6\\\"}},\\\"remaining_sets\\\":{\\\"$number\\\":\\\"4\\\"},\\\"source_plan_exercise_id\\\":{\\\"$number\\\":\\\"501\\\"},\\\"target_rir\\\":{\\\"$number\\\":\\\"0\\\"}},\\\"source_exercise_id\\\":{\\\"$number\\\":\\\"1\\\"},\\\"source_session_exercise_uuid\\\":\\\"47b76229-01a1-4003-aeea-9bc2c2777050\\\"}\",\"source_plan_exercise_id\":501,\"original_target_sets\":4,\"inherited_scheme\":null}}",
+      "source": {
+        "source_plan_exercise_id": 501,
+        "client_uuid": "47b76229-01a1-4003-aeea-9bc2c2777050",
+        "exercise_id": 1,
+        "order_index": 0,
+        "superset_group": null,
+        "notes": null,
+        "recommended_rir": 0,
+        "recommended_rep_min": 6,
+        "recommended_rep_max": 8,
+        "recommended_weight": null,
+        "prescription": null,
+        "live_prescription": null,
+        "target_sets": 4,
+        "active_load_mode": null,
+        "active_setup_id": null,
+        "updated_at": "2026-11-02T10:16:34.679Z",
+        "sets": []
+      },
+      "result": {
+        "status": "replaced",
+        "remaining_sets": 4,
+        "session_applied": true,
+        "plan_status": "not_requested",
+        "target_session_exercise_uuid": "47b76229-01a1-4003-aeea-9bc2c2777050"
+      }
+    }
+  ],
+  "client_uuid": "6883773d-01a1-4002-9c48-9bc2c2743a02",
+  "base_version": null,
+  "source": "free",
+  "status": "active",
+  "split_day_id": null,
+  "plan_id": 51,
+  "gym_profile_id": null,
+  "gym_snapshot": null,
+  "notes": null,
+  "session_rpe": null,
+  "volume_targets": null,
+  "started_at": "2026-11-02T10:16:34.676Z",
+  "finished_at": null,
+  "exercises": [
+    {
+      "tracking_defaults": null,
+      "skip_remaining": false,
+      "source_plan_exercise_id": 501,
+      "replacement_context": {
+        "operation_id": "62601082-01a1-4004-b3d4-9bc2c2955b38",
+        "source_session_exercise_uuid": "47b76229-01a1-4003-aeea-9bc2c2777050",
+        "target_exercise_id": 2,
+        "assignment_revision": 1,
+        "expected_workout_version": null,
+        "context_fingerprint": "{\"active_facts_revision\":\"{\\\"client_uuid\\\":\\\"6883773d-01a1-4002-9c48-9bc2c2743a02\\\",\\\"base_version\\\":null,\\\"source\\\":\\\"free\\\",\\\"status\\\":\\\"active\\\",\\\"split_day_id\\\":null,\\\"plan_id\\\":51,\\\"gym_profile_id\\\":null,\\\"gym_snapshot\\\":null,\\\"notes\\\":null,\\\"session_rpe\\\":null,\\\"volume_targets\\\":null,\\\"started_at\\\":\\\"2026-11-02T10:16:34.676Z\\\",\\\"finished_at\\\":null,\\\"exercises\\\":[{\\\"source_plan_exercise_id\\\":501,\\\"client_uuid\\\":\\\"47b76229-01a1-4003-aeea-9bc2c2777050\\\",\\\"exercise_id\\\":1,\\\"order_index\\\":0,\\\"superset_group\\\":null,\\\"notes\\\":null,\\\"recommended_rir\\\":0,\\\"recommended_rep_min\\\":6,\\\"recommended_rep_max\\\":8,\\\"recommended_weight\\\":null,\\\"prescription\\\":null,\\\"live_prescription\\\":null,\\\"target_sets\\\":4,\\\"active_load_mode\\\":null,\\\"active_setup_id\\\":null,\\\"updated_at\\\":\\\"2026-11-02T10:16:34.679Z\\\",\\\"sets\\\":[]}]}\",\"as_of\":\"2026-11-02T10:16:34.705Z\",\"catalog_revision\":\"[{\\\"id\\\":1,\\\"name\\\":\\\"Exercise 1\\\",\\\"main_muscle_group\\\":\\\"Chest\\\",\\\"equipment_needed\\\":[],\\\"fatigue_tier\\\":3},{\\\"id\\\":2,\\\"name\\\":\\\"Exercise 2\\\",\\\"main_muscle_group\\\":\\\"Chest\\\",\\\"equipment_needed\\\":[],\\\"fatigue_tier\\\":3},{\\\"id\\\":3,\\\"name\\\":\\\"Exercise 3\\\",\\\"main_muscle_group\\\":\\\"Chest\\\",\\\"equipment_needed\\\":[],\\\"fatigue_tier\\\":3}]\",\"completeness\":[\"fatigue_local_evidence_incomplete\",\"history_incomplete\",\"pain_incomplete\"],\"context_kind\":\"active_session\",\"fatigued_muscles\":[],\"favorite_exercise_ids\":[],\"history_by_exercise\":{},\"history_revision\":\"[]\",\"history_window_days\":null,\"inventory_revision\":\"[{\\\"equipment\\\":[\\\"barbell\\\",\\\"dumbbell\\\",\\\"smith\\\",\\\"free_machine\\\",\\\"block_machine\\\",\\\"bench\\\",\\\"pullup_bar\\\",\\\"dip_bars\\\",\\\"bodyweight\\\",\\\"kettlebell\\\",\\\"band\\\",\\\"plate\\\",\\\"ab_roller\\\",\\\"box\\\",\\\"wall\\\",\\\"exercise_ball\\\"],\\\"implements\\\":[],\\\"equipment_counts\\\":{},\\\"discs\\\":[]},[],[],{},null,null]\",\"observation_revision\":\"[{\\\"checkinUuid\\\":null,\\\"signals\\\":null,\\\"capturedAtMs\\\":1793614594678},[],null]\",\"owner_scope\":\"local:final-plan-empty\",\"pain_by_exercise\":{\"1\":\"unknown\",\"2\":\"unknown\",\"3\":\"unknown\"},\"rules_version\":\"p1-16-v1\",\"slot\":{\"inherited_scheme\":null,\"metric\":\"reps\",\"planned_sets\":{\"$number\":\"4\"},\"range\":{\"rep_max\":{\"$number\":\"8\"},\"rep_min\":{\"$number\":\"6\"}},\"remaining_sets\":{\"$number\":\"4\"},\"source_plan_exercise_id\":{\"$number\":\"501\"},\"target_rir\":{\"$number\":\"0\"}},\"source_exercise_id\":{\"$number\":\"1\"},\"source_session_exercise_uuid\":\"47b76229-01a1-4003-aeea-9bc2c2777050\"}",
+        "source_plan_exercise_id": 501,
+        "original_target_sets": 4,
+        "inherited_scheme": null
+      },
+      "client_uuid": "47b76229-01a1-4003-aeea-9bc2c2777050",
+      "exercise_id": 2,
+      "order_index": 0,
+      "superset_group": null,
+      "notes": null,
+      "recommended_rir": 0,
+      "recommended_rep_min": 6,
+      "recommended_rep_max": 8,
+      "recommended_weight": 12,
+      "prescription": {
+        "scheme": "double",
+        "reason_code": "manual",
+        "reason_text": "",
+        "basis": {
+          "exercise_id": 2
+        },
+        "engine_version": 1,
+        "provisional": false,
+        "volume_delta": 0,
+        "volume_reason_code": null,
+        "volume_reason_text": null,
+        "sets": [
+          {
+            "set_number": 1,
+            "weight_kg": 12,
+            "rep_min": 6,
+            "rep_max": 8,
+            "rir": 0,
+            "kind": "normal"
+          },
+          {
+            "set_number": 2,
+            "weight_kg": 12,
+            "rep_min": 6,
+            "rep_max": 8,
+            "rir": 0,
+            "kind": "normal"
+          },
+          {
+            "set_number": 3,
+            "weight_kg": 12,
+            "rep_min": 6,
+            "rep_max": 8,
+            "rir": 0,
+            "kind": "normal"
+          },
+          {
+            "set_number": 4,
+            "weight_kg": 12,
+            "rep_min": 6,
+            "rep_max": 8,
+            "rir": 0,
+            "kind": "normal"
+          }
+        ]
+      },
+      "live_prescription": null,
+      "target_sets": 4,
+      "analytics_load_defaults": null,
+      "warmup_group": null,
+      "active_load_mode": null,
+      "active_setup_id": null,
+      "updated_at": "2026-11-02T10:16:34.711Z",
+      "sets": []
+    }
+  ]
+}

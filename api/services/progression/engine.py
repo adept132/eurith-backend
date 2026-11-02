@@ -66,6 +66,13 @@ def plan_exercise(
     if ctx.metric_context is not None:
         from api.services.progression.dispatch import plan_tracking_exercise
         return plan_tracking_exercise(ctx, ctx.metric_context, override)
+    if ctx.rep_max is None:
+        # An explicitly open slot has no supported classic automatic target.
+        # Preserve its structure for manual input instead of inventing a bound.
+        from api.services.progression.types import SetPrescription
+        return Prescription(resolve_scheme(ctx, override), tuple(
+            SetPrescription(i + 1, None, ctx.rep_min, None, ctx.target_rir)
+            for i in range(ctx.target_sets)), 'no_basis', '', basis={'rep_range': [ctx.rep_min, None]})
     step = step_kg(list(ctx.equipment), ctx.unit, ctx.weight_steps or None)
 
     outcome = _latest_outcome(ctx, step)

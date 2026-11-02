@@ -952,7 +952,10 @@ async def create_workout_plan(  # <--- СДЕЛАЛИ ASYNC
 
     AntiSuicideValidator.validate_workout_plan(experience_level, exercises_input)
 
+    from api.services.replacements.plan_configuration import validate_plan_configuration
+    gym_id = await validate_plan_configuration(db, current_user.id, plan_data.exercises)
     new_plan = WorkoutPlan(
+        gym_profile_id=gym_id,
         app_user_id=current_user.id,
         name=plan_data.name,
         day_tag=plan_data.day_tag.lower(),  # Возвращаем как было, но оставляем .lower() для надежности
@@ -970,6 +973,7 @@ async def create_workout_plan(  # <--- СДЕЛАЛИ ASYNC
             target_sets=ex.target_sets, progression_scheme=ex.progression_scheme, override_reps=ex.override_reps,
             override_rir=ex.override_rir,
             tracking_prescription=ex.tracking_prescription,
+            load_mode=ex.load_mode, setup_id=ex.setup_id, load_snapshot=copy.deepcopy(ex.load_snapshot),
         )
         db.add(new_ex)
 
@@ -1054,6 +1058,20 @@ async def update_workout_plan(
     ]
     AntiSuicideValidator.validate_workout_plan(experience_level, exercises_input)
 
+    # Exact slot identity is required for absent-field preservation; never guess by exercise ID.
+    existing = {row.id: row for row in (await db.scalars(select(WorkoutPlanExercise).where(WorkoutPlanExercise.plan_id == plan.id))).all()}
+    for incoming in plan_data.exercises:
+        if incoming.plan_exercise_id is None:
+            continue
+        old = existing.get(incoming.plan_exercise_id)
+        if old is None:
+            raise HTTPException(404, 'Plan slot not found')
+        if old.exercise_id == incoming.exercise_id:
+            for field in ('load_mode','setup_id','load_snapshot','tracking_prescription','progression_scheme'):
+                if field not in incoming.model_fields_set:
+                    setattr(incoming, field, copy.deepcopy(getattr(old, field)))
+    from api.services.replacements.plan_configuration import validate_plan_configuration
+    plan.gym_profile_id = await validate_plan_configuration(db, current_user.id, plan_data.exercises, plan.gym_profile_id)
     # Обновляем метаданные
     plan.name = plan_data.name
     plan.day_tag = plan_data.day_tag
@@ -1073,6 +1091,7 @@ async def update_workout_plan(
             target_sets=ex.target_sets, progression_scheme=ex.progression_scheme, override_reps=ex.override_reps,
             override_rir=ex.override_rir,
             tracking_prescription=ex.tracking_prescription,
+            load_mode=ex.load_mode, setup_id=ex.setup_id, load_snapshot=copy.deepcopy(ex.load_snapshot),
         )
         db.add(new_ex)
 
@@ -1544,6 +1563,8 @@ async def confirm_generated_plan(request: ConfirmPlanRequest,
              for day in days for e in day.exercises):
         raise HTTPException(400, "Для сохранения настроек нагрузки выберите зал")
 
+    from api.services.replacements.plan_configuration import validate_plan_configuration
+    await validate_plan_configuration(db, current_user.id, [row for day in days for row in day.exercises], gym.id if gym else None)
     days = await _assemble_tracking_days(db, days, all_candidates, gym, available_bands)
     if gym_snapshot is None:
         gym_snapshot = {}
@@ -1576,7 +1597,7 @@ async def confirm_generated_plan(request: ConfirmPlanRequest,
                 load_mode=e.load_mode, setup_id=e.setup_id,
                 load_snapshot=copy.deepcopy(e.load_snapshot),
                 tracking_prescription=copy.deepcopy(e.tracking_prescription),
-                override_reps=e.override_reps, override_rir=e.override_rir))
+                override_reps=e.override_reps, override_rir=e.override_rir, progression_scheme=e.progression_scheme))
         created.append(plan.id)
     us_res = await db.execute(
         select(UserSplit)

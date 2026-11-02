@@ -119,6 +119,8 @@ async def _idempotent_result(
 def _parse_rep_range(value: str | None) -> tuple[int | None, int | None]:
     if not value:
         return None, None
+    if value.endswith("+") and value[:-1].isdigit():
+        return int(value[:-1]), None
     parts = [part.strip() for part in value.split("-", 1)]
     try:
         rep_min = int(parts[0])
@@ -461,7 +463,9 @@ def _override_reps(item: WorkoutStructureExerciseDraft) -> str | None:
         return None
     if item.rep_min is None:
         return str(item.rep_max)
-    if item.rep_max is None or item.rep_max == item.rep_min:
+    if item.rep_max is None:
+        return f"{item.rep_min}+"
+    if item.rep_max == item.rep_min:
         return str(item.rep_min)
     return f"{item.rep_min}-{item.rep_max}"
 

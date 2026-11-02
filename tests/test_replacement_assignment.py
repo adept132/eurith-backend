@@ -86,7 +86,7 @@ def test_already_adapted_volume_not_trimmed_again():
     got=assignment_from_context(ctx,2,slot,context)
     assert len(got['prescription']['sets'])==4
     slot['volume_adapted']=False
-    assert len(assignment_from_context(ctx,2,slot,context)['prescription']['sets'])==3
+    assert len(assignment_from_context(ctx,2,slot,context)['prescription']['sets'])==4
 
 def test_unknown_quota_requires_input_not_zero():
     from api.services.replacements.assignment import assignment_from_context

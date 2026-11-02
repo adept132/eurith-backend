@@ -462,7 +462,7 @@ async def build_context(
 
     rep_min = session_exercise.recommended_rep_min
     rep_max = session_exercise.recommended_rep_max
-    if not rep_min or not rep_max:
+    if rep_min is None:
         rep_min, rep_max = params.TIER_REP_FALLBACK.get(
             getattr(exercise, "fatigue_tier", 2), params.TIER_REP_FALLBACK[2]
         )
@@ -479,7 +479,7 @@ async def build_context(
         last_outcome=None,
         target_sets=session_exercise.target_sets or 3,
         rep_min=int(rep_min),
-        rep_max=int(rep_max),
+        rep_max=int(rep_max) if rep_max is not None else None,
         rep_range_source=rep_range_source,
         target_rir=(
             session_exercise.recommended_rir

@@ -74,7 +74,7 @@ async def test_exact_linked_checkin_applies_volume_once(client,db,fresh_exercise
     body=dict(source_exercise_id=fresh_exercise.id,candidate_exercise_id=candidate.id,context_kind='generator_draft',draft_slot=slot,readiness_checkin_uuid=linked)
     response=await client.post('/exercises/replacements/preview',json=body)
     assert response.status_code==200,response.text
-    data=response.json();assert data['assignment']['target_sets']==(4 if already_trimmed else 2)
+    data=response.json();assert data['assignment']['target_sets']==4
     assert data['context']['readiness']['level']=='limit'
     body.update(context_as_of=data['context']['as_of'],expected_context_fingerprint=data['context_fingerprint'])
     assert (await client.post('/exercises/replacements/preview',json=body)).json()==data

@@ -19,7 +19,8 @@ def conflict(message):
 
 def factual(raw):
     result = (raw.get('performance_snapshot') or raw.get('tracking_snapshot') or {}).get('result') or {}
-    return (normalize_working_fact({**raw, 'client_uuid':raw.get('client_uuid') or 'legacy'})['state'] == 'performed'
+    return (normalize_working_fact({**raw, 'client_uuid':raw.get('client_uuid') or 'legacy'})['state'] in ('performed', 'skipped')
+            or bool((raw.get('warmup_snapshot') or {}).get('manually_edited'))
             or any(raw.get(k) is not None for k in ('weight','reps','effort_level','notes'))
             or any(result.get(k) is not None for k in ('actual_reps','actual_seconds','actual_steps','effort_level','goal_met'))
             or result.get('load') is not None)
@@ -204,7 +205,7 @@ async def validate_replacement_journal(db, owner_id, workout, payload, loaded_ro
                 if prefs.get(candidate.id)=='disliked' or ctx.get('pain_by_exercise',{}).get(str(candidate.id))=='limit':
                     conflict('Replacement unavailable')
             target_uuid = result['target_session_exercise_uuid']
-            has_facts = any(factual(s) for s in source.get('sets',[]) if not s.get('deleted'))
+            has_facts = bool(source.get('skip_remaining')) or any(factual(s) for s in source.get('sets',[]) if not s.get('deleted'))
             if (has_facts and target_uuid==source_uuid or not has_facts and target_uuid!=source_uuid
                 or result['status'] != ('added' if has_facts else 'replaced') or not result['session_applied']
                 or result['remaining_sets'] != assignment['target_sets']):
@@ -389,7 +390,7 @@ async def _apply_session_replacement(db, owner_id, request):
         rows.append(SyncExerciseSnapshot.model_validate(value).model_dump(mode='json'))
     source_snap=next(r for r in rows if r['server_id']==source.id)
     evidence=deepcopy(source_snap)
-    has_facts=any(factual(s) for s in evidence['sets'])
+    has_facts=bool(evidence.get('skip_remaining')) or any(factual(s) for s in evidence['sets'])
     target=deepcopy(source_snap)
     if has_facts:
         target.update(client_uuid=str(uuid4()),server_id=None,order_index=source.order_index+1)
@@ -399,7 +400,7 @@ async def _apply_session_replacement(db, owner_id, request):
     else:
         rows[rows.index(source_snap)]=target
     assignment=request['assignment']
-    target.update(exercise_id=op['target_exercise_id'],replacement_context=op,target_sets=assignment['target_sets'],
+    target.update(skip_remaining=False,exercise_id=op['target_exercise_id'],replacement_context=op,target_sets=assignment['target_sets'],
         prescription=assignment['prescription'],live_prescription=None,tracking_defaults=None,
         analytics_load_defaults=None,active_load_mode=None,active_setup_id=None,warmup_group=None,
         recommended_weight=None,recommended_rir=assignment['target_rir'],recommended_rep_min=None,recommended_rep_max=None,

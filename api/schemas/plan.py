@@ -10,6 +10,10 @@ from api.schemas.rest_timer import RestTimerPolicy
 
 # Описание упражнения внутри плана
 class PlanExerciseCreate(BaseModel):
+    plan_exercise_id: int | None = None
+    load_mode: Literal["stack", "plate_loaded"] | None = None
+    setup_id: UUID | None = None
+    load_snapshot: Dict[str, object] | None = None
     progression_scheme: Literal["e1rm_factor", "double", "fixed_increment", "percent_1rm"] | None = None
     tracking_prescription: TrackingTemplateJSON | None = None
     exercise_id: int = Field(..., description="ID упражнения из глобальной базы")
@@ -27,7 +31,7 @@ class PlanExerciseCreate(BaseModel):
     fatigue_tier: int = Field(..., ge=1, le=3, description="1 - База, 2 - Тренажеры, 3 - Изоляция")
     primary_muscle: str = Field(..., example="chest")
     secondary_muscle: Optional[str] = Field(None, example="triceps")
-    override_reps: Optional[str] = Field(default=None, pattern=r"^\d{1,2}(?:-\d{1,2})?$")
+    override_reps: Optional[str] = Field(default=None, pattern=r"^\d{1,2}(?:-\d{1,2}|\+)?$")
     override_rir: Optional[int] = Field(default=None, ge=0, le=10)
 
 
@@ -94,6 +98,7 @@ class GeneratePlanRequest(BaseModel):
 
 
 class GeneratedExerciseOut(BaseModel):
+    progression_scheme: Literal["e1rm_factor", "double", "fixed_increment", "percent_1rm"] | None = None
     selection_origin: Literal["automatic", "manual"] = "automatic"
     tracking_exercise_id: int | None = None
     tracking_prescription: TrackingTemplateJSON | None = None
