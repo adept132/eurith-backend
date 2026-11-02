@@ -60,7 +60,7 @@ class ReplacementContext(TypedDict):
     pain_by_exercise: dict[str, Pain]
     fatigued_muscles: list[str]
     history_by_exercise: dict[str, float | None]
-    history_window_days: int
+    history_window_days: int | None  # None: unknown-only ranking; history map must be empty.
     favorite_exercise_ids: list[int]
 
 class ReplacementExercise(TypedDict):

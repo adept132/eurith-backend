@@ -7,6 +7,17 @@ from api.schemas.exercise_tracking import TrackingRange
 
 F = json.loads((Path(__file__).parent / 'fixtures/p116_replacements.json').read_text())
 
+def test_nullable_unknown_history_window_does_not_classify_and_zero_still_rejects():
+    for case in F['history_windows']:
+        context={**F['context'],'history_window_days':case['window'],'history_by_exercise':case['history']}
+        if case.get('error'):
+            with pytest.raises(ValueError,match='history window required'):rank_candidate({}, {'id':2}, context)
+        else:assert rank_candidate({}, {'id':2}, context)['history']==case['expected']
+
+def test_shared_replacement_muscle_key_normalization():
+    from api.services.muscle_keys import to_system_key
+    for case in F['muscle_keys']:assert to_system_key(case['raw'])==case['expected']
+
 def test_remaining_counts_performed_positions_even_anomalous_not_warmup_drop_pending_skipped():
     assert remaining_working_sets(4, F['facts']) == 2
     assert remaining_working_sets(4, F['facts'] + [{**F['facts'][0], 'client_uuid':'next'}]) == 1

@@ -95,11 +95,11 @@ def rank_candidate(source, candidate, context: ReplacementContext) -> Replacemen
     histories = context.get('history_by_exercise', {})
     days = histories.get(key)
     window = context.get('history_window_days')
-    if type(window) is not int or window <= 0:
+    if (bool(histories) if window is None else type(window) is not int or window <= 0):
         raise ValueError('history window required')
     if days is not None and (type(days) not in (int,float) or not math.isfinite(days) or days<0):
         raise ValueError('invalid history age')
-    history = 'unknown' if key not in histories else 'none' if days is None else 'recent' if days <= window else 'old'
+    history = 'unknown' if window is None or key not in histories else 'none' if days is None else 'recent' if days <= window else 'old'
     reasons = list(context.get('completeness', []))
     if pain == 'unknown': reasons.append('pain_incomplete')
     if pain == 'limit': reasons.append('pain_limit')

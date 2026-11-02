@@ -378,6 +378,256 @@
         "favorite_exercise_ids": []
       },
       "expected": "{\"active_facts_revision\":\"f1\",\"as_of\":\"2026-11-02T00:00:00Z\",\"catalog_revision\":\"c1\",\"completeness\":[],\"context_kind\":\"active_session\",\"fatigued_muscles\":[\"chest\"],\"favorite_exercise_ids\":[],\"history_by_exercise\":{\"2\":{\"$number\":\"2\"},\"3\":{\"$number\":\"20\"},\"4\":null,\"5\":{\"$number\":\"1\"},\"6\":{\"$number\":\"1\"},\"7\":null,\"8\":null},\"history_revision\":\"h1\",\"history_window_days\":{\"$number\":\"10\"},\"inventory_revision\":\"i1\",\"observation_revision\":\"o1\",\"owner_scope\":\"account:a\",\"pain_by_exercise\":{\"2\":\"ok\",\"3\":\"ok\",\"4\":\"ok\",\"5\":\"caution\",\"6\":\"limit\",\"7\":\"ok\",\"8\":\"ok\"},\"rules_version\":\"p1-16-v1\",\"slot\":{\"inherited_scheme\":null,\"metric\":\"reps\",\"planned_sets\":{\"$number\":\"4\"},\"range\":{\"increment\":{\"$number\":\"1\"},\"maximum\":null,\"minimum\":{\"$number\":\"6\"}},\"remaining_sets\":{\"$number\":\"2\"},\"source_plan_exercise_id\":null,\"target_rir\":{\"$number\":\"2\"}},\"source_exercise_id\":{\"$number\":\"1\"},\"source_session_exercise_uuid\":null}"
+    },
+    {
+      "name": "unknown_history_window",
+      "context": {
+        "rules_version": "p1-16-v1",
+        "owner_scope": "account:a",
+        "source_exercise_id": 1,
+        "source_session_exercise_uuid": null,
+        "context_kind": "active_session",
+        "slot": {
+          "planned_sets": 4,
+          "remaining_sets": 2,
+          "metric": "reps",
+          "range": {
+            "minimum": 6,
+            "maximum": 12,
+            "increment": 1
+          },
+          "target_rir": 2,
+          "inherited_scheme": null,
+          "source_plan_exercise_id": null
+        },
+        "inventory_revision": "i1",
+        "catalog_revision": "c1",
+        "observation_revision": "o1",
+        "history_revision": "h1",
+        "active_facts_revision": "f1",
+        "as_of": "2026-11-02T00:00:00Z",
+        "completeness": [],
+        "pain_by_exercise": {
+          "2": "ok",
+          "3": "ok",
+          "4": "ok",
+          "5": "caution",
+          "6": "limit",
+          "7": "ok",
+          "8": "ok"
+        },
+        "fatigued_muscles": [
+          "chest"
+        ],
+        "history_by_exercise": {},
+        "history_window_days": null,
+        "favorite_exercise_ids": []
+      },
+      "expected": "{\"active_facts_revision\":\"f1\",\"as_of\":\"2026-11-02T00:00:00Z\",\"catalog_revision\":\"c1\",\"completeness\":[],\"context_kind\":\"active_session\",\"fatigued_muscles\":[\"chest\"],\"favorite_exercise_ids\":[],\"history_by_exercise\":{},\"history_revision\":\"h1\",\"history_window_days\":null,\"inventory_revision\":\"i1\",\"observation_revision\":\"o1\",\"owner_scope\":\"account:a\",\"pain_by_exercise\":{\"2\":\"ok\",\"3\":\"ok\",\"4\":\"ok\",\"5\":\"caution\",\"6\":\"limit\",\"7\":\"ok\",\"8\":\"ok\"},\"rules_version\":\"p1-16-v1\",\"slot\":{\"inherited_scheme\":null,\"metric\":\"reps\",\"planned_sets\":{\"$number\":\"4\"},\"range\":{\"increment\":{\"$number\":\"1\"},\"maximum\":{\"$number\":\"12\"},\"minimum\":{\"$number\":\"6\"}},\"remaining_sets\":{\"$number\":\"2\"},\"source_plan_exercise_id\":null,\"target_rir\":{\"$number\":\"2\"}},\"source_exercise_id\":{\"$number\":\"1\"},\"source_session_exercise_uuid\":null}"
+    }
+  ],
+  "history_windows": [
+    {
+      "name": "unknown_policy",
+      "window": null,
+      "history": {},
+      "expected": "unknown"
+    },
+    {
+      "name": "invalid_zero",
+      "window": 0,
+      "history": {},
+      "error": true
+    },
+    {
+      "name": "unclassified_ages_without_window",
+      "window": null,
+      "history": {
+        "2": 1
+      },
+      "error": true
+    }
+  ],
+  "muscle_keys": [
+    {
+      "raw": "abductors",
+      "expected": "abductors"
+    },
+    {
+      "raw": "abs",
+      "expected": "abs"
+    },
+    {
+      "raw": "adductors",
+      "expected": "adductors"
+    },
+    {
+      "raw": "anterior_delt",
+      "expected": "front_delts"
+    },
+    {
+      "raw": "biceps",
+      "expected": "biceps"
+    },
+    {
+      "raw": "calves",
+      "expected": "calves"
+    },
+    {
+      "raw": "chest",
+      "expected": "chest"
+    },
+    {
+      "raw": "forearms",
+      "expected": "forearms"
+    },
+    {
+      "raw": "front_delts",
+      "expected": "front_delts"
+    },
+    {
+      "raw": "glutes",
+      "expected": "glutes"
+    },
+    {
+      "raw": "hamstrings",
+      "expected": "hamstrings"
+    },
+    {
+      "raw": "lateral_delt",
+      "expected": "side_delts"
+    },
+    {
+      "raw": "latissimus",
+      "expected": "lats"
+    },
+    {
+      "raw": "lats",
+      "expected": "lats"
+    },
+    {
+      "raw": "mid_back",
+      "expected": "mid_back"
+    },
+    {
+      "raw": "middle_back",
+      "expected": "mid_back"
+    },
+    {
+      "raw": "posterior_delt",
+      "expected": "rear_delts"
+    },
+    {
+      "raw": "quads",
+      "expected": "quads"
+    },
+    {
+      "raw": "rear_delts",
+      "expected": "rear_delts"
+    },
+    {
+      "raw": "side_delts",
+      "expected": "side_delts"
+    },
+    {
+      "raw": "traps",
+      "expected": "traps"
+    },
+    {
+      "raw": "triceps",
+      "expected": "triceps"
+    },
+    {
+      "raw": "unmapped-secondary",
+      "expected": null
+    },
+    {
+      "raw": "\u0430\u0431\u0434\u0443\u043a\u0442\u043e\u0440\u044b",
+      "expected": "abductors"
+    },
+    {
+      "raw": "\u0430\u0434\u0434\u0443\u043a\u0442\u043e\u0440\u044b",
+      "expected": "adductors"
+    },
+    {
+      "raw": "\u0431\u0438\u0446\u0435\u043f\u0441",
+      "expected": "biceps"
+    },
+    {
+      "raw": "\u0431\u0438\u0446\u0435\u043f\u0441 \u0431\u0435\u0434\u0440\u0430",
+      "expected": "hamstrings"
+    },
+    {
+      "raw": "\u0431\u0438\u0446\u0435\u043f\u0441\u044b \u043d\u043e\u0433",
+      "expected": "hamstrings"
+    },
+    {
+      "raw": "\u0433\u0440\u0443\u0434\u044c",
+      "expected": "chest"
+    },
+    {
+      "raw": "\u0437\u0430\u0434\u043d\u044f\u044f \u0434\u0435\u043b\u044c\u0442\u0430",
+      "expected": "rear_delts"
+    },
+    {
+      "raw": "\u0438\u043a\u0440\u044b",
+      "expected": "calves"
+    },
+    {
+      "raw": "\u043a\u0432\u0430\u0434\u0440\u0438\u0446\u0435\u043f\u0441",
+      "expected": null
+    },
+    {
+      "raw": "\u043a\u0432\u0430\u0434\u0440\u0438\u0446\u0435\u043f\u0441\u044b",
+      "expected": "quads"
+    },
+    {
+      "raw": "\u043f\u0435\u0440\u0435\u0434\u043d\u044f\u044f \u0434\u0435\u043b\u044c\u0442\u0430",
+      "expected": "front_delts"
+    },
+    {
+      "raw": "\u043f\u0440\u0435\u0434\u043f\u043b\u0435\u0447\u044c\u044f",
+      "expected": "forearms"
+    },
+    {
+      "raw": "\u043f\u0440\u0435\u0441\u0441",
+      "expected": "abs"
+    },
+    {
+      "raw": "\u0441\u0435\u0440\u0435\u0434\u0438\u043d\u0430 \u0441\u043f\u0438\u043d\u044b",
+      "expected": null
+    },
+    {
+      "raw": "\u0441\u0440\u0435\u0434\u043d\u044f\u044f \u0434\u0435\u043b\u044c\u0442\u0430",
+      "expected": "side_delts"
+    },
+    {
+      "raw": "\u0441\u0440\u0435\u0434\u043d\u044f\u044f \u0447\u0430\u0441\u0442\u044c \u0441\u043f\u0438\u043d\u044b",
+      "expected": "mid_back"
+    },
+    {
+      "raw": "\u0442\u0440\u0430\u043f\u0435\u0446\u0438\u0438",
+      "expected": "traps"
+    },
+    {
+      "raw": "\u0442\u0440\u0430\u043f\u0435\u0446\u0438\u044f",
+      "expected": "traps"
+    },
+    {
+      "raw": "\u0442\u0440\u0438\u0446\u0435\u043f\u0441",
+      "expected": "triceps"
+    },
+    {
+      "raw": "\u0448\u0438\u0440\u043e\u0447\u0430\u0439\u0448\u0438\u0435",
+      "expected": "lats"
+    },
+    {
+      "raw": "\u044f\u0433\u043e\u0434\u0438\u0446\u044b",
+      "expected": "glutes"
+    },
+    {
+      "raw": "\u044f\u0433\u043e\u0434\u0438\u0447\u043d\u044b\u0435",
+      "expected": "glutes"
     }
   ]
 }
