@@ -140,6 +140,9 @@ class WorkoutSessionSetResponse(BaseModel):
 
 
 class WorkoutSessionExerciseResponse(BaseModel):
+    replacement_context: dict | None = None
+    source_plan_exercise_id: int | None = None
+
     tracking_defaults: dict | None = None
     analytics_load_defaults: SetLoadSnapshot | None = None
     model_config = ConfigDict(from_attributes=True)

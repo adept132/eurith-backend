@@ -713,6 +713,12 @@ async def replace_session_exercise(
         db: AsyncSession = Depends(get_db),
         app_user: AppUser = Depends(get_current_app_user),
 ):
+    if payload.contextual is not None:
+        from api.services.replacements.service import apply_session_replacement
+        request = {**payload.contextual, 'session_id':session_id, 'session_ex_id':session_ex_id}
+        if request.get('operation',{}).get('target_exercise_id') != payload.new_exercise_id or payload.update_plan:
+            raise HTTPException(409, 'Invalid contextual replacement scope')
+        return await apply_session_replacement(db, app_user.id, request)
     workout = (await db.scalars(select(WorkoutSession).where(WorkoutSession.id == session_id, WorkoutSession.app_user_id == app_user.id).with_for_update())).first()
     if workout is None:
         raise HTTPException(404, "Workout not found")
@@ -838,10 +844,10 @@ async def replace_session_exercise(
             already_in_plan = any(
                 pe.exercise_id == payload.new_exercise_id for pe in plan_exercises
             )
-            old_plan_ex = next(
-                (pe for pe in plan_exercises if pe.exercise_id == old_exercise_id),
-                None,
-            )
+            matching_slots = [pe for pe in plan_exercises if pe.exercise_id == old_exercise_id]
+            old_plan_ex = next((pe for pe in matching_slots if pe.id == target_session_ex.source_plan_exercise_id), None)
+            if target_session_ex.source_plan_exercise_id is None and len(matching_slots) == 1:
+                old_plan_ex = matching_slots[0]
             if old_plan_ex and not already_in_plan:
                 old_plan_ex.exercise_id = payload.new_exercise_id
                 old_plan_ex.tracking_prescription = replacement_row.tracking_defaults

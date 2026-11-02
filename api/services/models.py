@@ -650,6 +650,7 @@ class AppUserMesocycle(Base):
 # --- МОБИЛЬНЫЕ СЕССИИ (ЛОГИ) ---
 
 class WorkoutSession(Base):
+    replacement_operations: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True), nullable=True)
     __tablename__ = "workout_sessions"
     analytics_snapshot: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True), nullable=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -768,6 +769,8 @@ class WorkoutSession(Base):
 
 
 class WorkoutSessionExercise(Base):
+    replacement_context: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True), nullable=True)
+    source_plan_exercise_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     __tablename__ = "workout_session_exercises"
     tracking_defaults: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True), nullable=True)
     analytics_load_defaults: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True), nullable=True)

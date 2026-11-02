@@ -130,3 +130,7 @@ class ReplacementPreviewRequest(TypedDict):
 class ApplySessionReplacementRequest(ReplacementPreviewRequest):
     operation: ReplacementOperation
     assignment: ReplacementAssignment
+    context: ReplacementContext
+    local_revision: str
+    session_id: NotRequired[int]
+    session_ex_id: NotRequired[int]

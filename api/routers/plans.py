@@ -1432,6 +1432,7 @@ async def apply_plan_to_calendar(
         session_ex = WorkoutSessionExercise(
             workout_session_id=new_session.id,
             exercise_id=plan_ex.exercise_id,
+            source_plan_exercise_id=plan_ex.id,
             order_index=plan_ex.order_index,
             # Преобразуем UUID в строку, если он есть
             superset_group=str(plan_ex.superset_group_id) if plan_ex.superset_group_id else None,

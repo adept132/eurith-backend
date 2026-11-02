@@ -64,7 +64,7 @@ def slot_from_row(row,exercise):
         if low is not None: range_value={'rep_min':low,'rep_max':high}
     return dict(planned_sets=quota,remaining_sets=remaining_working_sets(quota,facts) if quota is not None else None,
         metric=profile.get('metric','reps'),range=range_value,target_rir=prescription.get('target_rir',first.get('rir',row.get('recommended_rir'))),
-        inherited_scheme=prescription.get('scheme'),source_plan_exercise_id=None,
+        inherited_scheme=prescription.get('scheme'),source_plan_exercise_id=row.get("source_plan_exercise_id"),
         **({'volume_adapted':True} if prescription.get('volume_delta',0)<0 else {}))
 
 async def _owned_exercise(db,owner_id,id):

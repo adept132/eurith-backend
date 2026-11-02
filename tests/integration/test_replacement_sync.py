@@ -1,0 +1,241 @@
+from copy import deepcopy
+from uuid import uuid4
+import json
+import pytest
+from tests.integration.test_machine_mode_sync import snapshot
+from api.services.replacements.policy import context_fingerprint
+
+@pytest.fixture
+async def candidate(db,test_user,fresh_exercise):
+    from api.services.models import Exercise
+    row=Exercise(app_user_id=test_user.id,source='custom',client_uuid=str(uuid4()),name=uuid4().hex,category='isolation',difficulty='beginner',main_muscle_group=fresh_exercise.main_muscle_group,equipment_needed=[])
+    db.add(row);await db.commit()
+    return row
+
+def record(source, target, owner, revision=1):
+    ctx=dict(rules_version='p1-16-v1',owner_scope=f'account:{owner}',source_exercise_id=source['exercise_id'],source_session_exercise_uuid=source['client_uuid'],context_kind='active_session',slot=dict(planned_sets=3,remaining_sets=3,metric='reps',range=None,target_rir=None,inherited_scheme=None,source_plan_exercise_id=None),inventory_revision='',catalog_revision='',observation_revision='',history_revision='',active_facts_revision='',as_of='2020-01-01T00:00:00Z',completeness=[],pain_by_exercise={},fatigued_muscles=[],history_by_exercise={},history_window_days=None,favorite_exercise_ids=[])
+    fp=context_fingerprint(ctx)
+    op=dict(operation_id=str(uuid4()),source_session_exercise_uuid=source['client_uuid'],target_exercise_id=target,assignment_revision=revision,expected_workout_version=None,context_fingerprint=fp,original_target_sets=3)
+    assignment=dict(exercise_id=target,target_sets=3,metric='reps',range=None,target_rir=None,scheme=None,prescription=None,basis='manual_required',completeness=[],context_fingerprint=fp)
+    data=dict(operation=op,assignment=assignment,context=ctx,local_revision='local',selection_source='manual')
+    return dict(**data,source=deepcopy(source),request_payload=json.dumps(data),result=dict(status='replaced',target_session_exercise_uuid=source['client_uuid'],remaining_sets=3,session_applied=True,plan_status='not_requested'))
+
+@pytest.mark.asyncio
+async def test_round_trip_revision_and_replay(client,fresh_exercise,db,test_user):
+    from api.services.models import Exercise
+    other=Exercise(app_user_id=test_user.id,source='custom',name=uuid4().hex,category='isolation',difficulty='beginner',main_muscle_group=fresh_exercise.main_muscle_group,equipment_needed=[])
+    db.add(other);await db.commit()
+    body=snapshot(fresh_exercise.id)
+    row=body['exercises'][0];row['target_sets']=3
+    first=record(row,other.id,test_user.id)
+    row.update(exercise_id=other.id,replacement_context=first['operation'])
+    second=record(row,fresh_exercise.id,test_user.id,2)
+    row.update(exercise_id=fresh_exercise.id,replacement_context=second['operation'])
+    body['replacement_operations']=[first,second]
+    response=await client.post('/sync/workouts',json=body)
+    assert response.status_code==200,response.text
+    saved=response.json()['workout']['exercises'][0]
+    assert saved.get('replacement_context')==second['operation']
+    body['base_version']=response.json()['sync_version']
+    replay=await client.post('/sync/workouts',json=body)
+    assert replay.status_code==200,replay.text
+    body['base_version']=replay.json()['sync_version']
+    body['replacement_operations'][0]['request_payload']='changed'
+    assert (await client.post('/sync/workouts',json=body)).status_code==409
+
+@pytest.mark.asyncio
+async def test_unproven_revision_rejected(client,fresh_exercise):
+    body=snapshot(fresh_exercise.id)
+    body['exercises'][0]['replacement_context']={'assignment_revision':1,'operation_id':'forged'}
+    assert (await client.post('/sync/workouts',json=body)).status_code in (409,422)
+
+@pytest.mark.asyncio
+async def test_online_apply_rechecks_preview(client,fresh_exercise,db,test_user):
+    from api.services.models import Exercise
+    other=Exercise(app_user_id=test_user.id,source='custom',name=uuid4().hex,category='isolation',difficulty='beginner',main_muscle_group=fresh_exercise.main_muscle_group,equipment_needed=[])
+    db.add(other);await db.commit()
+    body=snapshot(fresh_exercise.id);body['exercises'][0]['target_sets']=3
+    first=(await client.post('/sync/workouts',json=body)).json()
+    req=dict(context_kind='active_session',workout_uuid=body['client_uuid'],source_session_exercise_uuid='exercise-1',source_exercise_id=fresh_exercise.id,candidate_exercise_id=other.id,selection_source='manual')
+    preview=await client.post('/exercises/replacements/preview',json=req)
+    assert preview.status_code==200,preview.text
+    data=preview.json();op=record(body['exercises'][0],other.id,test_user.id)['operation']
+    op.update(context_fingerprint=data['context_fingerprint'],expected_workout_version=first['sync_version'])
+    request=dict(**req,context_as_of=data['context']['as_of'],operation=op,assignment=data['assignment'],context=data['context'],local_revision='online')
+    wid=first['workout']['id'];eid=first['workout']['exercises'][0]['id']
+    response=await client.post(f'/exercises/sessions/{wid}/exercises/{eid}/replace',json={'new_exercise_id':other.id,'contextual':request})
+    assert response.status_code==200,response.text
+    assert response.json().get('session_applied') is True
+    replay=await client.post(f'/exercises/sessions/{wid}/exercises/{eid}/replace',json={'new_exercise_id':other.id,'contextual':request})
+    assert replay.status_code==200,replay.text
+    assert replay.json()==response.json()
+
+@pytest.mark.asyncio
+async def test_delayed_assignment_preserves_manual_target_and_new_facts(client,fresh_exercise,test_user,candidate):
+    body=snapshot(fresh_exercise.id);row=body['exercises'][0];row['target_sets']=3
+    journal=record(row,candidate.id,test_user.id)
+    row.update(exercise_id=candidate.id,replacement_context=journal['operation'],sets=[dict(client_uuid='fact',set_number=1,weight=0,reps=8,is_completed=True)])
+    body['replacement_operations']=[journal]
+    response=await client.post('/sync/workouts',json=body)
+    assert response.status_code==200,response.text
+    saved=response.json()['workout']['exercises'][0]
+    assert saved['exercise']['id']==candidate.id
+    assert saved['prescription'] is None
+    assert saved['sets'][0]['reps']==8
+    body['base_version']=response.json()['sync_version']
+    assert (await client.post('/sync/workouts',json=body)).status_code==200
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('attack',['owner','source_row','source_set','slot','payload','duplicate','alias'])
+async def test_invalid_evidence_is_rejected(client,fresh_exercise,test_user,candidate,attack):
+    body=snapshot(fresh_exercise.id);row=body['exercises'][0];row['target_sets']=3
+    journal=record(row,candidate.id,test_user.id)
+    row.update(exercise_id=candidate.id,replacement_context=journal['operation'])
+    body['replacement_operations']=[journal]
+    if attack=='owner':journal['context']['owner_scope']='account:foreign'
+    if attack=='source_row':journal['source']['server_id']=99999999
+    if attack=='source_set':journal['source']['sets']=[dict(client_uuid='other',server_id=99999999,set_number=1,is_completed=False)]
+    if attack=='slot':row['source_plan_exercise_id']=99999999
+    if attack=='payload':journal['request_payload']='{}'
+    if attack=='duplicate':body['exercises'].append(dict(client_uuid='duplicate',exercise_id=candidate.id,order_index=1))
+    if attack=='alias':journal['catalog_id_map']={'-10':candidate.id}
+    response=await client.post('/sync/workouts',json=body)
+    assert response.status_code in (404,409,422),response.text
+
+@pytest.mark.asyncio
+async def test_revision_clears_old_write_once_and_rejects_stale(client,fresh_exercise,test_user,candidate):
+    body=snapshot(fresh_exercise.id);row=body['exercises'][0];row['target_sets']=3
+    row['prescription']=dict(scheme='linear',reason_code='test',sets=[])
+    initial=await client.post('/sync/workouts',json=body)
+    assert initial.status_code==200,initial.text
+    body['base_version']=initial.json()['sync_version']
+    first=record(row,candidate.id,test_user.id)
+    first['operation']['expected_workout_version']=body['base_version']
+    original=json.loads(first['request_payload']);original['operation']=first['operation'];first['request_payload']=json.dumps(original)
+    row.update(exercise_id=candidate.id,replacement_context=first['operation'],prescription=None)
+    second=record(row,fresh_exercise.id,test_user.id,2)
+    row.update(exercise_id=fresh_exercise.id,replacement_context=second['operation'])
+    body['replacement_operations']=[first,second]
+    response=await client.post('/sync/workouts',json=body)
+    assert response.status_code==200,response.text
+    assert response.json()['workout']['exercises'][0]['prescription'] is None
+    body['base_version']=response.json()['sync_version']
+    row.update(exercise_id=candidate.id,replacement_context=first['operation'])
+    assert (await client.post('/sync/workouts',json=body)).status_code==409
+
+@pytest.mark.asyncio
+async def test_empty_technical_set_allows_validated_reassignment(client,fresh_exercise,test_user,candidate):
+    body=snapshot(fresh_exercise.id,sets=[dict(client_uuid='empty',set_number=1,is_completed=False)])
+    row=body['exercises'][0];row['target_sets']=3
+    initial=await client.post('/sync/workouts',json=body)
+    assert initial.status_code==200,initial.text
+    journal=record(row,candidate.id,test_user.id)
+    row.update(exercise_id=candidate.id,replacement_context=journal['operation'],sets=[])
+    body.update(base_version=initial.json()['sync_version'],replacement_operations=[journal])
+    response=await client.post('/sync/workouts',json=body)
+    assert response.status_code==200,response.text
+    assert response.json()['workout']['exercises'][0]['sets']==[]
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('tamper',[False,True])
+async def test_split_keeps_source_facts(client,fresh_exercise,test_user,candidate,tamper):
+    body=snapshot(fresh_exercise.id,sets=[dict(client_uuid='performed',set_number=1,weight=12,reps=8,is_completed=True)])
+    source=body['exercises'][0];source['target_sets']=4
+    journal=record(source,candidate.id,test_user.id)
+    journal['context']['slot']['planned_sets']=4
+    fp=context_fingerprint(journal['context']);journal['operation']['context_fingerprint']=fp;journal['assignment']['context_fingerprint']=fp
+    journal['result'].update(status='added',target_session_exercise_uuid='new-row')
+    original={k:journal[k] for k in ('operation','assignment','context','local_revision','selection_source')}
+    journal['request_payload']=json.dumps(original)
+    body['exercises'].append(dict(client_uuid='new-row',exercise_id=candidate.id,order_index=1,target_sets=3,replacement_context=journal['operation'],sets=[]))
+    body['replacement_operations']=[journal]
+    if tamper:source['sets'][0]['reps']=99
+    response=await client.post('/sync/workouts',json=body)
+    assert response.status_code==(409 if tamper else 200),response.text
+
+@pytest.mark.asyncio
+async def test_custom_creation_uuid_binds_alias(client,fresh_exercise,test_user):
+    uid=str(uuid4())
+    profile=dict(schema_version=1,metric='reps',load_family='bodyweight',allowed_modes=['bodyweight'],weight_basis='none',execution_kind='dynamic',regional_profile=dict(known=False,regions={},source='test',revision=1),source='test',revision=1)
+    created=await client.post('/exercises',json=dict(name='Offline '+uid,main_muscle_group='back',client_uuid=uid,tracking_profile=profile))
+    assert created.status_code==201,created.text
+    target=created.json()['id'];body=snapshot(fresh_exercise.id);row=body['exercises'][0];row['target_sets']=3
+    journal=record(row,-100001,test_user.id)
+    journal['operation']['target_exercise_id']=target;journal['assignment']['exercise_id']=target
+    journal.update(catalog_id_map={'-100001':target},catalog_uuid_map={'-100001':uid})
+    row.update(exercise_id=target,replacement_context=journal['operation'])
+    body['replacement_operations']=[journal]
+    response=await client.post('/sync/workouts',json=body)
+    assert response.status_code==200,response.text
+
+@pytest.mark.asyncio
+async def test_known_version_mismatch_rejected(client,fresh_exercise,test_user,candidate):
+    body=snapshot(fresh_exercise.id);row=body['exercises'][0];row['target_sets']=3
+    initial=await client.post('/sync/workouts',json=body)
+    journal=record(row,candidate.id,test_user.id)
+    journal['operation']['expected_workout_version']=999
+    original=json.loads(journal['request_payload']);original['operation']=journal['operation'];journal['request_payload']=json.dumps(original)
+    row.update(exercise_id=candidate.id,replacement_context=journal['operation'])
+    body.update(base_version=initial.json()['sync_version'],replacement_operations=[journal])
+    assert (await client.post('/sync/workouts',json=body)).status_code==409
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('own',[True,False])
+async def test_first_offline_owner_namespace(client,fresh_exercise,test_user,candidate,own):
+    body=snapshot(fresh_exercise.id);row=body['exercises'][0];row['target_sets']=3
+    journal=record(row,candidate.id,test_user.id)
+    journal['context']['owner_scope']='local:'+(test_user.firebase_uid if own else 'foreign')
+    fp=context_fingerprint(journal['context']);journal['operation']['context_fingerprint']=fp;journal['assignment']['context_fingerprint']=fp
+    journal['request_payload']=json.dumps({k:journal[k] for k in ('operation','assignment','context','local_revision','selection_source')})
+    row.update(exercise_id=candidate.id,replacement_context=journal['operation'])
+    body['replacement_operations']=[journal]
+    response=await client.post('/sync/workouts',json=body)
+    assert response.status_code==(200 if own else 409),response.text
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('path',['apply','workouts_start'])
+async def test_plan_start_carries_actual_slot(client,db,seeded_plan,path):
+    from datetime import date
+    from sqlalchemy import select
+    from api.services.models import WorkoutPlanExercise
+    slot=(await db.scalars(select(WorkoutPlanExercise).where(WorkoutPlanExercise.plan_id==seeded_plan.id))).one()
+    if path=='apply':
+        response=await client.post(f'/plans/{seeded_plan.id}/apply',json=dict(apply_mode='today',target_date=date.today().isoformat(),day_tag='push',micro_tag='medium'))
+        assert response.status_code==200,response.text
+        wid=response.json()['session_id']
+    else:
+        response=await client.post('/workouts/start',json=dict(source='free',plan_id=seeded_plan.id))
+        assert response.status_code==200,response.text
+        wid=response.json()['id']
+    detail=(await client.get(f'/workouts/{wid}')).json()
+    assert detail['exercises'][0]['source_plan_exercise_id']==slot.id
+
+@pytest.mark.asyncio
+async def test_additive_migration_and_legacy_snapshot(client,db,fresh_exercise):
+    from sqlalchemy import text
+    assert await db.scalar(text('select version_num from alembic_version'))=='20261102_01'
+    columns=(await db.execute(text("select column_name,is_nullable from information_schema.columns where table_name in ('workout_sessions','workout_session_exercises') and column_name in ('replacement_operations','replacement_context','source_plan_exercise_id')"))).all()
+    assert len(columns)==3 and all(nullable=='YES' for _,nullable in columns)
+    response=await client.post('/sync/workouts',json=snapshot(fresh_exercise.id))
+    assert response.status_code==200,response.text
+    row=response.json()['workout']['exercises'][0]
+    assert row['replacement_context'] is None and row['source_plan_exercise_id'] is None
+
+@pytest.mark.asyncio
+async def test_offline_prescription_uses_existing_typed_defaults(client,fresh_exercise,test_user,candidate):
+    body=snapshot(fresh_exercise.id);row=body['exercises'][0];row['target_sets']=3
+    journal=record(row,candidate.id,test_user.id)
+    prescription=dict(scheme='linear',reason_code='own_history',sets=[dict(set_number=i,weight_kg=25,rep_min=8,rep_max=12,rir=0) for i in range(1,4)],basis={'exercise_id':candidate.id})
+    journal['assignment'].update(prescription=prescription,basis='own_history')
+    journal['request_payload']=json.dumps({k:journal[k] for k in ('operation','assignment','context','local_revision','selection_source')})
+    row.update(exercise_id=candidate.id,replacement_context=journal['operation'],prescription=prescription)
+    body['replacement_operations']=[journal]
+    response=await client.post('/sync/workouts',json=body)
+    assert response.status_code==200,response.text
+    assert response.json()['workout']['exercises'][0]['prescription']['sets'][0]['weight_kg']==25
+
+@pytest.mark.asyncio
+async def test_journal_cannot_acknowledge_a_discarded_assignment(client,fresh_exercise,test_user,candidate):
+    body=snapshot(fresh_exercise.id);row=body['exercises'][0];row['target_sets']=3
+    body['replacement_operations']=[record(row,candidate.id,test_user.id)]
+    assert (await client.post('/sync/workouts',json=body)).status_code==409

@@ -319,6 +319,9 @@ async def _apply_snapshot(
     # У существующей связи уже подтянуты selectinload'ом выше.
     loaded_exercises = [] if is_new else list(workout.exercises)
 
+    from api.services.replacements.service import validate_replacement_journal
+    validated_replacements = await validate_replacement_journal(db, app_user_id, workout, payload, loaded_exercises)
+
     existing_exercises = {
         e.client_uuid: e for e in loaded_exercises if e.client_uuid is not None
     }
@@ -401,17 +404,34 @@ async def _apply_snapshot(
             if linked is not None:
                 raise HTTPException(404, 'Workout exercise not found')
         exercise_changed = not ex_is_new and exercise.exercise_id != ex_snap.exercise_id
-        if exercise_changed and exercise.sets:
+        replacement = validated_replacements.get(ex_snap.client_uuid)
+        assignment_changed = replacement is not None and replacement['assignment_revision'] > ((exercise.replacement_context or {}).get('assignment_revision',0) if not ex_is_new else 0)
+        if assignment_changed and not ex_is_new and exercise.sets:
+            from api.services.replacements.service import factual, row_dict
+            if any(factual(row_dict(s)) for s in exercise.sets):
+                raise HTTPException(409, 'Cannot reassign recorded facts')
+            for technical_set in list(exercise.sets):
+                await record_child_deletion(db, workout, 'workout_set', technical_set.client_uuid, technical_set.id)
+                await db.delete(technical_set)
+            exercise.sets = []
+            await db.flush()
+        if (exercise_changed or assignment_changed) and not ex_is_new and exercise.sets:
             raise HTTPException(
                 status_code=400,
                 detail="Cannot reassign an exercise with recorded sets",
             )
 
-        if exercise_changed:
+        if exercise_changed or assignment_changed:
             # This row has no facts. A new identity gets a fresh assignment;
             # write-once still governs the unchanged identity everywhere else.
             for field in ('prescription','live_prescription','tracking_defaults','analytics_load_defaults','active_load_mode','active_setup_id','warmup_group'):
                 setattr(exercise, field, None)
+        if replacement is not None:
+            exercise.replacement_context = replacement
+        if ex_snap.source_plan_exercise_id is not None:
+            if not ex_is_new and exercise.source_plan_exercise_id not in (None, ex_snap.source_plan_exercise_id):
+                raise HTTPException(409, 'Plan provenance changed')
+            exercise.source_plan_exercise_id = ex_snap.source_plan_exercise_id
         exercise.exercise_id = ex_snap.exercise_id
         exercise.order_index = target_order_by_snapshot[id(ex_snap)]
         exercise.superset_group = ex_snap.superset_group
@@ -451,7 +471,7 @@ async def _apply_snapshot(
         if ex_snap.live_prescription:
             exercise.live_prescription = ex_snap.live_prescription.model_dump(mode="json")
         await db.flush()
-        if exercise_changed:
+        if exercise_changed and replacement is None:
             from api.services.exercise_tracking.replacements import replacement_environment, replacement_eligibility, replacement_prescription
             from api.services.models import Exercise
             from api.services.exercise_utils import get_base_exercise_query

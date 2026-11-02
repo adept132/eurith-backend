@@ -249,6 +249,7 @@ class ExerciseAlternativeResponse(BaseModel):
         from_attributes = True
 
 class ReplaceExerciseRequest(BaseModel):
+    contextual: dict | None = None
     new_exercise_id: int
     # Если тренировка привязана к плану и update_plan=True,
     # заменяем упражнение не только в сессии, но и в самом плане (WorkoutPlanExercise).

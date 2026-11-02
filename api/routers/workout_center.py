@@ -713,6 +713,7 @@ async def start_workout(
             new_ex = WorkoutSessionExercise(
                 workout_session_id=workout.id,
                 exercise_id=ex_data["exercise_id"],
+                source_plan_exercise_id=plan_ex.id if plan_ex else None,
                 order_index=ex_data["order_index"],
                 superset_group=ex_data.get("superset_group"),
                 recommended_rir=ex_data.get("recommended_rir"),

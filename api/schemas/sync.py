@@ -109,6 +109,9 @@ from api.services.progression.metric_types import MetricPrescription
 
 
 class SyncExerciseSnapshot(BaseModel):
+    replacement_context: dict | None = None
+    source_plan_exercise_id: int | None = None
+
     tracking_defaults: TrackingConfigurationJSON | None = None
     analytics_load_defaults: SetLoadSnapshot | None = None
     """Снимок упражнения сессии со всеми подходами."""
@@ -142,6 +145,8 @@ class SyncExerciseSnapshot(BaseModel):
 
 
 class SyncWorkoutSnapshot(BaseModel):
+    replacement_operations: list[dict] = Field(default_factory=list)
+
     analytics_snapshot: WorkoutAnalyticsSnapshot | None = None
     analytics_mass_intent: AnalyticsMassIntent | None = None
     """Полный снимок тренировки для идемпотентного upsert по client_uuid."""
