@@ -65,7 +65,7 @@ def slot_from_row(row,exercise):
     return dict(planned_sets=quota,remaining_sets=remaining_working_sets(quota,facts) if quota is not None else None,
         metric=profile.get('metric','reps'),range=range_value,target_rir=prescription.get('target_rir',first.get('rir',row.get('recommended_rir'))),
         inherited_scheme=prescription.get('scheme'),source_plan_exercise_id=row.get("source_plan_exercise_id"),
-        **({'volume_adapted':True} if prescription.get('volume_delta',0)<0 else {}))
+        **({'volume_adapted':True} if prescription.get('volume_delta',0)<0 or row.get('replacement_context') else {}))
 
 async def _owned_exercise(db,owner_id,id):
     row=(await db.scalars(get_base_exercise_query(owner_id).where(Exercise.id==id))).first()

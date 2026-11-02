@@ -102,6 +102,9 @@ class SyncPrescriptionSnapshot(BaseModel):
     basis: dict = {}
     engine_version: int = 1
     provisional: bool = False
+    volume_delta: int = 0
+    volume_reason_code: str | None = None
+    volume_reason_text: str | None = None
 
 
 from api.schemas.tracking_configuration import TrackingConfigurationJSON

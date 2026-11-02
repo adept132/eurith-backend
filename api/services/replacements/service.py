@@ -271,6 +271,55 @@ async def validate_replacement_journal(db, owner_id, workout, payload, loaded_ro
     return validated
 
 
+def admits_manual_projection(fresh, submitted, profile):
+    """Fill only missing positions; keep the authoritative assignment and own targets."""
+    from api.schemas.sync import SyncPrescriptionSnapshot
+    from api.services.progression.metric_types import MetricPrescription
+    if fresh == submitted:
+        return True
+    if fresh.get('basis') != 'manual_required':
+        return False
+    if {k:v for k,v in fresh.items() if k!='prescription'} != {k:v for k,v in submitted.items() if k!='prescription'}:
+        return False
+    raw=submitted.get('prescription')
+    if not raw or not fresh.get('range') or fresh.get('target_rir') is None:
+        return False
+    typed=raw.get('scheme')=='metric_position'
+    model=MetricPrescription if typed else SyncPrescriptionSnapshot
+    try:
+        prescription=model.model_validate(raw).model_dump(mode='json')
+    except ValueError:
+        return False
+    old=fresh.get('prescription') or {}
+    rows=prescription['sets']; previous=old.get('sets',[])
+    if len(rows)!=fresh['target_sets']:
+        return False
+    r=fresh['range']; low=r.get('minimum',r.get('rep_min')); high=r.get('maximum',r.get('rep_max'))
+    if typed:
+        if prescription['range']!=r or prescription['target_rir']!=fresh['target_rir'] or prescription['reason_code']!='no_basis':
+            return False
+    elif prescription['scheme']!=(fresh['scheme'] or 'double') or prescription['reason_code']!='manual' or prescription['basis']!={'exercise_id':fresh['exercise_id']}:
+        return False
+    if not typed and (prescription['engine_version']!=1 or prescription['provisional'] or prescription['reason_text'] or prescription['volume_delta']!=0 or prescription['volume_reason_code'] is not None or prescription['volume_reason_text'] is not None):
+        return False
+    for i,row in enumerate(rows,1):
+        prior=next((v for v in previous if v.get('working_ordinal' if typed else 'set_number')==i),None)
+        if row.get('working_ordinal' if typed else 'set_number')!=i:
+            return False
+        if prior and (prior.get('target') if typed else prior.get('weight_kg') is not None):
+            if row!=prior:return False
+            continue
+        if typed:
+            target=row['target']
+            if not target or target['metric']!=fresh['metric'] or target['target_rir']!=fresh['target_rir'] or target['value']<low or high is not None and target['value']>high:
+                return False
+            if target['load']['mode'] not in (profile or {}).get('allowed_modes',[]) or row['reason_code']!='no_basis' or row['misses']!=0:
+                return False
+        elif row['weight_kg'] is None or row['rep_min']!=low or row['rep_max']!=high or row['rir']!=fresh['target_rir'] or row['kind']!='normal':
+            return False
+    return True
+
+
 async def apply_session_replacement(db, owner_id, request: ApplySessionReplacementRequest) -> ReplacementResult:
     try:
         return await _apply_session_replacement(db,owner_id,request)
@@ -316,8 +365,19 @@ async def _apply_session_replacement(db, owner_id, request):
         'source_exercise_id':source.exercise_id,'candidate_exercise_id':op['target_exercise_id'],
         'accepted_structure':request['context'].get('assignment_environment',{}).get('replacement_structure'),
         'context_as_of':request['context']['as_of'],'expected_context_fingerprint':op['context_fingerprint']})
-    if fresh['context_fingerprint'] != op['context_fingerprint'] or fresh['assignment'] != request['assignment']:
+    candidate = await _owned_exercise(db,owner_id,op['target_exercise_id'])
+    if fresh['context_fingerprint'] != op['context_fingerprint'] or not admits_manual_projection(fresh['assignment'], request['assignment'], candidate.tracking_profile):
         conflict('Replacement preview changed')
+    # Manual band targets are owner-bound just like ordinary P1-11 writes.
+    if (request['assignment'].get('prescription') or {}).get('scheme') == 'metric_position':
+        from api.schemas.exercise_tracking import TrackingLoad
+        from api.services.bands import validate_band_snapshot
+        for position in request['assignment']['prescription']['sets']:
+            target = position.get('target')
+            if target:
+                load = TrackingLoad.model_validate(target['load'])
+                if load.band:
+                    await validate_band_snapshot(db, owner_id, load.band)
     rows=[]
     for r in workout.exercises:
         value=row_dict(r)

@@ -1,0 +1,214 @@
+{
+  "snapshot": {
+    "replacement_operations": [
+      {
+        "context": {
+          "rules_version": "p1-16-v1",
+          "owner_scope": "local:acceptance-normal",
+          "source_exercise_id": 1,
+          "source_session_exercise_uuid": "33364a69-01a1-4003-bb2d-9b5b55990c2f",
+          "context_kind": "active_session",
+          "slot": {
+            "planned_sets": 2,
+            "remaining_sets": 2,
+            "metric": "reps",
+            "range": {
+              "rep_min": 6,
+              "rep_max": 8
+            },
+            "target_rir": 0,
+            "inherited_scheme": null,
+            "source_plan_exercise_id": null
+          },
+          "inventory_revision": "[{\"equipment\":[\"barbell\",\"dumbbell\",\"smith\",\"free_machine\",\"block_machine\",\"bench\",\"pullup_bar\",\"dip_bars\",\"bodyweight\",\"kettlebell\",\"band\",\"plate\",\"ab_roller\",\"box\",\"wall\",\"exercise_ball\"],\"implements\":[],\"equipment_counts\":{},\"discs\":[]},[],[],{},null,null]",
+          "catalog_revision": "[{\"id\":1,\"name\":\"Original exercise\",\"main_muscle_group\":\"Chest\",\"equipment_needed\":[]},{\"id\":2,\"name\":\"Chest supported alternating dumbbell row with a very long exercise name\",\"main_muscle_group\":\"Chest\",\"equipment_needed\":[]}]",
+          "observation_revision": "[{\"checkinUuid\":null,\"signals\":null,\"capturedAtMs\":1793607816600},[],null]",
+          "history_revision": "[]",
+          "active_facts_revision": "{\"client_uuid\":\"3d32b9c9-01a1-4002-bca3-9b5b5597d82f\",\"base_version\":null,\"source\":\"free\",\"status\":\"active\",\"split_day_id\":null,\"plan_id\":null,\"gym_profile_id\":null,\"gym_snapshot\":null,\"notes\":null,\"session_rpe\":null,\"volume_targets\":null,\"started_at\":\"2026-11-02T08:23:36.599Z\",\"finished_at\":null,\"exercises\":[{\"client_uuid\":\"33364a69-01a1-4003-bb2d-9b5b55990c2f\",\"exercise_id\":1,\"order_index\":0,\"superset_group\":null,\"notes\":null,\"recommended_rir\":0,\"recommended_rep_min\":6,\"recommended_rep_max\":8,\"recommended_weight\":null,\"prescription\":null,\"live_prescription\":null,\"target_sets\":2,\"active_load_mode\":null,\"active_setup_id\":null,\"updated_at\":\"2026-11-02T08:23:36.601Z\",\"sets\":[]}]}",
+          "as_of": "2026-11-02T08:23:38.757Z",
+          "completeness": [
+            "fatigue_local_evidence_incomplete",
+            "history_incomplete",
+            "pain_incomplete"
+          ],
+          "pain_by_exercise": {
+            "1": "unknown",
+            "2": "unknown"
+          },
+          "fatigued_muscles": [],
+          "history_by_exercise": {},
+          "history_window_days": null,
+          "favorite_exercise_ids": [],
+          "pain_evidence_as_of": "2026-11-02T08:23:38.757Z",
+          "readiness": null,
+          "readiness_checkin_uuid": null
+        },
+        "local_revision": "{\"slot\":{\"planned_sets\":2,\"remaining_sets\":2,\"metric\":\"reps\",\"range\":{\"rep_min\":6,\"rep_max\":8},\"target_rir\":0,\"inherited_scheme\":null,\"source_plan_exercise_id\":null},\"active_snapshot\":{\"client_uuid\":\"3d32b9c9-01a1-4002-bca3-9b5b5597d82f\",\"base_version\":null,\"source\":\"free\",\"status\":\"active\",\"split_day_id\":null,\"plan_id\":null,\"gym_profile_id\":null,\"gym_snapshot\":null,\"notes\":null,\"session_rpe\":null,\"volume_targets\":null,\"started_at\":\"2026-11-02T08:23:36.599Z\",\"finished_at\":null,\"exercises\":[{\"client_uuid\":\"33364a69-01a1-4003-bb2d-9b5b55990c2f\",\"exercise_id\":1,\"order_index\":0,\"superset_group\":null,\"notes\":null,\"recommended_rir\":0,\"recommended_rep_min\":6,\"recommended_rep_max\":8,\"recommended_weight\":null,\"prescription\":null,\"live_prescription\":null,\"target_sets\":2,\"active_load_mode\":null,\"active_setup_id\":null,\"updated_at\":\"2026-11-02T08:23:36.601Z\",\"sets\":[]}]},\"inventory_revision\":\"[{\\\"equipment\\\":[\\\"barbell\\\",\\\"dumbbell\\\",\\\"smith\\\",\\\"free_machine\\\",\\\"block_machine\\\",\\\"bench\\\",\\\"pullup_bar\\\",\\\"dip_bars\\\",\\\"bodyweight\\\",\\\"kettlebell\\\",\\\"band\\\",\\\"plate\\\",\\\"ab_roller\\\",\\\"box\\\",\\\"wall\\\",\\\"exercise_ball\\\"],\\\"implements\\\":[],\\\"equipment_counts\\\":{},\\\"discs\\\":[]},[],[],{},null,null]\",\"catalog_revision\":\"[{\\\"id\\\":1,\\\"name\\\":\\\"Original exercise\\\",\\\"main_muscle_group\\\":\\\"Chest\\\",\\\"equipment_needed\\\":[]},{\\\"id\\\":2,\\\"name\\\":\\\"Chest supported alternating dumbbell row with a very long exercise name\\\",\\\"main_muscle_group\\\":\\\"Chest\\\",\\\"equipment_needed\\\":[]}]\",\"observation_revision\":\"[{\\\"checkinUuid\\\":null,\\\"signals\\\":null,\\\"capturedAtMs\\\":1793607816600},[],null]\",\"history_revision\":\"[]\",\"favorite_exercise_ids\":[],\"readiness_checkin_uuid\":null,\"readiness\":null,\"pain_by_exercise\":{\"1\":\"unknown\",\"2\":\"unknown\"},\"active_impulses\":[],\"tracking_active_events\":[],\"active_legacy_count\":0,\"fatigue_local_incomplete\":false,\"pain_disabled\":false}",
+        "selection_source": "recommended",
+        "assignment": {
+          "exercise_id": 2,
+          "target_sets": 2,
+          "metric": "reps",
+          "range": {
+            "rep_min": 6,
+            "rep_max": 8
+          },
+          "target_rir": 0,
+          "scheme": null,
+          "prescription": {
+            "scheme": "double",
+            "reason_code": "manual",
+            "reason_text": "",
+            "basis": {
+              "exercise_id": 2
+            },
+            "engine_version": 1,
+            "provisional": false,
+            "volume_delta": 0,
+            "volume_reason_code": null,
+            "volume_reason_text": null,
+            "sets": [
+              {
+                "set_number": 1,
+                "weight_kg": 12,
+                "rep_min": 6,
+                "rep_max": 8,
+                "rir": 0,
+                "kind": "normal"
+              },
+              {
+                "set_number": 2,
+                "weight_kg": 14,
+                "rep_min": 6,
+                "rep_max": 8,
+                "rir": 0,
+                "kind": "normal"
+              }
+            ]
+          },
+          "basis": "manual_required",
+          "completeness": [
+            "fatigue_local_evidence_incomplete",
+            "history_incomplete",
+            "pain_incomplete",
+            "offline_basis_incomplete"
+          ],
+          "context_fingerprint": "{\"active_facts_revision\":\"{\\\"client_uuid\\\":\\\"3d32b9c9-01a1-4002-bca3-9b5b5597d82f\\\",\\\"base_version\\\":null,\\\"source\\\":\\\"free\\\",\\\"status\\\":\\\"active\\\",\\\"split_day_id\\\":null,\\\"plan_id\\\":null,\\\"gym_profile_id\\\":null,\\\"gym_snapshot\\\":null,\\\"notes\\\":null,\\\"session_rpe\\\":null,\\\"volume_targets\\\":null,\\\"started_at\\\":\\\"2026-11-02T08:23:36.599Z\\\",\\\"finished_at\\\":null,\\\"exercises\\\":[{\\\"client_uuid\\\":\\\"33364a69-01a1-4003-bb2d-9b5b55990c2f\\\",\\\"exercise_id\\\":1,\\\"order_index\\\":0,\\\"superset_group\\\":null,\\\"notes\\\":null,\\\"recommended_rir\\\":0,\\\"recommended_rep_min\\\":6,\\\"recommended_rep_max\\\":8,\\\"recommended_weight\\\":null,\\\"prescription\\\":null,\\\"live_prescription\\\":null,\\\"target_sets\\\":2,\\\"active_load_mode\\\":null,\\\"active_setup_id\\\":null,\\\"updated_at\\\":\\\"2026-11-02T08:23:36.601Z\\\",\\\"sets\\\":[]}]}\",\"as_of\":\"2026-11-02T08:23:38.757Z\",\"catalog_revision\":\"[{\\\"id\\\":1,\\\"name\\\":\\\"Original exercise\\\",\\\"main_muscle_group\\\":\\\"Chest\\\",\\\"equipment_needed\\\":[]},{\\\"id\\\":2,\\\"name\\\":\\\"Chest supported alternating dumbbell row with a very long exercise name\\\",\\\"main_muscle_group\\\":\\\"Chest\\\",\\\"equipment_needed\\\":[]}]\",\"completeness\":[\"fatigue_local_evidence_incomplete\",\"history_incomplete\",\"pain_incomplete\"],\"context_kind\":\"active_session\",\"fatigued_muscles\":[],\"favorite_exercise_ids\":[],\"history_by_exercise\":{},\"history_revision\":\"[]\",\"history_window_days\":null,\"inventory_revision\":\"[{\\\"equipment\\\":[\\\"barbell\\\",\\\"dumbbell\\\",\\\"smith\\\",\\\"free_machine\\\",\\\"block_machine\\\",\\\"bench\\\",\\\"pullup_bar\\\",\\\"dip_bars\\\",\\\"bodyweight\\\",\\\"kettlebell\\\",\\\"band\\\",\\\"plate\\\",\\\"ab_roller\\\",\\\"box\\\",\\\"wall\\\",\\\"exercise_ball\\\"],\\\"implements\\\":[],\\\"equipment_counts\\\":{},\\\"discs\\\":[]},[],[],{},null,null]\",\"observation_revision\":\"[{\\\"checkinUuid\\\":null,\\\"signals\\\":null,\\\"capturedAtMs\\\":1793607816600},[],null]\",\"owner_scope\":\"local:acceptance-normal\",\"pain_by_exercise\":{\"1\":\"unknown\",\"2\":\"unknown\"},\"rules_version\":\"p1-16-v1\",\"slot\":{\"inherited_scheme\":null,\"metric\":\"reps\",\"planned_sets\":{\"$number\":\"2\"},\"range\":{\"rep_max\":{\"$number\":\"8\"},\"rep_min\":{\"$number\":\"6\"}},\"remaining_sets\":{\"$number\":\"2\"},\"source_plan_exercise_id\":null,\"target_rir\":{\"$number\":\"0\"}},\"source_exercise_id\":{\"$number\":\"1\"},\"source_session_exercise_uuid\":\"33364a69-01a1-4003-bb2d-9b5b55990c2f\"}"
+        },
+        "operation": {
+          "operation_id": "e988a5a9-01a1-4004-b6a6-9b5b691525b7",
+          "source_session_exercise_uuid": "33364a69-01a1-4003-bb2d-9b5b55990c2f",
+          "target_exercise_id": 2,
+          "assignment_revision": 1,
+          "expected_workout_version": null,
+          "context_fingerprint": "{\"active_facts_revision\":\"{\\\"client_uuid\\\":\\\"3d32b9c9-01a1-4002-bca3-9b5b5597d82f\\\",\\\"base_version\\\":null,\\\"source\\\":\\\"free\\\",\\\"status\\\":\\\"active\\\",\\\"split_day_id\\\":null,\\\"plan_id\\\":null,\\\"gym_profile_id\\\":null,\\\"gym_snapshot\\\":null,\\\"notes\\\":null,\\\"session_rpe\\\":null,\\\"volume_targets\\\":null,\\\"started_at\\\":\\\"2026-11-02T08:23:36.599Z\\\",\\\"finished_at\\\":null,\\\"exercises\\\":[{\\\"client_uuid\\\":\\\"33364a69-01a1-4003-bb2d-9b5b55990c2f\\\",\\\"exercise_id\\\":1,\\\"order_index\\\":0,\\\"superset_group\\\":null,\\\"notes\\\":null,\\\"recommended_rir\\\":0,\\\"recommended_rep_min\\\":6,\\\"recommended_rep_max\\\":8,\\\"recommended_weight\\\":null,\\\"prescription\\\":null,\\\"live_prescription\\\":null,\\\"target_sets\\\":2,\\\"active_load_mode\\\":null,\\\"active_setup_id\\\":null,\\\"updated_at\\\":\\\"2026-11-02T08:23:36.601Z\\\",\\\"sets\\\":[]}]}\",\"as_of\":\"2026-11-02T08:23:38.757Z\",\"catalog_revision\":\"[{\\\"id\\\":1,\\\"name\\\":\\\"Original exercise\\\",\\\"main_muscle_group\\\":\\\"Chest\\\",\\\"equipment_needed\\\":[]},{\\\"id\\\":2,\\\"name\\\":\\\"Chest supported alternating dumbbell row with a very long exercise name\\\",\\\"main_muscle_group\\\":\\\"Chest\\\",\\\"equipment_needed\\\":[]}]\",\"completeness\":[\"fatigue_local_evidence_incomplete\",\"history_incomplete\",\"pain_incomplete\"],\"context_kind\":\"active_session\",\"fatigued_muscles\":[],\"favorite_exercise_ids\":[],\"history_by_exercise\":{},\"history_revision\":\"[]\",\"history_window_days\":null,\"inventory_revision\":\"[{\\\"equipment\\\":[\\\"barbell\\\",\\\"dumbbell\\\",\\\"smith\\\",\\\"free_machine\\\",\\\"block_machine\\\",\\\"bench\\\",\\\"pullup_bar\\\",\\\"dip_bars\\\",\\\"bodyweight\\\",\\\"kettlebell\\\",\\\"band\\\",\\\"plate\\\",\\\"ab_roller\\\",\\\"box\\\",\\\"wall\\\",\\\"exercise_ball\\\"],\\\"implements\\\":[],\\\"equipment_counts\\\":{},\\\"discs\\\":[]},[],[],{},null,null]\",\"observation_revision\":\"[{\\\"checkinUuid\\\":null,\\\"signals\\\":null,\\\"capturedAtMs\\\":1793607816600},[],null]\",\"owner_scope\":\"local:acceptance-normal\",\"pain_by_exercise\":{\"1\":\"unknown\",\"2\":\"unknown\"},\"rules_version\":\"p1-16-v1\",\"slot\":{\"inherited_scheme\":null,\"metric\":\"reps\",\"planned_sets\":{\"$number\":\"2\"},\"range\":{\"rep_max\":{\"$number\":\"8\"},\"rep_min\":{\"$number\":\"6\"}},\"remaining_sets\":{\"$number\":\"2\"},\"source_plan_exercise_id\":null,\"target_rir\":{\"$number\":\"0\"}},\"source_exercise_id\":{\"$number\":\"1\"},\"source_session_exercise_uuid\":\"33364a69-01a1-4003-bb2d-9b5b55990c2f\"}",
+          "original_target_sets": 2,
+          "inherited_scheme": null
+        },
+        "request_payload": "{\"context\":{\"rules_version\":\"p1-16-v1\",\"owner_scope\":\"local:acceptance-normal\",\"source_exercise_id\":1,\"source_session_exercise_uuid\":\"33364a69-01a1-4003-bb2d-9b5b55990c2f\",\"context_kind\":\"active_session\",\"slot\":{\"planned_sets\":2,\"remaining_sets\":2,\"metric\":\"reps\",\"range\":{\"rep_min\":6,\"rep_max\":8},\"target_rir\":0,\"inherited_scheme\":null,\"source_plan_exercise_id\":null},\"inventory_revision\":\"[{\\\"equipment\\\":[\\\"barbell\\\",\\\"dumbbell\\\",\\\"smith\\\",\\\"free_machine\\\",\\\"block_machine\\\",\\\"bench\\\",\\\"pullup_bar\\\",\\\"dip_bars\\\",\\\"bodyweight\\\",\\\"kettlebell\\\",\\\"band\\\",\\\"plate\\\",\\\"ab_roller\\\",\\\"box\\\",\\\"wall\\\",\\\"exercise_ball\\\"],\\\"implements\\\":[],\\\"equipment_counts\\\":{},\\\"discs\\\":[]},[],[],{},null,null]\",\"catalog_revision\":\"[{\\\"id\\\":1,\\\"name\\\":\\\"Original exercise\\\",\\\"main_muscle_group\\\":\\\"Chest\\\",\\\"equipment_needed\\\":[]},{\\\"id\\\":2,\\\"name\\\":\\\"Chest supported alternating dumbbell row with a very long exercise name\\\",\\\"main_muscle_group\\\":\\\"Chest\\\",\\\"equipment_needed\\\":[]}]\",\"observation_revision\":\"[{\\\"checkinUuid\\\":null,\\\"signals\\\":null,\\\"capturedAtMs\\\":1793607816600},[],null]\",\"history_revision\":\"[]\",\"active_facts_revision\":\"{\\\"client_uuid\\\":\\\"3d32b9c9-01a1-4002-bca3-9b5b5597d82f\\\",\\\"base_version\\\":null,\\\"source\\\":\\\"free\\\",\\\"status\\\":\\\"active\\\",\\\"split_day_id\\\":null,\\\"plan_id\\\":null,\\\"gym_profile_id\\\":null,\\\"gym_snapshot\\\":null,\\\"notes\\\":null,\\\"session_rpe\\\":null,\\\"volume_targets\\\":null,\\\"started_at\\\":\\\"2026-11-02T08:23:36.599Z\\\",\\\"finished_at\\\":null,\\\"exercises\\\":[{\\\"client_uuid\\\":\\\"33364a69-01a1-4003-bb2d-9b5b55990c2f\\\",\\\"exercise_id\\\":1,\\\"order_index\\\":0,\\\"superset_group\\\":null,\\\"notes\\\":null,\\\"recommended_rir\\\":0,\\\"recommended_rep_min\\\":6,\\\"recommended_rep_max\\\":8,\\\"recommended_weight\\\":null,\\\"prescription\\\":null,\\\"live_prescription\\\":null,\\\"target_sets\\\":2,\\\"active_load_mode\\\":null,\\\"active_setup_id\\\":null,\\\"updated_at\\\":\\\"2026-11-02T08:23:36.601Z\\\",\\\"sets\\\":[]}]}\",\"as_of\":\"2026-11-02T08:23:38.757Z\",\"completeness\":[\"fatigue_local_evidence_incomplete\",\"history_incomplete\",\"pain_incomplete\"],\"pain_by_exercise\":{\"1\":\"unknown\",\"2\":\"unknown\"},\"fatigued_muscles\":[],\"history_by_exercise\":{},\"history_window_days\":null,\"favorite_exercise_ids\":[],\"pain_evidence_as_of\":\"2026-11-02T08:23:38.757Z\",\"readiness\":null,\"readiness_checkin_uuid\":null},\"local_revision\":\"{\\\"slot\\\":{\\\"planned_sets\\\":2,\\\"remaining_sets\\\":2,\\\"metric\\\":\\\"reps\\\",\\\"range\\\":{\\\"rep_min\\\":6,\\\"rep_max\\\":8},\\\"target_rir\\\":0,\\\"inherited_scheme\\\":null,\\\"source_plan_exercise_id\\\":null},\\\"active_snapshot\\\":{\\\"client_uuid\\\":\\\"3d32b9c9-01a1-4002-bca3-9b5b5597d82f\\\",\\\"base_version\\\":null,\\\"source\\\":\\\"free\\\",\\\"status\\\":\\\"active\\\",\\\"split_day_id\\\":null,\\\"plan_id\\\":null,\\\"gym_profile_id\\\":null,\\\"gym_snapshot\\\":null,\\\"notes\\\":null,\\\"session_rpe\\\":null,\\\"volume_targets\\\":null,\\\"started_at\\\":\\\"2026-11-02T08:23:36.599Z\\\",\\\"finished_at\\\":null,\\\"exercises\\\":[{\\\"client_uuid\\\":\\\"33364a69-01a1-4003-bb2d-9b5b55990c2f\\\",\\\"exercise_id\\\":1,\\\"order_index\\\":0,\\\"superset_group\\\":null,\\\"notes\\\":null,\\\"recommended_rir\\\":0,\\\"recommended_rep_min\\\":6,\\\"recommended_rep_max\\\":8,\\\"recommended_weight\\\":null,\\\"prescription\\\":null,\\\"live_prescription\\\":null,\\\"target_sets\\\":2,\\\"active_load_mode\\\":null,\\\"active_setup_id\\\":null,\\\"updated_at\\\":\\\"2026-11-02T08:23:36.601Z\\\",\\\"sets\\\":[]}]},\\\"inventory_revision\\\":\\\"[{\\\\\\\"equipment\\\\\\\":[\\\\\\\"barbell\\\\\\\",\\\\\\\"dumbbell\\\\\\\",\\\\\\\"smith\\\\\\\",\\\\\\\"free_machine\\\\\\\",\\\\\\\"block_machine\\\\\\\",\\\\\\\"bench\\\\\\\",\\\\\\\"pullup_bar\\\\\\\",\\\\\\\"dip_bars\\\\\\\",\\\\\\\"bodyweight\\\\\\\",\\\\\\\"kettlebell\\\\\\\",\\\\\\\"band\\\\\\\",\\\\\\\"plate\\\\\\\",\\\\\\\"ab_roller\\\\\\\",\\\\\\\"box\\\\\\\",\\\\\\\"wall\\\\\\\",\\\\\\\"exercise_ball\\\\\\\"],\\\\\\\"implements\\\\\\\":[],\\\\\\\"equipment_counts\\\\\\\":{},\\\\\\\"discs\\\\\\\":[]},[],[],{},null,null]\\\",\\\"catalog_revision\\\":\\\"[{\\\\\\\"id\\\\\\\":1,\\\\\\\"name\\\\\\\":\\\\\\\"Original exercise\\\\\\\",\\\\\\\"main_muscle_group\\\\\\\":\\\\\\\"Chest\\\\\\\",\\\\\\\"equipment_needed\\\\\\\":[]},{\\\\\\\"id\\\\\\\":2,\\\\\\\"name\\\\\\\":\\\\\\\"Chest supported alternating dumbbell row with a very long exercise name\\\\\\\",\\\\\\\"main_muscle_group\\\\\\\":\\\\\\\"Chest\\\\\\\",\\\\\\\"equipment_needed\\\\\\\":[]}]\\\",\\\"observation_revision\\\":\\\"[{\\\\\\\"checkinUuid\\\\\\\":null,\\\\\\\"signals\\\\\\\":null,\\\\\\\"capturedAtMs\\\\\\\":1793607816600},[],null]\\\",\\\"history_revision\\\":\\\"[]\\\",\\\"favorite_exercise_ids\\\":[],\\\"readiness_checkin_uuid\\\":null,\\\"readiness\\\":null,\\\"pain_by_exercise\\\":{\\\"1\\\":\\\"unknown\\\",\\\"2\\\":\\\"unknown\\\"},\\\"active_impulses\\\":[],\\\"tracking_active_events\\\":[],\\\"active_legacy_count\\\":0,\\\"fatigue_local_incomplete\\\":false,\\\"pain_disabled\\\":false}\",\"selection_source\":\"recommended\",\"assignment\":{\"exercise_id\":2,\"target_sets\":2,\"metric\":\"reps\",\"range\":{\"rep_min\":6,\"rep_max\":8},\"target_rir\":0,\"scheme\":null,\"prescription\":{\"scheme\":\"double\",\"reason_code\":\"manual\",\"reason_text\":\"\",\"basis\":{\"exercise_id\":2},\"engine_version\":1,\"provisional\":false,\"volume_delta\":0,\"volume_reason_code\":null,\"volume_reason_text\":null,\"sets\":[{\"set_number\":1,\"weight_kg\":12,\"rep_min\":6,\"rep_max\":8,\"rir\":0,\"kind\":\"normal\"},{\"set_number\":2,\"weight_kg\":14,\"rep_min\":6,\"rep_max\":8,\"rir\":0,\"kind\":\"normal\"}]},\"basis\":\"manual_required\",\"completeness\":[\"fatigue_local_evidence_incomplete\",\"history_incomplete\",\"pain_incomplete\",\"offline_basis_incomplete\"],\"context_fingerprint\":\"{\\\"active_facts_revision\\\":\\\"{\\\\\\\"client_uuid\\\\\\\":\\\\\\\"3d32b9c9-01a1-4002-bca3-9b5b5597d82f\\\\\\\",\\\\\\\"base_version\\\\\\\":null,\\\\\\\"source\\\\\\\":\\\\\\\"free\\\\\\\",\\\\\\\"status\\\\\\\":\\\\\\\"active\\\\\\\",\\\\\\\"split_day_id\\\\\\\":null,\\\\\\\"plan_id\\\\\\\":null,\\\\\\\"gym_profile_id\\\\\\\":null,\\\\\\\"gym_snapshot\\\\\\\":null,\\\\\\\"notes\\\\\\\":null,\\\\\\\"session_rpe\\\\\\\":null,\\\\\\\"volume_targets\\\\\\\":null,\\\\\\\"started_at\\\\\\\":\\\\\\\"2026-11-02T08:23:36.599Z\\\\\\\",\\\\\\\"finished_at\\\\\\\":null,\\\\\\\"exercises\\\\\\\":[{\\\\\\\"client_uuid\\\\\\\":\\\\\\\"33364a69-01a1-4003-bb2d-9b5b55990c2f\\\\\\\",\\\\\\\"exercise_id\\\\\\\":1,\\\\\\\"order_index\\\\\\\":0,\\\\\\\"superset_group\\\\\\\":null,\\\\\\\"notes\\\\\\\":null,\\\\\\\"recommended_rir\\\\\\\":0,\\\\\\\"recommended_rep_min\\\\\\\":6,\\\\\\\"recommended_rep_max\\\\\\\":8,\\\\\\\"recommended_weight\\\\\\\":null,\\\\\\\"prescription\\\\\\\":null,\\\\\\\"live_prescription\\\\\\\":null,\\\\\\\"target_sets\\\\\\\":2,\\\\\\\"active_load_mode\\\\\\\":null,\\\\\\\"active_setup_id\\\\\\\":null,\\\\\\\"updated_at\\\\\\\":\\\\\\\"2026-11-02T08:23:36.601Z\\\\\\\",\\\\\\\"sets\\\\\\\":[]}]}\\\",\\\"as_of\\\":\\\"2026-11-02T08:23:38.757Z\\\",\\\"catalog_revision\\\":\\\"[{\\\\\\\"id\\\\\\\":1,\\\\\\\"name\\\\\\\":\\\\\\\"Original exercise\\\\\\\",\\\\\\\"main_muscle_group\\\\\\\":\\\\\\\"Chest\\\\\\\",\\\\\\\"equipment_needed\\\\\\\":[]},{\\\\\\\"id\\\\\\\":2,\\\\\\\"name\\\\\\\":\\\\\\\"Chest supported alternating dumbbell row with a very long exercise name\\\\\\\",\\\\\\\"main_muscle_group\\\\\\\":\\\\\\\"Chest\\\\\\\",\\\\\\\"equipment_needed\\\\\\\":[]}]\\\",\\\"completeness\\\":[\\\"fatigue_local_evidence_incomplete\\\",\\\"history_incomplete\\\",\\\"pain_incomplete\\\"],\\\"context_kind\\\":\\\"active_session\\\",\\\"fatigued_muscles\\\":[],\\\"favorite_exercise_ids\\\":[],\\\"history_by_exercise\\\":{},\\\"history_revision\\\":\\\"[]\\\",\\\"history_window_days\\\":null,\\\"inventory_revision\\\":\\\"[{\\\\\\\"equipment\\\\\\\":[\\\\\\\"barbell\\\\\\\",\\\\\\\"dumbbell\\\\\\\",\\\\\\\"smith\\\\\\\",\\\\\\\"free_machine\\\\\\\",\\\\\\\"block_machine\\\\\\\",\\\\\\\"bench\\\\\\\",\\\\\\\"pullup_bar\\\\\\\",\\\\\\\"dip_bars\\\\\\\",\\\\\\\"bodyweight\\\\\\\",\\\\\\\"kettlebell\\\\\\\",\\\\\\\"band\\\\\\\",\\\\\\\"plate\\\\\\\",\\\\\\\"ab_roller\\\\\\\",\\\\\\\"box\\\\\\\",\\\\\\\"wall\\\\\\\",\\\\\\\"exercise_ball\\\\\\\"],\\\\\\\"implements\\\\\\\":[],\\\\\\\"equipment_counts\\\\\\\":{},\\\\\\\"discs\\\\\\\":[]},[],[],{},null,null]\\\",\\\"observation_revision\\\":\\\"[{\\\\\\\"checkinUuid\\\\\\\":null,\\\\\\\"signals\\\\\\\":null,\\\\\\\"capturedAtMs\\\\\\\":1793607816600},[],null]\\\",\\\"owner_scope\\\":\\\"local:acceptance-normal\\\",\\\"pain_by_exercise\\\":{\\\"1\\\":\\\"unknown\\\",\\\"2\\\":\\\"unknown\\\"},\\\"rules_version\\\":\\\"p1-16-v1\\\",\\\"slot\\\":{\\\"inherited_scheme\\\":null,\\\"metric\\\":\\\"reps\\\",\\\"planned_sets\\\":{\\\"$number\\\":\\\"2\\\"},\\\"range\\\":{\\\"rep_max\\\":{\\\"$number\\\":\\\"8\\\"},\\\"rep_min\\\":{\\\"$number\\\":\\\"6\\\"}},\\\"remaining_sets\\\":{\\\"$number\\\":\\\"2\\\"},\\\"source_plan_exercise_id\\\":null,\\\"target_rir\\\":{\\\"$number\\\":\\\"0\\\"}},\\\"source_exercise_id\\\":{\\\"$number\\\":\\\"1\\\"},\\\"source_session_exercise_uuid\\\":\\\"33364a69-01a1-4003-bb2d-9b5b55990c2f\\\"}\"},\"operation\":{\"operation_id\":\"e988a5a9-01a1-4004-b6a6-9b5b691525b7\",\"source_session_exercise_uuid\":\"33364a69-01a1-4003-bb2d-9b5b55990c2f\",\"target_exercise_id\":2,\"assignment_revision\":1,\"expected_workout_version\":null,\"context_fingerprint\":\"{\\\"active_facts_revision\\\":\\\"{\\\\\\\"client_uuid\\\\\\\":\\\\\\\"3d32b9c9-01a1-4002-bca3-9b5b5597d82f\\\\\\\",\\\\\\\"base_version\\\\\\\":null,\\\\\\\"source\\\\\\\":\\\\\\\"free\\\\\\\",\\\\\\\"status\\\\\\\":\\\\\\\"active\\\\\\\",\\\\\\\"split_day_id\\\\\\\":null,\\\\\\\"plan_id\\\\\\\":null,\\\\\\\"gym_profile_id\\\\\\\":null,\\\\\\\"gym_snapshot\\\\\\\":null,\\\\\\\"notes\\\\\\\":null,\\\\\\\"session_rpe\\\\\\\":null,\\\\\\\"volume_targets\\\\\\\":null,\\\\\\\"started_at\\\\\\\":\\\\\\\"2026-11-02T08:23:36.599Z\\\\\\\",\\\\\\\"finished_at\\\\\\\":null,\\\\\\\"exercises\\\\\\\":[{\\\\\\\"client_uuid\\\\\\\":\\\\\\\"33364a69-01a1-4003-bb2d-9b5b55990c2f\\\\\\\",\\\\\\\"exercise_id\\\\\\\":1,\\\\\\\"order_index\\\\\\\":0,\\\\\\\"superset_group\\\\\\\":null,\\\\\\\"notes\\\\\\\":null,\\\\\\\"recommended_rir\\\\\\\":0,\\\\\\\"recommended_rep_min\\\\\\\":6,\\\\\\\"recommended_rep_max\\\\\\\":8,\\\\\\\"recommended_weight\\\\\\\":null,\\\\\\\"prescription\\\\\\\":null,\\\\\\\"live_prescription\\\\\\\":null,\\\\\\\"target_sets\\\\\\\":2,\\\\\\\"active_load_mode\\\\\\\":null,\\\\\\\"active_setup_id\\\\\\\":null,\\\\\\\"updated_at\\\\\\\":\\\\\\\"2026-11-02T08:23:36.601Z\\\\\\\",\\\\\\\"sets\\\\\\\":[]}]}\\\",\\\"as_of\\\":\\\"2026-11-02T08:23:38.757Z\\\",\\\"catalog_revision\\\":\\\"[{\\\\\\\"id\\\\\\\":1,\\\\\\\"name\\\\\\\":\\\\\\\"Original exercise\\\\\\\",\\\\\\\"main_muscle_group\\\\\\\":\\\\\\\"Chest\\\\\\\",\\\\\\\"equipment_needed\\\\\\\":[]},{\\\\\\\"id\\\\\\\":2,\\\\\\\"name\\\\\\\":\\\\\\\"Chest supported alternating dumbbell row with a very long exercise name\\\\\\\",\\\\\\\"main_muscle_group\\\\\\\":\\\\\\\"Chest\\\\\\\",\\\\\\\"equipment_needed\\\\\\\":[]}]\\\",\\\"completeness\\\":[\\\"fatigue_local_evidence_incomplete\\\",\\\"history_incomplete\\\",\\\"pain_incomplete\\\"],\\\"context_kind\\\":\\\"active_session\\\",\\\"fatigued_muscles\\\":[],\\\"favorite_exercise_ids\\\":[],\\\"history_by_exercise\\\":{},\\\"history_revision\\\":\\\"[]\\\",\\\"history_window_days\\\":null,\\\"inventory_revision\\\":\\\"[{\\\\\\\"equipment\\\\\\\":[\\\\\\\"barbell\\\\\\\",\\\\\\\"dumbbell\\\\\\\",\\\\\\\"smith\\\\\\\",\\\\\\\"free_machine\\\\\\\",\\\\\\\"block_machine\\\\\\\",\\\\\\\"bench\\\\\\\",\\\\\\\"pullup_bar\\\\\\\",\\\\\\\"dip_bars\\\\\\\",\\\\\\\"bodyweight\\\\\\\",\\\\\\\"kettlebell\\\\\\\",\\\\\\\"band\\\\\\\",\\\\\\\"plate\\\\\\\",\\\\\\\"ab_roller\\\\\\\",\\\\\\\"box\\\\\\\",\\\\\\\"wall\\\\\\\",\\\\\\\"exercise_ball\\\\\\\"],\\\\\\\"implements\\\\\\\":[],\\\\\\\"equipment_counts\\\\\\\":{},\\\\\\\"discs\\\\\\\":[]},[],[],{},null,null]\\\",\\\"observation_revision\\\":\\\"[{\\\\\\\"checkinUuid\\\\\\\":null,\\\\\\\"signals\\\\\\\":null,\\\\\\\"capturedAtMs\\\\\\\":1793607816600},[],null]\\\",\\\"owner_scope\\\":\\\"local:acceptance-normal\\\",\\\"pain_by_exercise\\\":{\\\"1\\\":\\\"unknown\\\",\\\"2\\\":\\\"unknown\\\"},\\\"rules_version\\\":\\\"p1-16-v1\\\",\\\"slot\\\":{\\\"inherited_scheme\\\":null,\\\"metric\\\":\\\"reps\\\",\\\"planned_sets\\\":{\\\"$number\\\":\\\"2\\\"},\\\"range\\\":{\\\"rep_max\\\":{\\\"$number\\\":\\\"8\\\"},\\\"rep_min\\\":{\\\"$number\\\":\\\"6\\\"}},\\\"remaining_sets\\\":{\\\"$number\\\":\\\"2\\\"},\\\"source_plan_exercise_id\\\":null,\\\"target_rir\\\":{\\\"$number\\\":\\\"0\\\"}},\\\"source_exercise_id\\\":{\\\"$number\\\":\\\"1\\\"},\\\"source_session_exercise_uuid\\\":\\\"33364a69-01a1-4003-bb2d-9b5b55990c2f\\\"}\",\"original_target_sets\":2,\"inherited_scheme\":null}}",
+        "source": {
+          "client_uuid": "33364a69-01a1-4003-bb2d-9b5b55990c2f",
+          "exercise_id": 1,
+          "order_index": 0,
+          "superset_group": null,
+          "notes": null,
+          "recommended_rir": 0,
+          "recommended_rep_min": 6,
+          "recommended_rep_max": 8,
+          "recommended_weight": null,
+          "prescription": null,
+          "live_prescription": null,
+          "target_sets": 2,
+          "active_load_mode": null,
+          "active_setup_id": null,
+          "updated_at": "2026-11-02T08:23:36.601Z",
+          "sets": []
+        },
+        "result": {
+          "status": "replaced",
+          "remaining_sets": 2,
+          "session_applied": true,
+          "plan_status": "not_requested",
+          "target_session_exercise_uuid": "33364a69-01a1-4003-bb2d-9b5b55990c2f"
+        }
+      }
+    ],
+    "client_uuid": "3d32b9c9-01a1-4002-bca3-9b5b5597d82f",
+    "base_version": null,
+    "source": "free",
+    "status": "active",
+    "split_day_id": null,
+    "plan_id": null,
+    "gym_profile_id": null,
+    "gym_snapshot": null,
+    "notes": null,
+    "session_rpe": null,
+    "volume_targets": null,
+    "started_at": "2026-11-02T08:23:36.599Z",
+    "finished_at": null,
+    "exercises": [
+      {
+        "tracking_defaults": null,
+        "replacement_context": {
+          "operation_id": "e988a5a9-01a1-4004-b6a6-9b5b691525b7",
+          "source_session_exercise_uuid": "33364a69-01a1-4003-bb2d-9b5b55990c2f",
+          "target_exercise_id": 2,
+          "assignment_revision": 1,
+          "expected_workout_version": null,
+          "context_fingerprint": "{\"active_facts_revision\":\"{\\\"client_uuid\\\":\\\"3d32b9c9-01a1-4002-bca3-9b5b5597d82f\\\",\\\"base_version\\\":null,\\\"source\\\":\\\"free\\\",\\\"status\\\":\\\"active\\\",\\\"split_day_id\\\":null,\\\"plan_id\\\":null,\\\"gym_profile_id\\\":null,\\\"gym_snapshot\\\":null,\\\"notes\\\":null,\\\"session_rpe\\\":null,\\\"volume_targets\\\":null,\\\"started_at\\\":\\\"2026-11-02T08:23:36.599Z\\\",\\\"finished_at\\\":null,\\\"exercises\\\":[{\\\"client_uuid\\\":\\\"33364a69-01a1-4003-bb2d-9b5b55990c2f\\\",\\\"exercise_id\\\":1,\\\"order_index\\\":0,\\\"superset_group\\\":null,\\\"notes\\\":null,\\\"recommended_rir\\\":0,\\\"recommended_rep_min\\\":6,\\\"recommended_rep_max\\\":8,\\\"recommended_weight\\\":null,\\\"prescription\\\":null,\\\"live_prescription\\\":null,\\\"target_sets\\\":2,\\\"active_load_mode\\\":null,\\\"active_setup_id\\\":null,\\\"updated_at\\\":\\\"2026-11-02T08:23:36.601Z\\\",\\\"sets\\\":[]}]}\",\"as_of\":\"2026-11-02T08:23:38.757Z\",\"catalog_revision\":\"[{\\\"id\\\":1,\\\"name\\\":\\\"Original exercise\\\",\\\"main_muscle_group\\\":\\\"Chest\\\",\\\"equipment_needed\\\":[]},{\\\"id\\\":2,\\\"name\\\":\\\"Chest supported alternating dumbbell row with a very long exercise name\\\",\\\"main_muscle_group\\\":\\\"Chest\\\",\\\"equipment_needed\\\":[]}]\",\"completeness\":[\"fatigue_local_evidence_incomplete\",\"history_incomplete\",\"pain_incomplete\"],\"context_kind\":\"active_session\",\"fatigued_muscles\":[],\"favorite_exercise_ids\":[],\"history_by_exercise\":{},\"history_revision\":\"[]\",\"history_window_days\":null,\"inventory_revision\":\"[{\\\"equipment\\\":[\\\"barbell\\\",\\\"dumbbell\\\",\\\"smith\\\",\\\"free_machine\\\",\\\"block_machine\\\",\\\"bench\\\",\\\"pullup_bar\\\",\\\"dip_bars\\\",\\\"bodyweight\\\",\\\"kettlebell\\\",\\\"band\\\",\\\"plate\\\",\\\"ab_roller\\\",\\\"box\\\",\\\"wall\\\",\\\"exercise_ball\\\"],\\\"implements\\\":[],\\\"equipment_counts\\\":{},\\\"discs\\\":[]},[],[],{},null,null]\",\"observation_revision\":\"[{\\\"checkinUuid\\\":null,\\\"signals\\\":null,\\\"capturedAtMs\\\":1793607816600},[],null]\",\"owner_scope\":\"local:acceptance-normal\",\"pain_by_exercise\":{\"1\":\"unknown\",\"2\":\"unknown\"},\"rules_version\":\"p1-16-v1\",\"slot\":{\"inherited_scheme\":null,\"metric\":\"reps\",\"planned_sets\":{\"$number\":\"2\"},\"range\":{\"rep_max\":{\"$number\":\"8\"},\"rep_min\":{\"$number\":\"6\"}},\"remaining_sets\":{\"$number\":\"2\"},\"source_plan_exercise_id\":null,\"target_rir\":{\"$number\":\"0\"}},\"source_exercise_id\":{\"$number\":\"1\"},\"source_session_exercise_uuid\":\"33364a69-01a1-4003-bb2d-9b5b55990c2f\"}",
+          "original_target_sets": 2,
+          "inherited_scheme": null
+        },
+        "client_uuid": "33364a69-01a1-4003-bb2d-9b5b55990c2f",
+        "exercise_id": 2,
+        "order_index": 0,
+        "superset_group": null,
+        "notes": null,
+        "recommended_rir": 0,
+        "recommended_rep_min": 6,
+        "recommended_rep_max": 8,
+        "recommended_weight": 12,
+        "prescription": {
+          "scheme": "double",
+          "reason_code": "manual",
+          "reason_text": "",
+          "basis": {
+            "exercise_id": 2
+          },
+          "engine_version": 1,
+          "provisional": false,
+          "volume_delta": 0,
+          "volume_reason_code": null,
+          "volume_reason_text": null,
+          "sets": [
+            {
+              "set_number": 1,
+              "weight_kg": 12,
+              "rep_min": 6,
+              "rep_max": 8,
+              "rir": 0,
+              "kind": "normal"
+            },
+            {
+              "set_number": 2,
+              "weight_kg": 14,
+              "rep_min": 6,
+              "rep_max": 8,
+              "rir": 0,
+              "kind": "normal"
+            }
+          ]
+        },
+        "live_prescription": null,
+        "target_sets": 2,
+        "analytics_load_defaults": null,
+        "warmup_group": null,
+        "active_load_mode": null,
+        "active_setup_id": null,
+        "updated_at": "2026-11-02T08:23:41.590Z",
+        "sets": []
+      }
+    ]
+  },
+  "tombstones": []
+}
