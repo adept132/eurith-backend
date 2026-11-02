@@ -130,12 +130,16 @@ async def test_actual_draft_wire_create_update_owned_physical_and_start(client,d
     for key in ('load_mode','setup_id','load_snapshot'):absent['exercises'][1].pop(key)
     await db.commit()
     response=await client.put(f'/plans/{plan_id}',json=absent);assert response.status_code==200,response.text
-    retained=await db.scalar(select(WorkoutPlanExercise).where(WorkoutPlanExercise.plan_id==plan_id,WorkoutPlanExercise.exercise_id==fresh_exercise.id))
+    assert (await client.put(f'/plans/{plan_id}',json=absent)).status_code==200
+    retained=await db.scalar(select(WorkoutPlanExercise).where(WorkoutPlanExercise.plan_id==plan_id,WorkoutPlanExercise.exercise_id==fresh_exercise.id).execution_options(populate_existing=True))
+    assert retained.id==absent['exercises'][1]['plan_exercise_id']
     assert retained.setup_id==setup.id and retained.load_snapshot==physical['load_snapshot']
     clear=deepcopy(absent);clear['exercises'][1].update(plan_exercise_id=retained.id,load_mode=None,setup_id=None,load_snapshot=None)
     await db.commit()
     response=await client.put(f'/plans/{plan_id}',json=clear);assert response.status_code==200,response.text
-    cleared=await db.scalar(select(WorkoutPlanExercise).where(WorkoutPlanExercise.plan_id==plan_id,WorkoutPlanExercise.exercise_id==fresh_exercise.id))
+    assert (await client.put(f'/plans/{plan_id}',json=clear)).status_code==200
+    cleared=await db.scalar(select(WorkoutPlanExercise).where(WorkoutPlanExercise.plan_id==plan_id,WorkoutPlanExercise.exercise_id==fresh_exercise.id).execution_options(populate_existing=True))
+    assert cleared.id==clear['exercises'][1]['plan_exercise_id']
     assert cleared.setup_id is None and cleared.load_mode is None and cleared.load_snapshot is None
     forged=deepcopy(payload);forged['exercises'][0].update(load_mode='stack',setup_id=str(setup.id))
     assert (await client.put(f'/plans/{plan_id}',json=forged)).status_code==404

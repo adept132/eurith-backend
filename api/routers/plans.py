@@ -1026,13 +1026,14 @@ async def update_workout_plan(
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_app_user),
 ):
-    """Редактирование плана: проверяем валидатором, сносим старые упражнения, пишем новые."""
+    """Редактирование плана с сохранением подтверждённых идентификаторов слотов."""
     plan = (
         await db.execute(
             select(WorkoutPlan).where(
                 WorkoutPlan.id == plan_id,
                 WorkoutPlan.app_user_id == current_user.id,
             )
+            .with_for_update()
         )
     ).scalar_one_or_none()
     if not plan:
@@ -1060,9 +1061,13 @@ async def update_workout_plan(
 
     # Exact slot identity is required for absent-field preservation; never guess by exercise ID.
     existing = {row.id: row for row in (await db.scalars(select(WorkoutPlanExercise).where(WorkoutPlanExercise.plan_id == plan.id))).all()}
+    retained_ids = set()
     for incoming in plan_data.exercises:
         if incoming.plan_exercise_id is None:
             continue
+        if incoming.plan_exercise_id in retained_ids:
+            raise HTTPException(409, 'Duplicate plan slot')
+        retained_ids.add(incoming.plan_exercise_id)
         old = existing.get(incoming.plan_exercise_id)
         if old is None:
             raise HTTPException(404, 'Plan slot not found')
@@ -1078,22 +1083,17 @@ async def update_workout_plan(
     plan.micro_tag = plan_data.micro_tag
     plan.meso_tag = plan_data.meso_tag
 
-    # Очищаем старые упражнения
-    await db.execute(
-        delete(WorkoutPlanExercise).where(WorkoutPlanExercise.plan_id == plan.id)
-    )
-
-    # Пишем новые
+    # Keep owned slot identity stable so the same editor payload can be retried.
+    for slot_id, old in existing.items():
+        if slot_id not in retained_ids:
+            await db.delete(old)
     for ex in plan_data.exercises:
-        new_ex = WorkoutPlanExercise(
-            plan_id=plan.id, exercise_id=ex.exercise_id,
-            order_index=ex.order_index, superset_group_id=ex.superset_group_id,
-            target_sets=ex.target_sets, progression_scheme=ex.progression_scheme, override_reps=ex.override_reps,
-            override_rir=ex.override_rir,
-            tracking_prescription=ex.tracking_prescription,
-            load_mode=ex.load_mode, setup_id=ex.setup_id, load_snapshot=copy.deepcopy(ex.load_snapshot),
-        )
-        db.add(new_ex)
+        slot = existing[ex.plan_exercise_id] if ex.plan_exercise_id is not None else WorkoutPlanExercise(plan_id=plan.id)
+        for field in ('exercise_id', 'order_index', 'superset_group_id', 'target_sets',
+                      'progression_scheme', 'override_reps', 'override_rir',
+                      'tracking_prescription', 'load_mode', 'setup_id', 'load_snapshot'):
+            setattr(slot, field, copy.deepcopy(getattr(ex, field)))
+        db.add(slot)
 
     plan.revision += 1
     await db.commit()

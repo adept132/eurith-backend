@@ -1,0 +1,33 @@
+{
+  "name": "Residual editor",
+  "day_tag": "push",
+  "micro_tag": "adaptive",
+  "meso_tag": "adaptive",
+  "exercises": [
+    {
+      "plan_exercise_id": 501,
+      "exercise_id": 2318,
+      "order_index": 1,
+      "target_sets": 4,
+      "superset_group_id": null,
+      "fatigue_tier": 3,
+      "primary_muscle": "Back",
+      "secondary_muscle": "",
+      "tracking_metric": "reps",
+      "tracking_exercise_id": 2318,
+      "tracking_prescription": {
+        "range": {
+          "minimum": 6,
+          "maximum": null,
+          "increment": 1
+        }
+      },
+      "progression_scheme": "double",
+      "load_mode": null,
+      "setup_id": null,
+      "load_snapshot": null,
+      "override_reps": "6+",
+      "override_rir": 0
+    }
+  ]
+}

@@ -140,6 +140,8 @@ class WorkoutSessionSetResponse(BaseModel):
 
 
 class WorkoutSessionExerciseResponse(BaseModel):
+    # Read-only projection of the durable, validated replacement ledger.
+    remaining_transferred: bool = False
     skip_remaining: bool | None = None
     replacement_context: dict | None = None
     source_plan_exercise_id: int | None = None
@@ -186,6 +188,23 @@ class WorkoutChildTombstones(BaseModel):
 
 
 class WorkoutSessionDetailResponse(BaseModel):
+    @model_validator(mode='wrap')
+    @classmethod
+    def project_transferred_remainders(cls, value, handler):
+        ledger = value.get('replacement_operations') if isinstance(value, dict) else getattr(value, 'replacement_operations', None)
+        result = handler(value)
+        if ledger is not None:
+            for row in result.exercises:
+                revision = (row.replacement_context or {}).get('assignment_revision', 0)
+                row.remaining_transferred = any(
+                    record['result']['session_applied'] and record['result']['status'] == 'added'
+                    and record['operation']['source_session_exercise_uuid'] == row.client_uuid
+                    and record['result']['target_session_exercise_uuid'] != row.client_uuid
+                    and record['operation']['assignment_revision'] == revision + 1
+                    for record in ledger.values()
+                )
+        return result
+
     import_source: str | None = None
     analytics_snapshot: WorkoutAnalyticsSnapshot | None = None
     sync_version: int = 0
