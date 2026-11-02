@@ -49,6 +49,11 @@ async def validate_slot(db, owner_id, workout, slot_id):
 
 async def validate_replacement_journal(db, owner_id, workout, payload, loaded_rows):
     """Return validated final row operations, persisting minimal replay evidence."""
+    if workout.plan_id is not None:
+        owned_plan=await db.scalar(select(WorkoutPlan.id).where(
+            WorkoutPlan.id==workout.plan_id,WorkoutPlan.app_user_id==owner_id))
+        if owned_plan is None:
+            raise HTTPException(404,'Plan not found')
     ledger = deepcopy(workout.replacement_operations or {})
     current = {r.client_uuid: dict(exercise_id=r.exercise_id, replacement_context=r.replacement_context,
                target_sets=r.target_sets, source_plan_exercise_id=r.source_plan_exercise_id,
@@ -171,6 +176,15 @@ async def validate_replacement_journal(db, owner_id, workout, payload, loaded_ro
             if slot_id != ctx['slot'].get('source_plan_exercise_id') or slot_id != source.get('source_plan_exercise_id'):
                 conflict('Plan provenance changed')
             await validate_slot(db,owner_id,workout,slot_id)
+            confirmed_slot=(prior or {}).get('source_plan_exercise_id')
+            if confirmed_slot is not None:
+                if slot_id != confirmed_slot:
+                    conflict('Persisted source plan provenance changed')
+            elif slot_id is not None:
+                matches=list((await db.scalars(select(WorkoutPlanExercise).where(
+                    WorkoutPlanExercise.plan_id==workout.plan_id,WorkoutPlanExercise.exercise_id==source_ex.id))).all())
+                if len(matches)!=1 or matches[0].id!=slot_id:
+                    conflict('Source plan slot cannot be confirmed unambiguously')
             candidate = await _owned_exercise(db,owner_id,op['target_exercise_id'])
             if assignment['exercise_id'] != candidate.id or candidate.id == source_ex.id:
                 conflict('Invalid candidate')
@@ -202,7 +216,7 @@ async def validate_replacement_journal(db, owner_id, workout, payload, loaded_ro
                         conflict('Source facts changed')
             if any(uuid != source_uuid and r['exercise_id']==candidate.id for uuid,r in current.items()):
                 conflict('Duplicate replacement candidate')
-            current[target_uuid] = dict(exercise_id=candidate.id,replacement_context=op,target_sets=assignment['target_sets'],sets=[])
+            current[target_uuid] = dict(exercise_id=candidate.id,replacement_context=op,target_sets=assignment['target_sets'],source_plan_exercise_id=slot_id,sets=[])
             ledger[key] = dict(request_payload=record['request_payload'],operation=op,result=result,assignment=assignment)
             validated[target_uuid] = op
             newly_applied.add(target_uuid)
@@ -228,6 +242,8 @@ async def validate_replacement_journal(db, owner_id, workout, payload, loaded_ro
             saved = ledger.get(metadata.get('operation_id'))
             if not saved or saved['operation'] != metadata or saved['result']['target_session_exercise_uuid'] != uuid or metadata['target_exercise_id'] != snap.exercise_id:
                 conflict('Unproven assignment')
+            if snap.source_plan_exercise_id != saved['operation'].get('source_plan_exercise_id'):
+                conflict('Target plan provenance differs from the confirmed source')
             old_revision = (old.replacement_context or {}).get('assignment_revision',0) if old else 0
             if metadata['assignment_revision'] < old_revision:
                 conflict('Stale assignment revision')

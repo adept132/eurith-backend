@@ -298,3 +298,54 @@ async def test_missing_target_requires_its_own_deletion_intent(client,fresh_exer
     body.update(exercises=[tombstone],replacement_operations=[journal])
     response=await client.post('/sync/workouts',json=body)
     assert response.status_code in (404,409),response.text
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('mode',['known','known_chain','unique_legacy','wrong_target','wrong_source','ambiguous_legacy','ambiguous_null'])
+async def test_contextual_plan_slot_is_exact_source_provenance(client,db,fresh_exercise,test_user,candidate,mode):
+    from api.services.models import WorkoutPlan,WorkoutPlanExercise
+    plan=WorkoutPlan(app_user_id=test_user.id,name='Slots',day_tag='push',micro_tag='adaptive',meso_tag='adaptive')
+    db.add(plan);await db.flush()
+    p=WorkoutPlanExercise(plan_id=plan.id,exercise_id=fresh_exercise.id,order_index=0,target_sets=4)
+    q=WorkoutPlanExercise(plan_id=plan.id,exercise_id=fresh_exercise.id if mode in ('ambiguous_legacy','ambiguous_null') else candidate.id,order_index=1,target_sets=4)
+    db.add_all([p,q]);await db.commit()
+    body=snapshot(fresh_exercise.id,plan_id=plan.id,sets=[dict(client_uuid='source-fact',set_number=1,weight=20,reps=8,is_completed=True)])
+    source=body['exercises'][0];source['target_sets']=4
+    if mode not in ('unique_legacy','ambiguous_legacy','ambiguous_null'):source['source_plan_exercise_id']=p.id
+    initial=await client.post('/sync/workouts',json=body)
+    assert initial.status_code==200,initial.text
+    body['base_version']=initial.json()['sync_version']
+    evidence=deepcopy(source);evidence['source_plan_exercise_id']=q.id if mode=='wrong_source' else None if mode=='ambiguous_null' else p.id
+    journal=record(evidence,candidate.id,test_user.id)
+    journal['operation']['source_plan_exercise_id']=evidence['source_plan_exercise_id']
+    journal['context']['slot'].update(planned_sets=4,source_plan_exercise_id=evidence['source_plan_exercise_id'])
+    fp=context_fingerprint(journal['context']);journal['operation']['context_fingerprint']=fp;journal['assignment']['context_fingerprint']=fp
+    journal['request_payload']=json.dumps({k:journal[k] for k in ('operation','assignment','context','local_revision','selection_source')})
+    journal['result'].update(status='added',target_session_exercise_uuid='replacement')
+    body['exercises'].append(dict(client_uuid='replacement',exercise_id=candidate.id,order_index=1,target_sets=3,source_plan_exercise_id=q.id if mode=='wrong_target' else evidence['source_plan_exercise_id'],replacement_context=journal['operation']))
+    body['replacement_operations']=[journal]
+    if mode=='known_chain':
+        from api.services.models import Exercise
+        third=Exercise(app_user_id=test_user.id,source='custom',name=uuid4().hex,category='isolation',difficulty='beginner',main_muscle_group=fresh_exercise.main_muscle_group,equipment_needed=[])
+        db.add(third);await db.commit()
+        target=body['exercises'][-1]
+        follow=record(target,third.id,test_user.id,revision=2)
+        follow['operation']['source_plan_exercise_id']=p.id
+        follow['context']['slot']['source_plan_exercise_id']=p.id
+        fp=context_fingerprint(follow['context']);follow['operation']['context_fingerprint']=fp;follow['assignment']['context_fingerprint']=fp
+        follow['request_payload']=json.dumps({k:follow[k] for k in ('operation','assignment','context','local_revision','selection_source')})
+        target.update(exercise_id=third.id,replacement_context=follow['operation'])
+        body['replacement_operations'].append(follow)
+    response=await client.post('/sync/workouts',json=body)
+    assert response.status_code==(200 if mode in ('known','known_chain','unique_legacy','ambiguous_null') else 409),response.text
+
+@pytest.mark.asyncio
+async def test_contextual_sync_rejects_actual_foreign_plan_without_slot(client,db,fresh_exercise,test_user,candidate):
+    from api.services.models import AppUser,WorkoutPlan
+    other=AppUser(firebase_uid='foreign-'+uuid4().hex,email=uuid4().hex+'@example.com');db.add(other);await db.flush()
+    plan=WorkoutPlan(app_user_id=other.id,name='Foreign',day_tag='push',micro_tag='adaptive',meso_tag='adaptive');db.add(plan);await db.commit()
+    body=snapshot(fresh_exercise.id,plan_id=plan.id);source=body['exercises'][0];source['target_sets']=3
+    journal=record(source,candidate.id,test_user.id)
+    source.update(exercise_id=candidate.id,replacement_context=journal['operation'])
+    body['replacement_operations']=[journal]
+    response=await client.post('/sync/workouts',json=body)
+    assert response.status_code==404,response.text
