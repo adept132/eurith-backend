@@ -35,6 +35,12 @@ class AcceptedReplacementStructure(BaseModel):
         except (TrackingValidationError, ValueError) as exc:
             raise ValueError('Invalid replacement range') from exc
 
+    @model_validator(mode='after')
+    def integral_count_range(self):
+        if self.metric in ('reps', 'steps') and any(value is not None and value != int(value) for value in self.range.values()):
+            raise ValueError('Count metric ranges require integral bounds and increment')
+        return self
+
 
 class ReplacementPreviewRequest(BaseModel):
     accepted_structure: AcceptedReplacementStructure | None = None

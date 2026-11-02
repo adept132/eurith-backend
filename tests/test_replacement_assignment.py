@@ -210,3 +210,36 @@ async def test_preview_adapter_accepts_valid_structure_and_reconstructs_fingerpr
     assert got['assignment']['basis']=='own_history'
     again=await assignment.preview_replacement(None,1,{'candidate_exercise_id':2,'accepted_structure':raw,'expected_context_fingerprint':got['context_fingerprint']})
     assert again['context_fingerprint']==got['context_fingerprint']
+@pytest.mark.parametrize('metric', ['reps', 'steps'])
+@pytest.mark.parametrize('field', ['minimum', 'maximum', 'increment'])
+def test_count_structure_fraction_rejected_before_fingerprint_and_generation(metric,field,monkeypatch):
+    from api.services.replacements import assignment
+    from fastapi import HTTPException
+    ctx,slot,context=inputs();slot['metric']='seconds'
+    raw={'metric':metric,'range':{'minimum':6,'maximum':8,'increment':1},'target_rir':0};raw['range'][field]+=0.5
+    with pytest.raises(HTTPException): assignment.accepted_structure(raw,slot,metric)
+    if metric=='reps':
+        context['assignment_environment']={'replacement_structure':raw}
+        ctx=replace(ctx,history=ExerciseHistory(2,(SessionFact(1,None,None,(SetFact(1,40,8,2),)),)))
+        def forbidden(*args,**kwargs): pytest.fail('Invalid structure reached fingerprint or engine')
+        monkeypatch.setattr(assignment,'context_fingerprint',forbidden)
+        monkeypatch.setattr(assignment,'plan_exercise',forbidden)
+        with pytest.raises(HTTPException): assignment.assignment_from_context(ctx,2,slot,context)
+
+
+def test_fractional_seconds_structure_is_preserved():
+    from api.services.replacements.assignment import accepted_structure
+    _,slot,_=inputs()
+    raw={'metric':'seconds','range':{'minimum':6.5,'maximum':8.5,'increment':0.5},'target_rir':0}
+    assert accepted_structure(raw,slot,'seconds')==raw
+def test_fractional_seconds_range_reaches_typed_dispatcher_unchanged():
+    from api.services.replacements.assignment import assignment_from_context, accepted_structure
+    from api.services.progression.metric_types import MetricContext
+    case=next(c for c in METRIC if c['context']['profile']['metric']=='seconds' and c['expected']['value'] is not None)
+    mc=MetricContext.model_validate(case['context']);ctx,slot,context=inputs()
+    raw={'metric':'seconds','range':{'minimum':6.5,'maximum':8.5,'increment':0.5},'target_rir':0}
+    context['assignment_environment']={'replacement_structure':accepted_structure(raw,slot,'seconds')}
+    got=assignment_from_context(replace(ctx,metric_context=mc),2,slot,context)
+    assert got['range']==raw['range'] and got['prescription']['range']==raw['range']
+    assert got['prescription']['sets'][0]['target'] is not None
+    assert all(6.5<=row['target']['value']<=8.5 for row in got['prescription']['sets'] if row['target'])

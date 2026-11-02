@@ -52,11 +52,11 @@ def accepted_structure(raw, slot, metric):
 
 def assignment_from_context(ctx, candidate_id, slot, context, explicit_scheme=None) -> ReplacementAssignment:
     count=slot['remaining_sets']
-    fingerprint=context_fingerprint(context)
     metric=ctx.metric_context.profile.metric if ctx.metric_context else 'reps'
     compatible=slot['metric']==metric
     raw=context.get('assignment_environment',{}).get('replacement_structure')
     structure=accepted_structure(raw,slot,metric) if raw is not None else None
+    fingerprint=context_fingerprint(context)
     range_value=structure['range'] if structure else slot['range'] if compatible else None
     rir=structure['target_rir'] if structure else slot['target_rir'] if compatible and slot['target_rir'] is not None else ctx.target_rir
     inherited=slot['inherited_scheme'] if compatible else None

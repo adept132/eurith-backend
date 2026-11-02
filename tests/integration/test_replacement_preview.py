@@ -102,6 +102,11 @@ async def test_preview_accepted_structure_api_uses_owned_classic_history_and_rej
     body.update(context_as_of=data['context']['as_of'],expected_context_fingerprint=data['context_fingerprint'])
     assert (await client.post('/exercises/replacements/preview',json=body)).json()==data
     body.pop('expected_context_fingerprint')
-    for patch in [dict(metric='seconds'),dict(target_rir=5),dict(target_sets=99),dict(range={'minimum':10,'maximum':5,'increment':1})]:
+    for patch in [dict(metric='seconds'),dict(target_rir=5),dict(target_sets=99),dict(range={'minimum':10,'maximum':5,'increment':1}),dict(range={'minimum':6.5,'maximum':8.5,'increment':1}),dict(range={'minimum':6,'maximum':8,'increment':0.5})]:
         invalid={**body,'accepted_structure':{**structure,**patch}}
         assert (await client.post('/exercises/replacements/preview',json=invalid)).status_code==422
+
+    open_body={**body,'accepted_structure':{**structure,'range':{'minimum':6,'maximum':None,'increment':1}}}
+    opened=await client.post('/exercises/replacements/preview',json=open_body)
+    assert opened.status_code==200,opened.text
+    assert opened.json()['assignment']['range']==open_body['accepted_structure']['range']
