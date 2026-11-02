@@ -162,7 +162,7 @@ async def _collect(db,owner_id,request):
     linked_uuid=request.get('readiness_checkin_uuid')
     linked=list((await db.scalars(select(UserObservation).where(UserObservation.app_user_id==owner_id,UserObservation.client_uuid==linked_uuid))).all()) if linked_uuid and checkin_enabled(settings) else []
     readiness=await verdict_for_checkin(db,owner_id,linked_uuid,settings)
-    if workout and checkin_enabled(settings) and readiness is None: completeness.append('readiness_incomplete')
+    if checkin_enabled(settings) and readiness is None: completeness.append('readiness_incomplete')
     evidence=await load_replacement_fatigue_evidence(db,owner_id,now=now,active_workout_uuid=getattr(workout,'client_uuid',None),active_snapshot=snapshot) if workout else None
     fatigued=[]
     if evidence:
