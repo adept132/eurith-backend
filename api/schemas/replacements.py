@@ -100,10 +100,10 @@ class ReplacementOperation(TypedDict):
     source_session_exercise_uuid: str
     target_exercise_id: int
     assignment_revision: int
-    expected_workout_version: int
+    expected_workout_version: int | None
     context_fingerprint: str
     source_plan_exercise_id: NotRequired[int | None]
-    original_target_sets: int
+    original_target_sets: int | None
     inherited_scheme: NotRequired[str | None]
 
 class ReplacementResult(TypedDict):
