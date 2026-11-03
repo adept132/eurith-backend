@@ -17,6 +17,7 @@ from api.services.carry_over import (
     CarryOverIdempotencyConflict,
     CarryOverRetryableConflict,
     CarryOverSourceNotFound,
+    CarryOverUnsupportedSource,
     InvalidUnfinishedSets,
     StaleCarryOverPreview,
     apply_carry_over_preview,
@@ -57,6 +58,8 @@ async def preview_workout_carry_over(
         )
     except CarryOverSourceNotFound as exc:
         raise _workflow_error("source_not_found", status.HTTP_404_NOT_FOUND) from exc
+    except CarryOverUnsupportedSource as exc:
+        raise _workflow_error("carry_over_requires_schedule", status.HTTP_422_UNPROCESSABLE_CONTENT) from exc
     except InvalidUnfinishedSets as exc:
         raise _workflow_error(
             "invalid_unfinished_sets", status.HTTP_422_UNPROCESSABLE_ENTITY

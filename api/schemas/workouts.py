@@ -232,6 +232,8 @@ class WorkoutSessionDetailResponse(BaseModel):
     gym_snapshot: dict | None = None
     # P1-13 provenance. Routine starts remain source='free'.
     routine_id: int | None = None
+    calendar_day_id: int | None = None
+    training_block_id: int | None = None
     app_user_periodization_id: int | None = None
     periodization_week: int | None = None
     items: list[dict] = []

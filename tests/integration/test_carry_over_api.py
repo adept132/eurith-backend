@@ -213,6 +213,22 @@ async def test_preview_is_deterministic_idempotent_and_has_no_calendar_side_effe
     ) == 1
 
 
+async def test_unscheduled_saved_workout_exposes_unavailable_context_and_returns_an_actionable_error(client, db, test_user):
+    session, source_exercise, _, _ = await _seed_carry_over(db, test_user.id)
+    session.calendar_day_id = None
+    session.training_block_id = None
+    await db.commit()
+    detail = await client.get(f'/workouts/{session.id}')
+    assert detail.status_code == 200, detail.text
+    assert detail.json()['calendar_day_id'] is None
+    assert detail.json()['training_block_id'] is None
+    result = await client.post(f'/workouts/{session.id}/carry-over/preview', json=_preview_payload(source_exercise.id))
+    assert result.status_code == 422, result.text
+    assert result.json()['detail']['error'] == 'carry_over_requires_schedule'
+    saved = await db.get(WorkoutSession, session.id)
+    assert saved.status == 'finished'
+
+
 async def test_concurrent_identical_preview_retries_share_one_draft(
     client, db, test_user
 ):

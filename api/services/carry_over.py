@@ -500,7 +500,7 @@ async def preview_carry_over(
     if source_session.status != "finished":
         raise ValueError("carry-over requires a finished workout")
     if source_session.calendar_day_id is None or source_session.training_block_id is None:
-        raise ValueError("carry-over requires a scheduled workout in a training block")
+        raise CarryOverUnsupportedSource("carry-over requires a scheduled workout in a training block")
 
     source_day = await db.get(UserCalendarDay, source_session.calendar_day_id)
     block = await db.get(TrainingBlock, source_session.training_block_id)
@@ -757,6 +757,10 @@ async def preview_carry_over(
 
 
 class CarryOverWorkflowError(Exception):
+    pass
+
+
+class CarryOverUnsupportedSource(CarryOverWorkflowError):
     pass
 
 
