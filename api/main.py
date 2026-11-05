@@ -43,6 +43,7 @@ from api.routers.releases import router as releases_router
 from api.routers.warmups import router as warmups_router
 from api.routers.bands import router as bands_router
 from api.routers.carry_over import router as carry_over_router
+from api.routers.updates import router as updates_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -145,6 +146,7 @@ app.include_router(notifications_router)
 app.include_router(reports_router)
 app.include_router(gym_profiles_router)
 app.include_router(releases_router)
+app.include_router(updates_router)
 app.include_router(warmups_router)
 app.include_router(bands_router)
 app.include_router(carry_over_router)
