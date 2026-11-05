@@ -92,6 +92,18 @@ class GenerateConfig(BaseModel):
     day_effort: Literal["deload", "easy", "medium", "hard", "prefailure", "failure"] = "medium"
 
 
+class PlanDurationConfig(BaseModel):
+    timer_mode: Literal["smart", "fixed"] = "smart"
+    fixed_rest_seconds: int = Field(default=120, ge=10, le=600)
+    rest_timer_policy: RestTimerPolicy | None = None
+    day_effort: Literal["deload", "easy", "medium", "hard", "prefailure", "failure"] = "medium"
+
+
+class PlanDurationRequest(BaseModel):
+    exercises: list[PlanExerciseCreate] = Field(max_length=100)
+    config: PlanDurationConfig = Field(default_factory=PlanDurationConfig)
+
+
 class GeneratePlanRequest(BaseModel):
     gym_profile_id: Optional[UUID] = None
     blueprint_id: Optional[UUID] = None

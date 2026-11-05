@@ -40,7 +40,7 @@ from api.schemas.plan import (
     ConfirmPlanRequest, ConfirmPlanResponse, GenerationInputSummary,
     GenerationComparison, GeneratePlanPreviewRequest, GeneratePlanPreviewResponse,
     GeneratorPresetCreate, GeneratorPresetUpdate, GeneratorPresetOut,
-    GenerationIssue, GenerationIssueAction, PlanAssignmentRequest,
+    GenerationIssue, GenerationIssueAction, PlanAssignmentRequest, PlanDurationRequest,
 )
 from api.schemas.commands import (ApplyCommandsRequest, ApplyCommandsResponse, CommandOut, ClarifyOut,
                                   GeneratorRuleCreate, GeneratorRuleOut, GeneratorRuleUpdate)
@@ -500,6 +500,40 @@ async def _generation_comparison(db, current_user, blueprint, days, target_date,
     )
 
 
+@router.post("/estimate-duration")
+async def estimate_manual_plan_duration(
+    request: PlanDurationRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(get_current_app_user),
+):
+    """Read-only estimate: no active program required, no trimming of manual sets."""
+    if sum(row.target_sets for row in request.exercises) > 10000:
+        raise HTTPException(422, "Слишком много подходов для расчёта")
+    ids = {row.exercise_id for row in request.exercises}
+    pool = (await db.execute(select(Exercise).where(
+        Exercise.id.in_(ids),
+        (Exercise.source == "default") | (Exercise.app_user_id == current_user.id),
+    ))).scalars().all() if ids else []
+    pool_by_id = {row.id: row for row in pool}
+    if ids - pool_by_id.keys():
+        raise HTTPException(400, "Одно из упражнений больше недоступно в справочнике")
+    selected = [SelectedExercise(
+        exercise_id=row.exercise_id, name=pool_by_id[row.exercise_id].name,
+        sets=row.target_sets, order_index=row.order_index,
+        superset_group_id=str(row.superset_group_id) if row.superset_group_id else None,
+        fatigue_tier=pool_by_id[row.exercise_id].fatigue_tier,
+        primary_muscle=pool_by_id[row.exercise_id].primary_muscle,
+        secondary_muscle=pool_by_id[row.exercise_id].secondary_muscle,
+        tracking_prescription=row.tracking_prescription, override_reps=row.override_reps,
+    ) for row in sorted(request.exercises, key=lambda item: item.order_index)]
+    config = request.config
+    seconds = estimate_duration_seconds(selected, pool_by_id, DurationConfig(
+        timer_mode=config.timer_mode, fixed_rest_seconds=config.fixed_rest_seconds,
+        day_effort=config.day_effort, rest_timer_policy=config.rest_timer_policy,
+    ))
+    return {"estimated_duration_seconds": seconds, "approximate": True}
+
+
 @router.post("/generate", response_model=GeneratePlanResponse)
 async def generate_plan(request: GeneratePlanRequest,
                         db: AsyncSession = Depends(get_db),
@@ -717,6 +751,7 @@ async def preview_generated_plan(
             primary_muscle=exercise.primary_muscle,
             secondary_muscle=exercise.secondary_muscle,
             tracking_prescription=exercise.tracking_prescription,
+            override_reps=exercise.override_reps,
         ) for exercise in day.exercises]
         if any(exercise.exercise_id not in pool_by_id for exercise in selected):
             raise HTTPException(400, "Одно из упражнений больше недоступно в справочнике")

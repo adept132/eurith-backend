@@ -138,6 +138,7 @@ class SelectedExercise:
     primary_muscle: str            # Russian
     secondary_muscle: Optional[str]  # Russian, first secondary
     tracking_prescription: Optional[dict] = field(default=None, compare=False)
+    override_reps: Optional[str] = field(default=None, compare=False)
 
 
 MIN_SETS = 2

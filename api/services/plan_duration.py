@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass
 from typing import Iterable, Literal
 
@@ -128,6 +129,7 @@ def _copy_with_sets(exercise: SelectedExercise, sets: int, group_id=None) -> Sel
         fatigue_tier=exercise.fatigue_tier, primary_muscle=exercise.primary_muscle,
         secondary_muscle=exercise.secondary_muscle,
         tracking_prescription=exercise.tracking_prescription,
+        override_reps=exercise.override_reps,
     )
 
 
@@ -232,6 +234,11 @@ def tracking_set_execution_seconds(profile, target=None):
 def _row_execution(row, exercise, config, ordinal=1):
     profile = getattr(exercise, 'tracking_profile', None) or {}
     if profile.get('metric') not in ('seconds','steps'):
+        override = getattr(row, 'override_reps', None)
+        if override and re.fullmatch(r'[1-9]\d?(?:-[1-9]\d?|\+)?', override):
+            bounds = override.rstrip('+').split('-')
+            if int(bounds[-1]) >= int(bounds[0]):
+                return math.ceil(10 + int(bounds[-1]) * REP_SECONDS.get(row.fatigue_tier, 3.5))
         return set_execution_seconds(row.fatigue_tier, config.day_effort)
     prescription = getattr(row, 'tracking_prescription', None) or getattr(exercise, 'tracking_prescription', None) or {}
     targets = prescription.get('retained_targets', {})
