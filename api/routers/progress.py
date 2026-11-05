@@ -374,7 +374,7 @@ async def get_readiness(
     не отдаётся вовсе — без истории это шум.
     """
     from dataclasses import asdict
-    report = await compute_readiness(db, current_user.id)
+    report = await compute_readiness(db, current_user.id, recovery_view=True)
 
     def band(r) -> ReadinessBand:
         return ReadinessBand(
@@ -385,6 +385,7 @@ async def get_readiness(
         )
 
     response = ReadinessResponse(
+        recovery=asdict(report.recovery) if report.recovery is not None else None,
         tracking=asdict(report.tracking) if report.tracking is not None else None,
         model_version=report.model_version,
         computed_at=report.computed_at,

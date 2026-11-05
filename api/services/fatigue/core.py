@@ -222,7 +222,8 @@ def _recovery_hours(
 
 
 def readiness_z(
-    series: list[float], p: FatigueParams, tau_hours: float | None = None
+    series: list[float], p: FatigueParams, tau_hours: float | None = None,
+    *, current_value: float | None = None,
 ) -> Readiness:
     """z-оценка последнего значения F_c к собственной истории.
 
@@ -245,9 +246,12 @@ def readiness_z(
     floor = abs(_median(series)) * p.sigma_floor_ratio
     denominator = max(std, floor)
     if denominator <= 0:
+        if current_value is not None and current_value != mean:
+            return Readiness(z=None, band=BAND_UNKNOWN, recovery_hours=None)
         return Readiness(z=0.0, band=BAND_NEUTRAL, recovery_hours=0.0)
 
-    z = (series[-1] - mean) / denominator
+    value = series[-1] if current_value is None else current_value
+    z = (value - mean) / denominator
 
     if z >= p.band_threshold_z:
         band = BAND_FATIGUED
@@ -256,7 +260,7 @@ def readiness_z(
     else:
         band = BAND_NEUTRAL
 
-    recovery_hours = _recovery_hours(series[-1], mean, denominator, z, tau_hours, p)
+    recovery_hours = _recovery_hours(value, mean, denominator, z, tau_hours, p)
 
     return Readiness(z=z, band=band, recovery_hours=recovery_hours)
 

@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.services.autoprogression import effort_to_rir
 from api.services.fatigue import core
 from api.services.fatigue.params import DEFAULT_PARAMS, MODEL_VERSION, TRACKING_MODEL_VERSION, FatigueParams
+from api.services.fatigue.recovery import RecoveryHistory, RecoveryObservation, legacy_observation, estimate_recovery
 from api.services.models import (
     Exercise,
     WorkoutSession,
@@ -50,6 +51,7 @@ class ReadinessReport:
     imported_pct: float
     tracking: object | None = None
     can_postpone_deload: bool = True
+    recovery: RecoveryHistory | None = None
 
 
 @dataclass
@@ -525,6 +527,7 @@ class TrackingFatigueEvents:
     model_version: str
     events: list[TrackingFatigueEvent] = field(default_factory=list)
     legacy_count: int = 0
+    recovery_history: list[RecoveryObservation] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -576,13 +579,23 @@ async def load_tracking_events(db, owner_id: int, *, now: datetime,
     for row in (await db.execute(stmt)).all():
         if row.owner_id != owner_id or row.started_at > now or not is_working_row(row):
             continue
+        muscles = {k:v.effective for k,v in contribution(row.main_muscle_group,
+            row.secondary_muscle_groups,1).items()}
         if row.performance_snapshot is None:
+            result.recovery_history.append(legacy_observation(row.started_at,row.reps,
+                row.effort_level,int(row.fatigue_tier or 2),muscles,DEFAULT_PARAMS))
             if row.started_at >= now - timedelta(days=DEFAULT_PARAMS.window_days):
                 result.legacy_count += 1
             continue
         snapshot = TrackingSetSnapshot.model_validate(row.performance_snapshot)
         saved = WorkoutAnalyticsSnapshot.model_validate(row.analytics_snapshot) if row.analytics_snapshot else None
         mass = saved.body_mass if saved else None
+        recovery_impulse = tracking_impulse(snapshot,mass,int(row.fatigue_tier or 2),muscles,
+            load_context=row.analytics_load_snapshot)
+        result.recovery_history.append(RecoveryObservation(row.started_at,
+            recovery_impulse.systemic_au,recovery_impulse.muscle_au,tuple(muscles),'canonical',
+            tuple(recovery_impulse.quality.reason_codes)+
+            (('default_effort',) if snapshot.result.effort_source!='user' else ())))
         # Saved capture was validated against local workout date by P1-08.
         context = ReferenceContext(row.exercise_source, row.exercise_id,
                                    snapshot.equipment_context.physical_key, model_version)
@@ -692,7 +705,8 @@ def summarize_tracking_events(loaded: TrackingFatigueEvents, *, now: datetime) -
         FatigueComparability(channels,{'current':status,'baseline':'not_checked'},tuple(reasons),not reasons),identity)
 
 async def compute_readiness(db, app_user_id: int, now: datetime | None = None,
-                            p: FatigueParams = DEFAULT_PARAMS) -> ReadinessReport:
+                            p: FatigueParams = DEFAULT_PARAMS, *,
+                            recovery_view: bool = False) -> ReadinessReport:
     now = now or datetime.now(timezone.utc)
     mode = fatigue_mode()
     legacy = await _compute_legacy_readiness(db, app_user_id, now, p)
@@ -709,22 +723,36 @@ async def compute_readiness(db, app_user_id: int, now: datetime | None = None,
         return replace(legacy,tracking=summary if mode=='shadow' else None,
                        can_postpone_deload=not loaded.events)
     # A supplies active guidance. B and C never enter this scalar or triggers.
-    events = [e for e in loaded.events if e.impulse.systemic_au is not None]
-    days = min(p.window_days,(now.date()-min(e.at.date() for e in events)).days+1) if events else 0
-    sys_events = [(e.at,e.impulse.systemic_au) for e in events]
-    systemic = core.readiness_z(_daily_series(sys_events,36.,now,days),p,tau_hours=36.)
-    if summary.comparability.channels['A'] != 'complete' or loaded.legacy_count:
-        systemic = replace(systemic,z=None,band='unknown',recovery_hours=None)
-    muscular = {}
-    for muscle,value in summary.muscles.items():
-        own = [(e.at,e.impulse.muscle_au[muscle]) for e in events if muscle in e.impulse.muscle_au]
-        own_days = min(p.window_days,(now.date()-min(at.date() for at,_ in own)).days+1) if own else 0
-        ready = core.readiness_z(_daily_series(own,48.,now,own_days),p,tau_hours=48.)
-        if value is None or loaded.legacy_count: ready=replace(ready,z=None,band='unknown',recovery_hours=None)
-        muscular[muscle]=ready
+    if not recovery_view:
+        # Automation retains its canonical-only observation/coverage contract.
+        events = [e for e in loaded.events if e.impulse.systemic_au is not None]
+        days = min(p.window_days,(now.date()-min(e.at.date() for e in events)).days+1) if events else 0
+        sys_events = [(e.at,e.impulse.systemic_au) for e in events]
+        systemic = core.readiness_z(_daily_series(sys_events,36.,now,days),p,tau_hours=36.)
+        if summary.comparability.channels['A'] != 'complete' or loaded.legacy_count:
+            systemic = replace(systemic,z=None,band='unknown',recovery_hours=None)
+        muscular = {}
+        for muscle,value in summary.muscles.items():
+            own = [(e.at,e.impulse.muscle_au[muscle]) for e in events if muscle in e.impulse.muscle_au]
+            own_days = min(p.window_days,(now.date()-min(at.date() for at,_ in own)).days+1) if own else 0
+            ready = core.readiness_z(_daily_series(own,48.,now,own_days),p,tau_hours=48.)
+            if value is None or loaded.legacy_count: ready=replace(ready,z=None,band='unknown',recovery_hours=None)
+            muscular[muscle]=ready
+        return replace(legacy,model_version=TRACKING_MODEL_VERSION,systemic=systemic,
+            muscular=muscular,mechanical=replace(legacy.mechanical,z=None,band='unknown',recovery_hours=None),
+            progression=core.ewma_progression(_daily_bins(sys_events,now,p.window_days),p),tracking=summary,
+            confidence=CONFIDENCE_NORMAL if systemic.z is not None else CONFIDENCE_COLD_START,
+            can_postpone_deload=summary.comparability.can_postpone_deload)
+    observations = loaded.recovery_history or [RecoveryObservation(e.at,e.impulse.systemic_au,
+        e.impulse.muscle_au,e.muscles,'canonical',e.impulse.quality.reason_codes) for e in loaded.events]
+    recovery,systemic,muscular = estimate_recovery(observations,now,p)
+    sys_events = [(o.at,o.systemic_au) for o in observations
+        if o.systemic_au is not None and now-timedelta(days=p.window_days)<=o.at<=now]
     mechanical = replace(legacy.mechanical,z=None,band='unknown',recovery_hours=None)
     progression = core.ewma_progression(_daily_bins(sys_events,now,p.window_days),p)
     return replace(legacy,model_version=TRACKING_MODEL_VERSION,systemic=systemic,
         muscular=muscular,mechanical=mechanical,progression=progression,tracking=summary,
-        confidence=CONFIDENCE_NORMAL if systemic.z is not None else CONFIDENCE_COLD_START,
+        recovery=recovery,
+        confidence=(CONFIDENCE_COLD_START if systemic.z is None else
+            CONFIDENCE_LOW if recovery.reasons or recovery.state!='ready' else CONFIDENCE_NORMAL),
         can_postpone_deload=summary.comparability.can_postpone_deload)

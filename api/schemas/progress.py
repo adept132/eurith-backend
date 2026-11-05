@@ -86,6 +86,7 @@ class DataQualityResponse(BaseModel):
 
 
 class ReadinessResponse(BaseModel):
+    recovery: 'RecoveryHistoryResponse | None' = None
     tracking: TrackingFatigueSummaryOut | None = None
     model_version: str
     computed_at: datetime
@@ -95,6 +96,22 @@ class ReadinessResponse(BaseModel):
     mechanical: ReadinessBand
     progression: ProgressionResponse
     data_quality: DataQualityResponse
+
+
+class RecoveryHistoryResponse(BaseModel):
+    state: Literal['no_history', 'building_history', 'ready', 'returning', 'inactive', 'limited_data']
+    source: Literal['none', 'legacy', 'canonical', 'mixed']
+    history_days: int
+    remaining_days: int
+    gap_days: int | None
+    last_workout_at: datetime | None
+    resumed_at: datetime | None
+    recent_sets: int
+    legacy_sets: int
+    reasons: list[str]
+
+
+ReadinessResponse.model_rebuild()
 
 
 class DisciplineDay(BaseModel):
