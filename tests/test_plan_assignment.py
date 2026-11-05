@@ -2,7 +2,7 @@ from datetime import date, timedelta
 from types import SimpleNamespace as S
 import pytest
 from api.schemas.plan import PlanAssignmentRequest
-from api.services.plan_assignment import select_assignment_days
+from api.services.plan_assignment import select_assignment_days, describe_assignment
 
 TODAY=date(2026,11,5)
 def day(offset,**kw):
@@ -34,3 +34,11 @@ def test_exact_type_filters_effort_and_missing_reference_position_is_rejected():
 def test_unavailable_reference_cannot_be_assigned(changes):
     reference=day(0,**changes)
     with pytest.raises(ValueError):select_assignment_days([reference],reference,PlanAssignmentRequest(scope='date',target_date=reference.target_date),TODAY)
+
+def test_preview_discloses_the_actual_affected_range_beyond_the_date_picker_window():
+    rows=[day(0),day(2,is_rest_day=True),day(120),day(180,block_id=2)]
+    result=describe_assignment(rows,rows[0],PlanAssignmentRequest(scope='all_similar_days',target_date=TODAY),TODAY)
+    assert result['calendar_day_ids']==[10,130]
+    assert result['assigned_count']==2
+    assert result['last_date']==(TODAY+timedelta(days=120)).isoformat()
+    assert result['schedule_end']==(TODAY+timedelta(days=120)).isoformat()

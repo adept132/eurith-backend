@@ -1411,6 +1411,8 @@ async def assign_plan_to_calendar(plan_id: int, payload: PlanAssignmentRequest,
     try:targets=select_assignment_days(rows,reference,payload,today)
     except ValueError as error:raise HTTPException(409,str(error)) from error
     if not targets:raise HTTPException(409,'No eligible days in the current schedule')
+    if payload.expected_calendar_day_ids is not None and sorted(payload.expected_calendar_day_ids)!=sorted(day.id for day in targets):
+        raise HTTPException(409,'Schedule changed since preview; review the assignment again')
     # A session can exist while the calendar row is still marked planned.
     target_dates={day.target_date for day in targets}
     active=(await db.execute(select(WorkoutSession).where(
@@ -1425,7 +1427,7 @@ async def assign_plan_to_calendar(plan_id: int, payload: PlanAssignmentRequest,
     response={'status':'assigned','assigned_count':len(targets),
         'first_date':min(day.target_date for day in targets).isoformat(),
         'last_date':max(day.target_date for day in targets).isoformat(),
-        'schedule_end':max(day.target_date for day in rows).isoformat()}
+        'schedule_end':max(day.target_date for day in rows if day.block_id==reference.block_id).isoformat()}
     await db.commit()
     return response
 

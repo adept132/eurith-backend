@@ -27,3 +27,12 @@ def select_assignment_days(days, reference, request: PlanAssignmentRequest, toda
                 match=match and day.micro_tag==reference.micro_tag
         if match:result.append(day)
     return result
+
+def describe_assignment(days,reference,request:PlanAssignmentRequest,today:date):
+    targets=select_assignment_days(days,reference,request,today)
+    if not targets:raise ValueError('No eligible days in the current schedule')
+    return dict(scope=request.scope,target_date=request.target_date.isoformat(),
+        calendar_day_ids=[day.id for day in targets],assigned_count=len(targets),
+        first_date=min(day.target_date for day in targets).isoformat(),
+        last_date=max(day.target_date for day in targets).isoformat(),
+        schedule_end=max(day.target_date for day in days if day.block_id==reference.block_id).isoformat())

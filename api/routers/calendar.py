@@ -1,16 +1,39 @@
 from api.services.scheduling_engine import active_calendar_clause
 from datetime import date
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
+from typing import Literal
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from api.services.app_user_service import get_current_app_user
-from api.services.models import UserCalendarDay, WorkoutPlan
+from api.services.models import UserCalendarDay, WorkoutPlan,AppUserProfile
 from api.services.scheduling_engine import SchedulingEngine
 from app.database import get_session
 
 router = APIRouter(prefix="/calendar", tags=["Calendar Workspace"])
+
+@router.get('/assignment-preview')
+async def preview_plan_assignment(target_date:date,
+        scope:Literal['date','same_slot','all_similar_days','all_similar_type_days'],
+        day_tag:str=Query(min_length=1,max_length=50),
+        session:AsyncSession=Depends(get_session),current_user=Depends(get_current_app_user)):
+    """Disclose actual bulk scope before a manual draft has been saved."""
+    from datetime import datetime,timezone
+    from zoneinfo import ZoneInfo,ZoneInfoNotFoundError
+    from api.schemas.plan import PlanAssignmentRequest
+    from api.services.plan_assignment import describe_assignment
+    profile=(await session.execute(select(AppUserProfile).where(AppUserProfile.app_user_id==current_user.id))).scalar_one_or_none()
+    try:tz=ZoneInfo(getattr(profile,'timezone',None) or 'UTC')
+    except (ZoneInfoNotFoundError,ValueError):tz=timezone.utc
+    today=datetime.now(tz).date()
+    rows=list((await session.execute(select(UserCalendarDay).where(
+        UserCalendarDay.app_user_id==current_user.id,active_calendar_clause(),
+        UserCalendarDay.target_date>=today).order_by(UserCalendarDay.target_date))).scalars().all())
+    reference=next((day for day in rows if day.target_date==target_date),None)
+    if reference is None or reference.day_tag!=day_tag:raise HTTPException(409,'Selected date is unavailable for this training day')
+    try:return describe_assignment(rows,reference,PlanAssignmentRequest(scope=scope,target_date=target_date),today)
+    except ValueError as error:raise HTTPException(409,str(error)) from error
 
 
 @router.get("/day/{local_date}")

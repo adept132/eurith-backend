@@ -51,3 +51,11 @@ async def test_unowned_plan_returns_404_before_any_assignment():
         await endpoint()(42,PlanAssignmentRequest(scope='date',target_date=row.target_date),db,S(id=5))
     assert error.value.status_code==404
     assert not db.committed and row.plan_id==1
+
+@pytest.mark.asyncio
+async def test_assignment_rejects_a_scope_that_changed_since_the_user_previewed_it():
+    row=reference();db=Database(row)
+    request=PlanAssignmentRequest(scope='date',target_date=row.target_date,expected_calendar_day_ids=[999])
+    with pytest.raises(HTTPException) as error:await endpoint()(42,request,db,S(id=5))
+    assert error.value.status_code==409
+    assert not db.committed and row.plan_id==1

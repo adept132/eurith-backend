@@ -66,6 +66,7 @@ class PlanApplyRequest(BaseModel):
 class PlanAssignmentRequest(BaseModel):
     scope: Literal['date', 'same_slot', 'all_similar_days', 'all_similar_type_days']
     target_date: date
+    expected_calendar_day_ids: list[int] | None = Field(default=None,max_length=10000)
 
 class UpdatePlanContextPayload(BaseModel):
     plan_id: Optional[int] = None
