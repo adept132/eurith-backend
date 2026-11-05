@@ -35,8 +35,11 @@ def exercise(sets=3):
 @pytest.mark.parametrize('sets, expected', [(3, 546), (20, 3470)])
 async def test_manual_duration_uses_catalog_tier_and_actual_reps_without_trimming(sets, expected):
     endpoint, Request = endpoint_and_request()
-    db = Database([S(id=1, name='Press', fatigue_tier=2, primary_muscle='chest',
-                     secondary_muscle=None, equipment_needed=['dumbbell'], tracking_profile={'metric': 'reps'})])
+    # Use the real catalog model: draft-facing primary_muscle/secondary_muscle
+    # are not attributes of an Exercise row.
+    from api.services.models import Exercise
+    db = Database([Exercise(id=1, name='Press', fatigue_tier=2, main_muscle_group='Грудь',
+                            secondary_muscle_groups=['Трицепс'], equipment_needed=['dumbbell'], tracking_profile={'metric': 'reps'})])
     result = await endpoint(Request(exercises=[exercise(sets)], config={'timer_mode': 'fixed', 'fixed_rest_seconds': 120}), db, S(id=5))
     assert result['estimated_duration_seconds'] == expected
     assert result['approximate'] is True

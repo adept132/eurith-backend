@@ -522,8 +522,8 @@ async def estimate_manual_plan_duration(
         sets=row.target_sets, order_index=row.order_index,
         superset_group_id=str(row.superset_group_id) if row.superset_group_id else None,
         fatigue_tier=pool_by_id[row.exercise_id].fatigue_tier,
-        primary_muscle=pool_by_id[row.exercise_id].primary_muscle,
-        secondary_muscle=pool_by_id[row.exercise_id].secondary_muscle,
+        primary_muscle=pool_by_id[row.exercise_id].main_muscle_group,
+        secondary_muscle=", ".join(pool_by_id[row.exercise_id].secondary_muscle_groups or []) or None,
         tracking_prescription=row.tracking_prescription, override_reps=row.override_reps,
     ) for row in sorted(request.exercises, key=lambda item: item.order_index)]
     config = request.config
