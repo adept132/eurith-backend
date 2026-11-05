@@ -40,7 +40,7 @@ from api.schemas.plan import (
     ConfirmPlanRequest, ConfirmPlanResponse, GenerationInputSummary,
     GenerationComparison, GeneratePlanPreviewRequest, GeneratePlanPreviewResponse,
     GeneratorPresetCreate, GeneratorPresetUpdate, GeneratorPresetOut,
-    GenerationIssue, GenerationIssueAction,
+    GenerationIssue, GenerationIssueAction, PlanAssignmentRequest,
 )
 from api.schemas.commands import (ApplyCommandsRequest, ApplyCommandsResponse, CommandOut, ClarifyOut,
                                   GeneratorRuleCreate, GeneratorRuleOut, GeneratorRuleUpdate)
@@ -1381,6 +1381,53 @@ async def apply_commands(request: ApplyCommandsRequest, db: AsyncSession = Depen
         final_draft=final_draft,
         parsed_commands=[CommandOut(**c.to_dict()) for c in (log if not clarify else [])],
         reply=reply, clarify=clarify)
+
+
+@router.post("/{plan_id}/assign")
+async def assign_plan_to_calendar(plan_id: int, payload: PlanAssignmentRequest,
+        db: AsyncSession = Depends(get_db), current_user=Depends(get_current_app_user)):
+    """Assign an owned template to the current schedule; unlike /apply, no session."""
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+    from datetime import datetime, timezone
+    from api.services.plan_assignment import select_assignment_days
+    from api.services.scheduling_engine import active_calendar_clause
+    await db.execute(select(AppUser.id).where(AppUser.id==current_user.id).with_for_update())
+    plan=(await db.execute(select(WorkoutPlan).where(WorkoutPlan.id==plan_id,
+        WorkoutPlan.app_user_id==current_user.id,WorkoutPlan.is_archived.is_(False)).with_for_update())).scalar_one_or_none()
+    if plan is None:raise HTTPException(404,'Plan not found')
+    from api.services.plan_replacement import reject_superseded_plan
+    await reject_superseded_plan(db,current_user.id,plan)
+    profile=(await db.execute(select(AppUserProfile).where(AppUserProfile.app_user_id==current_user.id))).scalar_one_or_none()
+    try:tz=ZoneInfo(getattr(profile,'timezone',None) or 'UTC')
+    except (ZoneInfoNotFoundError,ValueError):tz=timezone.utc
+    today=datetime.now(tz).date()
+    if payload.target_date<today:raise HTTPException(422,'Cannot assign a plan to history')
+    rows=list((await db.execute(select(UserCalendarDay).where(
+        UserCalendarDay.app_user_id==current_user.id,active_calendar_clause(),
+        UserCalendarDay.target_date>=today).order_by(UserCalendarDay.target_date).with_for_update())).scalars().all())
+    reference=next((day for day in rows if day.target_date==payload.target_date),None)
+    if reference is None:raise HTTPException(409,'Selected date is outside the current schedule')
+    if reference.day_tag!=plan.day_tag:raise HTTPException(409,'Plan and calendar training day types differ')
+    try:targets=select_assignment_days(rows,reference,payload,today)
+    except ValueError as error:raise HTTPException(409,str(error)) from error
+    if not targets:raise HTTPException(409,'No eligible days in the current schedule')
+    # A session can exist while the calendar row is still marked planned.
+    target_dates={day.target_date for day in targets}
+    active=(await db.execute(select(WorkoutSession).where(
+        WorkoutSession.app_user_id==current_user.id,WorkoutSession.status=='active'))).scalars().first()
+    if active and (getattr(active,'calendar_day_id',None) in {day.id for day in targets}
+            or (getattr(active,'calendar_day_id',None) is None and active.started_at
+                and active.started_at.astimezone(tz).date() in target_dates)):
+        raise HTTPException(409,'A selected day already has an active workout')
+    for day in targets:
+        day.plan_id=plan.id
+        day.volume_adjustments=None
+    response={'status':'assigned','assigned_count':len(targets),
+        'first_date':min(day.target_date for day in targets).isoformat(),
+        'last_date':max(day.target_date for day in targets).isoformat(),
+        'schedule_end':max(day.target_date for day in rows).isoformat()}
+    await db.commit()
+    return response
 
 
 @router.post("/{plan_id}/apply")

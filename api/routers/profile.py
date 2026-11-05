@@ -13,6 +13,7 @@ from api.services.progression.resolve import KNOWN_SCHEMES
 from api.services.volume_calculator import calculate_volume_budget
 from api.services.warmup_preferences import warmup_defaults, merge_warmup_defaults
 from api.services.rest_timer_policy import rest_timer_policy, merge_rest_timer_policy
+from api.services.training_settings_validation import validate_frequency_patch,validate_custom_budget,needs_budget_recalculation
 
 router = APIRouter(tags=["profile"])
 
@@ -105,8 +106,7 @@ async def get_my_profile(
         "username": profile.username or current_user.display_name,
         "experience_level": profile.experience_level,
         "training_frequency": profile.training_frequency,
-        # Если добавлял microcycle_length в БД, раскомментируй строку ниже:
-        # "microcycle_length": profile.microcycle_length,
+        "microcycle_length": profile.microcycle_length,
         "gender": profile.gender,
         "current_streak": profile.current_streak,
         "total_workouts": profile.total_workouts,
@@ -329,6 +329,11 @@ async def update_profile_onboarding(
         profile = AppUserProfile(app_user_id=current_user.id)
         db.add(profile)
 
+    recalculate_budget=needs_budget_recalculation(profile,payload)
+    try:frequency,cycle_length=validate_frequency_patch(profile,payload)
+    except ValueError as error:raise HTTPException(422,str(error)) from error
+    profile.training_frequency=frequency
+    profile.microcycle_length=cycle_length
     # 2. Обновляем биометрию (Виджет 1), если поля пришли в запросе
     if payload.gender is not None:
         profile.gender = payload.gender
@@ -336,10 +341,6 @@ async def update_profile_onboarding(
         profile.experience_level = payload.experience_level
     if payload.training_frequency is not None:
         profile.training_frequency = payload.training_frequency
-
-    # Если ты добавил microcycle_length в БД, раскомментируй:
-    # if hasattr(payload, 'microcycle_length') and payload.microcycle_length:
-    #     profile.microcycle_length = payload.microcycle_length
 
     # 2b. Антропометрия (вес/рост) — журналируем новой записью (append-only).
     # Переносим недостающее измерение из последней записи, чтобы не потерять его
@@ -378,11 +379,12 @@ async def update_profile_onboarding(
     focus_muscles = payload.focus_muscles if payload.focus_muscles is not None else current_focus
 
     # 4. Прогоняем данные через Калькулятор
-    budget_obj = calculate_volume_budget(
-        experience_level=profile.experience_level or "beginner",
-        focus_muscles=focus_muscles,
-        # microcycle_length=getattr(profile, 'microcycle_length', 7)
-    )
+    if not recalculate_budget:
+        try:budget_obj=VolumeBudget.model_validate(profile.volume_budget)
+        except ValidationError:recalculate_budget=True
+    if recalculate_budget:
+        # Budget is weekly; changing a cycle does not scale it a second time.
+        budget_obj=calculate_volume_budget(experience_level=profile.experience_level or 'beginner',focus_muscles=focus_muscles)
 
     # Сохраняем свежую матрицу в JSONB
     profile.volume_budget = budget_obj.model_dump()
@@ -408,8 +410,9 @@ async def update_custom_budget(
     if not profile:
         raise HTTPException(status_code=404, detail="Профиль не найден")
 
-    # Просто перезаписываем JSONB тем, что накрутил пользователь
-    profile.volume_budget = payload.model_dump()
+    try:validated=validate_custom_budget(profile,payload)
+    except ValueError as error:raise HTTPException(422,str(error)) from error
+    profile.volume_budget = validated.model_dump()
     await db.commit()
 
     # P0-12: расписание, оборудование и ограничения — входы плана. Их смена

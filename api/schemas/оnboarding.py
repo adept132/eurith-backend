@@ -8,9 +8,9 @@ from api.schemas.rest_timer import RestTimerPolicyPatch
 
 class OnboardingWidgetRequest(BaseModel):
     gender: Optional[str] = None
-    experience_level: Optional[str] = None
-    training_frequency: Optional[int] = None
-    microcycle_length: Optional[int] = None
+    experience_level: Optional[Literal['beginner','intermediate','advanced']] = None
+    training_frequency: Optional[int] = Field(default=None,ge=1,le=14)
+    microcycle_length: Optional[int] = Field(default=None,ge=2,le=14)
     focus_muscles: Optional[list[str]] = None
     weight: Optional[float] = Field(default=None, gt=0, le=500)
     height: Optional[float] = Field(default=None, gt=0, le=300)

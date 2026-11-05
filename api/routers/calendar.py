@@ -94,6 +94,9 @@ async def get_calendar_range(
             "is_rest_day": d.is_rest_day,
             "status": d.status,
             "day_name": d.day_tag if not d.is_rest_day else "Отдых",
+            "micro_tag": d.micro_tag,
+            "microcycle_day_number": d.microcycle_day_number,
+            "user_microcycle_id": d.user_microcycle_id,
             "plan_id": d.plan_id
         })
 

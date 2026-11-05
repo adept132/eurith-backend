@@ -63,6 +63,10 @@ class PlanApplyRequest(BaseModel):
     day_tag: str
     micro_tag: str
 
+class PlanAssignmentRequest(BaseModel):
+    scope: Literal['date', 'same_slot', 'all_similar_days', 'all_similar_type_days']
+    target_date: date
+
 class UpdatePlanContextPayload(BaseModel):
     plan_id: Optional[int] = None
 
