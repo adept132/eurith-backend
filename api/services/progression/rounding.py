@@ -22,6 +22,33 @@ KG_PER_LB = 0.45359237
 _KG_PER_LB_DECIMAL = Decimal("0.45359237")
 
 
+def context_step_kg(ctx) -> float:
+    """Use the selected physical machine step throughout the engine."""
+    if ctx.load_context is not None:
+        context = ctx.load_context
+        if ctx.single_plate:
+            from api.services.single_plate import single_plate_weights
+            weights = (0.0, *single_plate_weights(context.plates or ()))
+            differences = [b - a for a, b in zip(weights, weights[1:]) if b > a]
+            if differences:
+                return min(differences)
+        step = _kg(context.step_value, context.step_unit)
+        if step is not None:
+            return float(step)
+    return step_kg(list(ctx.equipment), ctx.unit, ctx.weight_steps or None)
+
+
+def round_weight(ctx, weight: float, down: bool = False) -> float | None:
+    """One rounding decision, on the authoritative equipment grid."""
+    if ctx.load_context is not None:
+        if ctx.single_plate:
+            from api.services.single_plate import round_single_plate_weight
+            return round_single_plate_weight(weight, ctx.load_context.plates or (), prefer_down=down)
+        return round_for_load_context(weight, ctx.load_context, down)
+    fn = round_down_to_step if down else round_to_step
+    return fn(weight, list(ctx.equipment), ctx.unit, ctx.weight_steps or None)
+
+
 def _kg(value: object, unit: str) -> Decimal | None:
     try:
         number = Decimal(str(value))
@@ -35,6 +62,13 @@ def _kg(value: object, unit: str) -> Decimal | None:
 def round_for_load_context(
     target_kg: float, context: EffectiveLoadContext, round_down: bool
 ) -> float | None:
+    # Numeric(8,2) stores a grid point within half a hundredth of its exact
+    # value. Restore that representation before flooring, without widening
+    # the strict Decimal solver used to enumerate inventory weights.
+    nearest = round_for_load_context_decimal(target_kg, context, False)
+    target = _kg(target_kg, "kg")
+    if nearest is not None and target is not None and abs(nearest - target) <= Decimal("0.00500001"):
+        target_kg = nearest
     result = round_for_load_context_decimal(target_kg, context, round_down)
     return float(result) if result is not None else None
 

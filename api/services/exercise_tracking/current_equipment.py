@@ -19,6 +19,8 @@ def assemble_tracking_defaults(exercise, gym=None, bands=(), previous=None, setu
                  'loading_sides':_get(setup,'loading_sides',1)}
     setup_id = _get(setup,'id')
     old = result.get('equipment', {})
+    if old.get('inventory', {}).get('plate_loading') == 'single':
+        inventory['plate_loading'] = 'single'
     # A calibrated own-machine scale is explicit, never global configured steps.
     if setup_id and str(old.get('context',{}).get('setup_id')) == str(setup_id):
         for key in ('load_values','step_unit'):

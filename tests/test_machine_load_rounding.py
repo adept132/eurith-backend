@@ -62,3 +62,14 @@ def test_invalid_targets_and_missing_base_return_no_target():
         assert round_for_load_context(value, load, True) is None
     assert round_for_load_context(30, replace(load, weight_basis="including_start_weight"), True) is None
     assert round_for_load_context(30, replace(load, plates=({"weight": None, "count": 2, "unit": "kg"},)), True) is None
+
+
+def test_saved_pound_grid_values_do_not_lose_a_phantom_step():
+    load = context(step_value=10)
+    for saved, expected in ((45.36, 45.359237), (22.68, 22.6796185), (13.61, 13.6077711), (31.75, 31.7514659)):
+        assert math.isclose(round_for_load_context(saved, load, True), expected, abs_tol=1e-8)
+    plates = context('plate_loaded', plates=({'weight': 5, 'count': 20, 'unit': 'lb'},))
+    assert math.isclose(round_for_load_context(45.36, plates, True), 45.359237, abs_tol=1e-8)
+    assert math.isclose(round_for_load_context(31.75, plates, True), 31.7514659, abs_tol=1e-8)
+    # An actual requested reduction outside storage precision still floors.
+    assert math.isclose(round_for_load_context(36.27, plates, True), 31.7514659, abs_tol=1e-8)

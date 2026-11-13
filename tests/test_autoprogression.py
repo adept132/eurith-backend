@@ -145,3 +145,23 @@ def test_progression_factor_ignores_broken_override(raw):
 
 def test_progression_factor_unknown_level_uses_fallback():
     assert progression_factor_for("alien", None) == pytest.approx(1.03)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("scheme,reason,expected", [("double", "progressed", 40), ("double", "repeated_miss", 30), ("double", "pain_hold", 30), ("double", "soreness_limit", 30), ("double", "readiness_limit", 30), ("percent_1rm", "progressed", 30)])
+async def test_machine_projection_uses_nearest_for_normal_target(monkeypatch, scheme, reason, expected):
+    from types import SimpleNamespace
+    from api.services import autoprogression
+    from api.services.progression import repository, engine
+    from api.services.progression.types import Prescription, SetPrescription
+    from api.services.load_context import EffectiveLoadContext
+    async def build(*args, **kwargs):
+        return None
+    monkeypatch.setattr(repository, 'build_context', build)
+    prescription = Prescription(scheme, (SetPrescription(1, 38, 8, 12, 2),), reason, '')
+    monkeypatch.setattr(engine, 'plan_exercise', lambda *args, **kwargs: prescription)
+    load = EffectiveLoadContext(None, None, None, 'plate_loaded', 5, 'kg', 2,
+        'plates_only', None, ({'weight': 5, 'count': 20, 'unit': 'kg'},))
+    response = await autoprogression.compute_autoprogression(None,
+        SimpleNamespace(prescription=None, exercise_id=1), 1, None, {}, load_context=load)
+    assert response['target_weight'] == expected

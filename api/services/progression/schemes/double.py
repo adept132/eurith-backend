@@ -19,7 +19,7 @@ from typing import Optional
 
 from api.services import equipment as equip
 from api.services.progression import params
-from api.services.progression.rounding import round_to_step, step_kg
+from api.services.progression.rounding import round_weight, context_step_kg
 from api.services.progression.state import working_sets
 from api.services.progression.types import (
     Prescription,
@@ -118,9 +118,7 @@ def plan(ctx: SchemeContext) -> Prescription:
         # round_to_step ниже (нет истории; хотя бы один подход ниже
         # потолка), обязаны получить вес, гарантированно достижимый на
         # сетке — иначе предписание просит набрать вес, которого нет.
-        weight = round_to_step(
-            weight, list(ctx.equipment), ctx.unit, ctx.weight_steps or None
-        )
+        weight = round_weight(ctx, weight)
 
     if not previous:
         # Истории нет: держим якорь (если он есть) и заходим с низа диапазона.
@@ -176,10 +174,8 @@ def plan(ctx: SchemeContext) -> Prescription:
                 reason_code="no_basis",
                 reason_text=params.REASON_TEXTS["no_basis"],
             )
-        step = step_kg(list(ctx.equipment), ctx.unit, ctx.weight_steps or None)
-        new_weight = round_to_step(
-            anchor + step, list(ctx.equipment), ctx.unit, ctx.weight_steps or None
-        )
+        step = context_step_kg(ctx)
+        new_weight = round_weight(ctx, anchor + step)
         sets = tuple(
             SetPrescription(n, new_weight, ctx.rep_min, ctx.rep_max, ctx.target_rir, "normal")
             for n in range(1, sets_count + 1)

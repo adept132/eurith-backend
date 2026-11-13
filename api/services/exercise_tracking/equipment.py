@@ -16,6 +16,11 @@ def tracking_eligibility(profile, gym, setups=(), available_bands=()):
 
 def available_loads(profile, context) -> tuple[TrackingLoad, ...]:
     modes = _get(profile, 'allowed_modes', ())
+    if _get(context, 'plate_loading') == 'single':
+        from api.services.single_plate import single_plate_weights
+        mode = 'added_weight' if 'added_weight' in modes else 'external_weight' if 'external_weight' in modes else None
+        return tuple(TrackingLoad(mode=mode, weight_kg=w) for w in
+                     single_plate_weights(_get(context, 'plates') or _get(context, 'discs', ()))) if mode else ()
     loads = []
     if _get(profile, 'weight_basis') == 'body_components' and 'added_weight' in modes:
         weights = set()

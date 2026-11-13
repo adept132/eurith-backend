@@ -20,7 +20,7 @@ from typing import Optional
 
 from api.services.progression.reduction import apply_reduction, apply_readiness_cap
 from api.services.progression.resolve import resolve_scheme
-from api.services.progression.rounding import step_kg
+from api.services.progression.rounding import context_step_kg
 from api.services.progression.schemes import plan_with
 from api.services.progression.state import evaluate, rebuild_state
 from api.services.progression.types import (
@@ -73,7 +73,7 @@ def plan_exercise(
         return Prescription(resolve_scheme(ctx, override), tuple(
             SetPrescription(i + 1, None, ctx.rep_min, None, ctx.target_rir)
             for i in range(ctx.target_sets)), 'no_basis', '', basis={'rep_range': [ctx.rep_min, None]})
-    step = step_kg(list(ctx.equipment), ctx.unit, ctx.weight_steps or None)
+    step = context_step_kg(ctx)
 
     outcome = _latest_outcome(ctx, step)
     state = rebuild_state(ctx.history, step)
@@ -100,6 +100,16 @@ def plan_exercise(
     if prescription.sets:
         basis = dict(prescription.basis)
         basis["rep_range"] = [ctx.rep_min, ctx.rep_max]
+        if prescription.scheme == "fixed_increment":
+            from api.services.progression.schemes.fixed_increment import increment_for
+            anchor = prescription.basis.get("anchor_weight") or prescription.top_weight
+            if anchor is not None:
+                basis["intra_session_increment_kg"] = increment_for(enriched, anchor)
+        elif prescription.scheme == "e1rm_factor":
+            from api.services.progression.schemes.e1rm_factor import progression_factor_for
+            basis["intra_session_factor"] = progression_factor_for(ctx.experience_level, ctx.settings)
+        if ctx.history.source:
+            basis["history_source"] = dict(ctx.history.source)
         prescription = replace(prescription, basis=basis)
 
     if provisional:

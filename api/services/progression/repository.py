@@ -282,12 +282,30 @@ async def load_history(
         .order_by(WorkoutSession.finished_at.desc())
         .limit(limit)
     )
+    def usable_rows(workout, matching=False):
+        return [row for movement in workout.exercises if movement.exercise_id == exercise_id
+                for row in movement.sets
+                if row.is_completed and row.parent_set_id is None
+                and (row.set_type or "normal") == "normal"
+                and row.weight is not None and row.weight > 0
+                and row.reps is not None and row.reps > 0 and not row.is_anomalous
+                and (not matching or _matches_load_context(row, load_context))
+                and (fact_filter is None or fact_filter(row))]
+
+    base_stmt = stmt
     if load_context is not None:
-        matching_set = select(1).select_from(WorkoutSessionSet).where(
+        usable_set = select(1).select_from(WorkoutSessionSet).where(
             WorkoutSessionSet.workout_session_exercise_id == WorkoutSessionExercise.id,
             WorkoutSessionSet.is_completed.is_(True),
             WorkoutSessionSet.parent_set_id.is_(None),
             WorkoutSessionSet.set_type == "normal",
+            WorkoutSessionSet.is_anomalous.is_(False),
+            WorkoutSessionSet.weight > 0,
+            WorkoutSessionSet.reps > 0,
+        )
+        # Exclude unusable sessions before LIMIT, in both preference paths.
+        base_stmt = stmt.where(exists(usable_set))
+        matching_set = usable_set.where(
             WorkoutSessionSet.load_mode == load_context.mode,
             WorkoutSessionSet.gym_profile_id == load_context.gym_id,
             WorkoutSessionSet.load_snapshot["weight_basis"].as_string() == load_context.weight_basis,
@@ -296,7 +314,39 @@ async def load_history(
             WorkoutSessionSet.setup_id == load_context.setup_id
         )
         stmt = stmt.where(exists(matching_set))
+        if fact_filter is not None:
+            # A caller's Python compatibility predicate cannot be translated
+            # into SQL. Apply LIMIT only after checking those candidate rows.
+            stmt = stmt.limit(None)
+            base_stmt = base_stmt.limit(None)
     workouts = (await session.execute(stmt)).scalars().unique().all()
+    if load_context is not None and fact_filter is not None:
+        workouts = [workout for workout in workouts if usable_rows(workout, matching=True)][:limit]
+    fallback = False
+    source_row = None
+    if not workouts and load_context is not None:
+        # Another machine supplies an explicit historical starting point,
+        # never an inferred mechanical conversion. Keep only its latest
+        # session and recorded variant so mixed modes cannot share anchors.
+        candidates = (await session.execute(base_stmt)).scalars().unique().all()
+        for workout in candidates:
+            rows = usable_rows(workout)
+            if rows:
+                source_row = rows[-1]
+                workouts = [workout]
+                fallback = True
+                break
+
+    def selected(row):
+        if load_context is None:
+            return True
+        if not fallback:
+            return _matches_load_context(row, load_context)
+        return (row.load_mode, row.gym_profile_id, row.setup_id,
+                (row.load_snapshot or {}).get("weight_basis")) == (
+                source_row.load_mode, source_row.gym_profile_id, source_row.setup_id,
+                (source_row.load_snapshot or {}).get("weight_basis"))
+
     deload_map = await _load_deload_map(session, workouts)
 
     sessions: list[SessionFact] = []
@@ -325,7 +375,7 @@ async def load_history(
             )
             for s in se.sets
             if s.is_completed and s.parent_set_id is None
-            and (load_context is None or _matches_load_context(s, load_context))
+            and selected(s)
             and (fact_filter is None or fact_filter(s))
         )
 
@@ -419,7 +469,21 @@ async def load_history(
             )
         )
 
-    return ExerciseHistory(exercise_id=exercise_id, sessions=tuple(sessions))
+    source = {}
+    if load_context is not None and sessions:
+        if source_row is None:
+            source_row = next((row for movement in workouts[0].exercises
+                               if movement.exercise_id == exercise_id for row in movement.sets
+                               if selected(row) and row.is_completed and row.parent_set_id is None
+                               and (row.set_type or "normal") == "normal"), None)
+        if source_row is not None:
+            source = {"kind": "same_exercise" if fallback else "matching_context",
+                      "session_id": sessions[0].session_id,
+                      "load_mode": source_row.load_mode,
+                      "gym_profile_id": str(source_row.gym_profile_id) if source_row.gym_profile_id else None,
+                      "setup_id": str(source_row.setup_id) if source_row.setup_id else None,
+                      "weight_basis": (source_row.load_snapshot or {}).get("weight_basis")}
+    return ExerciseHistory(exercise_id=exercise_id, sessions=tuple(sessions), source=source)
 
 
 def _days_since(history: ExerciseHistory) -> Optional[int]:
@@ -498,6 +562,9 @@ async def build_context(
         readiness_level=exercise_readiness.level,
         readiness_source=exercise_readiness.source,
         metric_context=metric_context,
+        load_context=load_context,
+        single_plate=(((getattr(exercise, "tracking_defaults", None) or {}).get("equipment") or {})
+                      .get("inventory") or {}).get("plate_loading") == "single",
     )
 
 

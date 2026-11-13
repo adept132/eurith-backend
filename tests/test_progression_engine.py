@@ -175,3 +175,39 @@ def test_engine_version_is_stamped():
 def test_provisional_flag_is_propagated():
     p = plan_exercise(ctx(session(1, 40.0, [12, 12, 12])), provisional=True)
     assert p.provisional is True
+
+
+def test_engine_exposes_scheme_specific_in_session_growth():
+    lower = ctx(session(1, 100, [12, 12, 12]), main_muscle_group='quads')
+    fixed = plan_exercise(lower, override='fixed_increment')
+    assert fixed.basis['intra_session_increment_kg'] == 5
+    bootstrap = plan_exercise(ctx(session(1, 40, [12, 12, 12]),
+        settings={'progression_factor': 1.08}), override='e1rm_factor')
+    assert bootstrap.basis['intra_session_factor'] == 1.08
+
+
+@pytest.mark.parametrize('mode', ['stack', 'plate_loaded'])
+def test_reduction_rounds_once_on_authoritative_machine_grid(mode):
+    from api.services.load_context import EffectiveLoadContext
+    machine = EffectiveLoadContext(None, None, None, mode, 10, 'lb', 2,
+        'displayed' if mode == 'stack' else 'plates_only', None,
+        ({'weight': 5, 'count': 40, 'unit': 'lb'},) if mode == 'plate_loaded' else None)
+    context = ctx(session(1, 45.36, [10, 10, 10]), equipment=('free_machine',),
+        days_since_last_session=60, load_context=machine)
+    prescription = plan_exercise(context, override='double')
+    assert prescription.reason_code == 'layoff'
+    assert prescription.top_weight == pytest.approx(40.8233133, abs=1e-8)
+
+
+@pytest.mark.parametrize('scheme', ['double', 'fixed_increment', 'e1rm_factor', 'percent_1rm'])
+def test_all_schemes_keep_exact_authoritative_pound_grid(scheme):
+    from api.services.load_context import EffectiveLoadContext
+    machine = EffectiveLoadContext(None, None, None, 'plate_loaded', 10, 'lb', 2,
+        'plates_only', None, ({'weight': 5, 'count': 40, 'unit': 'lb'},))
+    result = plan_exercise(ctx(session(1, 45.36, [12, 12, 12]),
+        equipment=('free_machine',), load_context=machine), override=scheme)
+    assert result.sets
+    for target in result.sets:
+        assert target.weight_kg is not None
+        index = target.weight_kg / 4.5359237
+        assert index == pytest.approx(round(index), abs=1e-10)

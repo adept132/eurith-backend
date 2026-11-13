@@ -24,6 +24,7 @@ from api.schemas.volume import (
     MuscleVolumeRead,
     VolumeOverviewRead,
     WindowRead,
+    VolumePeriodRead,
 )
 from api.services.app_user_service import get_current_app_user
 from api.services.exercise_search_service import ExerciseSearchService
@@ -173,8 +174,10 @@ async def get_volume_overview(
     targets = targets_from_budget(profile)
 
     window = await volume_repo.current_window(db, current_user.id, today)
+    has_calendar_window = window is not None
     if window is None:
-        return VolumeOverviewRead(level=level, budget=budget)
+        window = volume_repo.Window(block_id=None, window_index=0, phase_number=None,
+            start_date=today - timedelta(days=6), end_date=today, is_deload=False)
 
     prescribed = await volume_repo.prescribed_for(db, current_user.id, window)
     performed = await volume_repo.performed_for(db, current_user.id, window)
@@ -228,6 +231,9 @@ async def get_volume_overview(
 
     length = (window.end_date - window.start_date).days + 1
     return VolumeOverviewRead(
+        period=VolumePeriodRead(kind="microcycle" if has_calendar_window else "last_7_days",
+            start_date=window.start_date.isoformat(), end_date=window.end_date.isoformat()),
+        targets_available=bool(targets),
         window=WindowRead(
             index=window.window_index,
             day=min(length, (today - window.start_date).days + 1),
@@ -236,7 +242,7 @@ async def get_volume_overview(
             end_date=window.end_date.isoformat(),
             phase_number=window.phase_number,
             is_deload=window.is_deload,
-        ),
+        ) if has_calendar_window else None,
         level=level,
         adherence=AdherenceRead(
             planned_days=adherence.planned_days,

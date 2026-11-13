@@ -11,7 +11,7 @@ from typing import Any, Optional
 
 from api.services.progression import params
 from api.services.progression.metrics import e1rm, weight_for_e1rm
-from api.services.progression.rounding import round_to_step
+from api.services.progression.rounding import round_weight
 from api.services.progression.types import Prescription, SchemeContext, SetPrescription
 
 DEFAULT_FACTOR_BY_LEVEL = {
@@ -56,12 +56,9 @@ def plan(ctx: SchemeContext) -> Prescription:
 
     best: Optional[tuple[float, float, int]] = None
     for reps in range(ctx.rep_min, ctx.rep_max + 1):
-        weight = round_to_step(
-            weight_for_e1rm(modified, reps, ctx.target_rir),
-            list(ctx.equipment),
-            ctx.unit,
-            ctx.weight_steps or None,
-        )
+        weight = round_weight(ctx, weight_for_e1rm(modified, reps, ctx.target_rir))
+        if weight is None:
+            continue
         diff = abs(e1rm(weight, reps, ctx.target_rir) - modified)
         if best is None or diff < best[0]:
             best = (diff, weight, reps)

@@ -141,3 +141,16 @@ async def test_overview_budget_is_none_without_profile(
     body = resp.json()
     assert body["window"] is None
     assert body["budget"] is None
+
+
+async def test_overview_without_calendar_includes_free_workout_facts(client, auth_headers, db, test_user, seeded_history):
+    response = await client.get('/api/progress/volume-overview', headers=auth_headers)
+    assert response.status_code == 200
+    body = response.json()
+    assert body['window'] is None
+    assert body['period'] == {'kind': 'last_7_days',
+        'start_date': (utc_today() - timedelta(days=6)).isoformat(),
+        'end_date': utc_today().isoformat()}
+    assert body['targets_available'] is False
+    assert body['completed_work_sets'] > 0
+    assert body['muscles']['chest']['performed_direct'] > 0

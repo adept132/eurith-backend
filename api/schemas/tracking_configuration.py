@@ -22,6 +22,7 @@ class AddedLoad(Model):
 
 
 class Inventory(Model):
+    plate_loading: Literal['single', 'multiple'] = 'multiple'
     added_loads: list[AddedLoad] = Field(default_factory=list)
     implements: list[Stock] = Field(default_factory=list)
     plates: list[Stock] = Field(default_factory=list)

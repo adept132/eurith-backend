@@ -13,11 +13,7 @@ from dataclasses import replace
 from typing import Optional
 
 from api.services.progression import params
-from api.services.progression.rounding import (
-    round_down_to_step,
-    round_to_step,
-    step_kg,
-)
+from api.services.progression.rounding import round_weight, context_step_kg
 from api.services.progression.state import working_sets
 from api.services.progression.types import Prescription, SchemeContext
 
@@ -43,12 +39,12 @@ def _with_weight(
     )
 
 
-def _on_grid(ctx: SchemeContext, weight: Optional[float]) -> Optional[float]:
+def _on_grid(ctx: SchemeContext, weight: Optional[float], down: bool = False) -> Optional[float]:
     """round_to_step, если вес есть — свёрнуто для читаемости на местах
     вызова _with_weight (Находка 2 ревью Задачи 12, P0-06)."""
     if weight is None:
         return None
-    return round_to_step(weight, list(ctx.equipment), ctx.unit, ctx.weight_steps or None)
+    return round_weight(ctx, weight, down=down)
 
 
 def _with_reason(prescription: Prescription, reason_code: str) -> Prescription:
@@ -67,15 +63,11 @@ def _with_reason(prescription: Prescription, reason_code: str) -> Prescription:
 
 def _reduced(ctx: SchemeContext, anchor: float) -> float:
     """-10 % с округлением ВНИЗ и гарантией фактического снижения."""
-    equipment = list(ctx.equipment)
-    steps = ctx.weight_steps or None
     target = anchor * params.REDUCTION_RATIO
-    result = round_down_to_step(target, equipment, ctx.unit, steps)
-    if result >= anchor:
+    result = round_weight(ctx, target, down=True)
+    if result is not None and result >= anchor:
         # Шаг оборудования крупнее 10 % — снижаем ровно на один шаг.
-        result = round_down_to_step(
-            anchor - step_kg(equipment, ctx.unit, steps), equipment, ctx.unit, steps
-        )
+        result = round_weight(ctx, anchor - context_step_kg(ctx), down=True)
     return result
 
 
@@ -245,7 +237,7 @@ def apply_readiness_cap(
         # Упражнение со своим весом: ограничивать нечего.
         return prescription
 
-    capped = _on_grid(ctx, anchor)
+    capped = _on_grid(ctx, anchor, down=ctx.load_context is not None)
     if capped is None or current <= capped:
         # Объективный слой уже увёл вес не выше потолка — тот не связал,
         # и объективная причина остаётся на месте.

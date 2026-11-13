@@ -138,6 +138,7 @@ class ExerciseHistory:
 
     exercise_id: int
     sessions: tuple[SessionFact, ...] = ()
+    source: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -207,3 +208,5 @@ class SchemeContext:
     last_session_skipped: bool = False
     metric_context: Any = None
     volume_already_adapted: bool = False
+    load_context: Any = None
+    single_plate: bool = False

@@ -378,3 +378,30 @@ async def test_warmup_excluded_from_working_records(db_session, app_user, exerci
     await rebuild_records(db_session, app_user.id, [exercise.id])
     assert state.records == baseline
     assert state.records["set_volume"]["value"] == 800
+
+
+@pytest.mark.asyncio
+async def test_build_context_keeps_machine_grid_through_real_reduction(db_session, app_user, exercise, session_exercise):
+    from datetime import timedelta
+    from api.services.progression.engine import plan_exercise
+    exercise.equipment_needed = ['free_machine']
+    old = WorkoutSession(app_user_id=app_user.id, source='free', status='finished',
+        finished_at=datetime.now(timezone.utc) - timedelta(days=60))
+    db_session.add(old)
+    await db_session.flush()
+    previous = WorkoutSessionExercise(workout_session_id=old.id, exercise_id=exercise.id, order_index=0)
+    previous.prescription = sample_prescription(45.36).to_dict()
+    db_session.add(previous)
+    await db_session.flush()
+    db_session.add(WorkoutSessionSet(workout_session_exercise_id=previous.id,
+        set_number=1, set_type='normal', weight=45.36, reps=10, effort_level='medium', is_completed=True))
+    await db_session.flush()
+    session_exercise.exercise = exercise
+    machine = EffectiveLoadContext(None, None, None, 'plate_loaded', 10, 'lb', 2,
+        'plates_only', None, ({'weight': 5, 'count': 40, 'unit': 'lb'},))
+    context = await repository.build_context(db_session, session_exercise, app_user.id,
+        'intermediate', {}, load_context=machine)
+    assert context.load_context is machine
+    result = plan_exercise(context, override='double')
+    assert result.reason_code == 'layoff'
+    assert result.top_weight == pytest.approx(40.8233133, abs=1e-8)

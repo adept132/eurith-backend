@@ -97,3 +97,63 @@ def test_no_setup_context_key_separates_gym_mode_and_recorded_basis():
     assert load_variant_key("plate_loaded", gym_id, None, {"weight_basis": "including_start_weight"}) != (
         f"gym:{gym_id}|mode:plate_loaded|basis:plates_only")
     assert load_variant_key(None, gym_id, None, {"weight_basis": "plates_only"}) is None
+
+
+@pytest.mark.asyncio
+async def test_new_machine_context_falls_back_to_last_same_exercise_history(db, test_user, seeded_history):
+    from api.services.load_context import EffectiveLoadContext
+    from api.services.progression.repository import load_history
+    from api.services.progression.engine import plan_exercise
+    from api.services.progression.types import SchemeContext, ProgressionState
+    context = EffectiveLoadContext(None, None, None, 'plate_loaded', 2.5, 'kg', 2,
+                                   'plates_only', None, ({'weight': 5, 'count': 20, 'unit': 'kg'},))
+    history = await load_history(db, test_user.id, seeded_history.id, load_context=context)
+    assert history.sessions
+    assert history.source['kind'] == 'same_exercise'
+    assert history.source['session_id'] == history.sessions[0].session_id
+    ctx = SchemeContext(history, ProgressionState(), None, 3, 8, 12, 'fallback', 2)
+    result = plan_exercise(ctx)
+    assert result.basis['history_source'] == history.source
+    assert any(s.weight_kg is not None for s in result.sets)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('has_matching_history', [False, True])
+@pytest.mark.parametrize('invalid', ['anomalous', 'weight_missing', 'reps_missing', 'weight_zero', 'reps_zero', 'filtered'])
+async def test_unusable_matching_session_cannot_hide_usable_history(
+    db, test_user, seeded_history, has_matching_history, invalid
+):
+    from api.services.load_context import EffectiveLoadContext
+    from api.services.progression.repository import load_history
+    old_sets = (await db.execute(select(WorkoutSessionSet).join(WorkoutSessionExercise).where(
+        WorkoutSessionExercise.exercise_id == seeded_history.id))).scalars().all()
+    old_movement = await db.get(WorkoutSessionExercise, old_sets[0].workout_session_exercise_id)
+    expected_session_id = old_movement.workout_session_id
+    if has_matching_history:
+        for row in old_sets:
+            row.load_mode = 'stack'
+            row.load_snapshot = {'weight_basis': 'displayed'}
+    latest = WorkoutSession(app_user_id=test_user.id, source='free', status='finished',
+                            finished_at=datetime.now(timezone.utc))
+    db.add(latest)
+    await db.flush()
+    movement = WorkoutSessionExercise(workout_session_id=latest.id,
+        exercise_id=seeded_history.id, order_index=0)
+    db.add(movement)
+    await db.flush()
+    db.add(WorkoutSessionSet(workout_session_exercise_id=movement.id, set_number=1,
+        set_type='normal', is_completed=True, load_mode='stack',
+        load_snapshot={'weight_basis': 'displayed'},
+        weight=None if invalid == 'weight_missing' else 0 if invalid == 'weight_zero' else 999,
+        reps=None if invalid == 'reps_missing' else 0 if invalid == 'reps_zero' else 8,
+        is_anomalous=invalid == 'anomalous'))
+    await db.commit()
+    context = EffectiveLoadContext(None, None, None, 'stack', 5, 'lb', 1,
+                                   'displayed', None, None)
+    history = await load_history(db, test_user.id, seeded_history.id, limit=1,
+        load_context=context, fact_filter=(lambda row: row.weight is not None and row.weight < 100)
+        if invalid == 'filtered' else None)
+    assert history.source['kind'] == ('matching_context' if has_matching_history else 'same_exercise')
+    assert history.source['session_id'] == expected_session_id
+    assert len(history.sessions) == 1
+    assert [row.weight_kg for row in history.sessions[0].sets] == [40, 40, 40]

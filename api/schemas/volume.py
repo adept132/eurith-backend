@@ -1,4 +1,5 @@
 from typing import Optional
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -40,6 +41,8 @@ class MuscleVolumeRead(BaseModel):
 class VolumeOverviewRead(BaseModel):
     shape_version: int = VOLUME_SHAPE_VERSION
     window: Optional[WindowRead] = None
+    period: Optional["VolumePeriodRead"] = None
+    targets_available: bool = False
     level: Optional[str] = None
     adherence: Optional[AdherenceRead] = None
     muscles: dict[str, MuscleVolumeRead] = {}
@@ -61,3 +64,9 @@ class VolumeOverviewRead(BaseModel):
     # в volume/repository.py). Заполнять ничего не стоит, новый клиент это
     # поле игнорирует. Можно убрать, когда сборки до v2 гарантированно вымерли.
     performed_sets: dict[str, float] = {}
+
+
+class VolumePeriodRead(BaseModel):
+    kind: Literal["microcycle", "last_7_days"]
+    start_date: str
+    end_date: str

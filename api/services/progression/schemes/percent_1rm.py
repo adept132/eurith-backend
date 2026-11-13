@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Optional
 
 from api.services.progression import params
-from api.services.progression.rounding import round_down_to_step
+from api.services.progression.rounding import round_weight
 from api.services.progression.types import (
     Prescription,
     SchemeContext,
@@ -27,9 +27,7 @@ def training_max_for(ctx: SchemeContext) -> Optional[float]:
     if ctx.state.working_e1rm is None:
         return None
     raw = ctx.state.working_e1rm * params.TRAINING_MAX_RATIO
-    return round_down_to_step(
-        raw, list(ctx.equipment), ctx.unit, ctx.weight_steps or None
-    )
+    return round_weight(ctx, raw, down=True)
 
 
 def plan(ctx: SchemeContext) -> Prescription:
@@ -48,9 +46,7 @@ def plan(ctx: SchemeContext) -> Prescription:
 
     sets = []
     for index, (ratio, reps, kind) in enumerate(rows, start=1):
-        weight = round_down_to_step(
-            tm * ratio, list(ctx.equipment), ctx.unit, ctx.weight_steps or None
-        )
+        weight = round_weight(ctx, tm * ratio, down=True)
         rep_max = None if kind == "amrap" else reps
         sets.append(
             SetPrescription(index, weight, reps, rep_max, ctx.target_rir, kind)

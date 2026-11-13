@@ -44,10 +44,13 @@ def _assignment_id(target, value, load):
 
 def plan_metric_positions(ctx: MetricContext) -> MetricPrescription:
     orders = {(o.set_id, o.revision): o.band_ids for o in ctx.orders}
-    loads = tuple(l for l in (*ctx.equipment.loads, *available_loads(ctx.profile, ctx.equipment.inventory))
+    single_plate = ctx.equipment.inventory.get('plate_loading') == 'single'
+    loads = tuple(l for l in (*( () if single_plate else ctx.equipment.loads), *available_loads(ctx.profile, ctx.equipment.inventory))
                   if l.mode in ctx.profile.allowed_modes)
 
     def available(load):
+        if single_plate and load.mode in ('external_weight', 'added_weight'):
+            return any(l.mode == load.mode and l.weight_kg == load.weight_kg for l in loads)
         return load.band is None or any(
             l.band and l.band.band_id == load.band.band_id and l.band.set_id == load.band.set_id
             for l in loads

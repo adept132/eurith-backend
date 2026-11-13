@@ -152,6 +152,17 @@ async def compute_autoprogression(
     from api.services.progression.types import Prescription
     from api.services.progression.metric_types import MetricPrescription
 
+    single_inventory = (getattr(session_exercise, 'tracking_defaults', None) or {}).get('equipment', {}).get('inventory', {})
+    single_plate = single_inventory.get('plate_loading') == 'single'
+    single_stock = load_context.plates if load_context is not None else single_inventory.get('plates', single_inventory.get('discs', ()))
+    if single_plate and load_context is None:
+        context = (session_exercise.tracking_defaults or {}).get('equipment', {}).get('context', {})
+        if context.get('gym_profile_id'):
+            from api.services.bands import owned_gym
+            from uuid import UUID
+            gym = await owned_gym(session, app_user_id, UUID(str(context['gym_profile_id'])))
+            single_stock = gym.discs or ()
+
     # P0-07: если предписание уже сохранено — отдаём ЕГО, а не пересчёт.
     #
     # Вердикт чек-ина готовности приходит движку ТОЛЬКО в момент создания
@@ -168,6 +179,14 @@ async def compute_autoprogression(
         stored = (MetricPrescription.model_validate(raw) if raw.get('scheme') == 'metric_position'
                   else Prescription.from_dict(raw))
         if stored.sets:
+            if single_plate and isinstance(stored, MetricPrescription):
+                from api.services.single_plate import single_plate_weights
+                weights = single_plate_weights(single_stock)
+                stored = stored.model_copy(update={'sets':tuple(row.model_copy(update={'target':None,'reason_code':'context_changed'}) if row.target and row.target.load.mode in ('external_weight','added_weight') and row.target.load.weight_kg not in weights else row for row in stored.sets)})
+            if single_plate and not isinstance(stored, MetricPrescription):
+                from api.services.single_plate import round_single_plate_weight
+                down = stored.scheme == 'percent_1rm' or stored.reason_code in {'layoff','repeated_miss','plateau_reset','pain_hold','soreness_limit','readiness_limit'}
+                stored = replace(stored, sets=tuple(replace(item,weight_kg=round_single_plate_weight(item.weight_kg,single_stock,down) if item.weight_kg is not None else None) for item in stored.sets))
             return _response_from(stored)
 
     ctx = await repository.build_context(
@@ -204,9 +223,15 @@ async def compute_autoprogression(
             "scheme": prescription.scheme, "reason_code": "no_reachable_weight",
             "reason_text": "Нет доступных блинов для выбранного тренажёра",
         }
-    if load_context is not None and prescription.sets:
+    if (load_context is not None or single_plate) and prescription.sets:
+        round_down = prescription.scheme == "percent_1rm" or prescription.reason_code in {
+            "layoff", "repeated_miss", "plateau_reset",
+            "pain_hold", "soreness_limit", "readiness_limit",
+        }
+        from api.services.single_plate import round_single_plate_weight
         rounded = tuple(
-            replace(item, weight_kg=round_for_load_context(item.weight_kg, load_context, True)
+            replace(item, weight_kg=(round_single_plate_weight(item.weight_kg, single_stock, round_down)
+                    if single_plate else round_for_load_context(item.weight_kg, load_context, round_down))
                     if item.weight_kg is not None else None)
             for item in prescription.sets
         )

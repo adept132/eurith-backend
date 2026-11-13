@@ -18,7 +18,7 @@ from typing import Optional
 
 from api.services.muscle_keys import to_system_key
 from api.services.progression import params
-from api.services.progression.rounding import round_down_to_step, step_kg
+from api.services.progression.rounding import round_weight, context_step_kg
 from api.services.progression.state import working_sets
 from api.services.progression.types import (
     Prescription,
@@ -41,7 +41,7 @@ def increment_for(ctx: SchemeContext, working_weight: float) -> float:
     рабочего веса, но не ниже одного шага оборудования (иначе прибавка
     обнулится и прогрессия встанет намертво).
     """
-    step = step_kg(list(ctx.equipment), ctx.unit, ctx.weight_steps or None)
+    step = context_step_kg(ctx)
     multiplier = (
         params.LOWER_BODY_INCREMENT_STEPS
         if _is_lower_body(ctx.main_muscle_group)
@@ -72,10 +72,8 @@ def _advance(ctx: SchemeContext, anchor: float) -> float:
     equipment = list(ctx.equipment)
     weight = anchor
     for n in range(1, params.FIXED_INCREMENT_MAX_LIFT_ATTEMPTS + 1):
-        candidate = round_down_to_step(
-            anchor + n * increment, equipment, ctx.unit, ctx.weight_steps or None
-        )
-        if candidate > anchor:
+        candidate = round_weight(ctx, anchor + n * increment, down=True)
+        if candidate is not None and candidate > anchor:
             weight = candidate
             break
     return weight

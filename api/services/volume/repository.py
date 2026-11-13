@@ -462,8 +462,8 @@ async def performed_for(
     """
     conditions = [
         WorkoutSession.app_user_id == app_user_id,
-        func.date(WorkoutSession.started_at) >= window.start_date,
-        func.date(WorkoutSession.started_at) <= window.end_date,
+        func.date(func.timezone("UTC", WorkoutSession.started_at)) >= window.start_date,
+        func.date(func.timezone("UTC", WorkoutSession.started_at)) <= window.end_date,
         WorkoutSessionSet.set_type.in_(["normal", "drop"]),
         WorkoutSessionSet.is_anomalous.is_(False),
     ]
@@ -536,8 +536,8 @@ async def physical_set_totals(
         .join(WorkoutSession)
         .where(
             WorkoutSession.app_user_id == app_user_id,
-            func.date(WorkoutSession.started_at) >= window.start_date,
-            func.date(WorkoutSession.started_at) <= window.end_date,
+            func.date(func.timezone("UTC", WorkoutSession.started_at)) >= window.start_date,
+            func.date(func.timezone("UTC", WorkoutSession.started_at)) <= window.end_date,
             WorkoutSessionSet.set_type.in_(["normal", "drop"]),
             WorkoutSessionSet.is_anomalous.is_(False),
         )
@@ -760,8 +760,8 @@ async def recompute_stale_window(
         )
         .where(
             WorkoutSession.app_user_id == app_user_id,
-            func.date(WorkoutSession.started_at) >= snapshot.start_date,
-            func.date(WorkoutSession.started_at) <= snapshot.end_date,
+            func.date(func.timezone("UTC", WorkoutSession.started_at)) >= snapshot.start_date,
+            func.date(func.timezone("UTC", WorkoutSession.started_at)) <= snapshot.end_date,
         )
     )).scalar_one_or_none()
 
