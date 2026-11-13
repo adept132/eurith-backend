@@ -563,7 +563,7 @@ async def build_context(
         readiness_source=exercise_readiness.source,
         metric_context=metric_context,
         load_context=load_context,
-        single_plate=(((getattr(exercise, "tracking_defaults", None) or {}).get("equipment") or {})
+        single_plate=(((getattr(session_exercise, "tracking_defaults", None) or {}).get("equipment") or {})
                       .get("inventory") or {}).get("plate_loading") == "single",
     )
 

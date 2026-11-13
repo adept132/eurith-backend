@@ -405,3 +405,10 @@ async def test_build_context_keeps_machine_grid_through_real_reduction(db_sessio
     result = plan_exercise(context, override='double')
     assert result.reason_code == 'layoff'
     assert result.top_weight == pytest.approx(40.8233133, abs=1e-8)
+
+@pytest.mark.asyncio
+async def test_single_plate_engine_context_reads_workout_choice(db_session,app_user,exercise,session_exercise):
+    session_exercise.exercise=exercise
+    session_exercise.tracking_defaults={'equipment':{'inventory':{'plate_loading':'single'}}}
+    ctx=await repository.build_context(db_session,session_exercise,app_user.id,'intermediate',{})
+    assert ctx.single_plate is True
