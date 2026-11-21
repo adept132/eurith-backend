@@ -28,6 +28,8 @@ class SetFact:
     working_ordinal: Optional[int] = None
     # Lookup coordinate of the selected saved prescription; never a factual renumbering.
     prescription_set_number: Optional[int] = None
+    # Exact selection shown inside the displayed interval, when saved by the client.
+    shown_reps: Optional[int] = None
 
 
 @dataclass(frozen=True)

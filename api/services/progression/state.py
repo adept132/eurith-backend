@@ -7,6 +7,7 @@ rep_max — планка повышения веса, rep_min — планка �
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Optional, Sequence
 
 from api.services.progression import params
@@ -124,8 +125,17 @@ def evaluate(
         goal_sets,
         key=lambda s: (float(s.weight_kg) if s.weight_kg is not None else -1.0, s.rep_min),
     )
+    # The displayed interval can contain a concrete selected target (e.g.9 in7–9).
+    # That selection belongs to the matching original dose, not a later easier row.
+    selected_goal_reps = [
+        s.shown_reps for s in usable
+        if s.shown_reps is not None and s.shown_target is not None
+        and replace(s.shown_target, set_number=primary_goal.set_number) == primary_goal
+    ]
+    goal_reps = max([primary_goal.rep_min, *selected_goal_reps])
     original_goal_met = any(
-        s.reps >= primary_goal.rep_min
+        s.reps >= goal_reps
+        and s.rir >= primary_goal.rir
         and (
             primary_goal.weight_kg is None
             or (

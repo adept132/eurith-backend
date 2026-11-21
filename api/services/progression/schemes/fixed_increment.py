@@ -18,6 +18,7 @@ from typing import Optional
 
 from api.services.muscle_keys import to_system_key
 from api.services.progression import params
+from api.services.progression.schemes.observations import previous_observations, previous_target, weight_at_dose
 from api.services.progression.rounding import round_weight, context_step_kg
 from api.services.progression.state import working_sets
 from api.services.progression.types import (
@@ -87,15 +88,13 @@ def _last_session_completed(ctx: SchemeContext) -> Optional[bool]:
             continue
         if session.prescription is None or not session.prescription.sets:
             return None
-        required = {sp.set_number: sp.rep_min for sp in session.prescription.sets}
-        default = session.prescription.sets[-1].rep_min
-        return all(
-            int(s.reps) >= (
-                s.shown_target.rep_min if s.shown_target is not None else required.get(
-                    s.prescription_set_number if s.prescription_set_number is not None
-                    else s.working_ordinal if s.working_ordinal is not None else s.set_number, default)
-            ) for s in usable
-        )
+        for fact in usable:
+            target = previous_target(ctx, fact)
+            if target is None or fact.reps < target.rep_min or fact.rir < target.rir:
+                return False
+            if target.weight_kg is not None and (fact.weight_kg is None or fact.weight_kg < target.weight_kg - params.GOAL_WEIGHT_TOLERANCE_KG):
+                return False
+        return len(usable) >= len(session.prescription.sets)
     return None
 
 
@@ -121,17 +120,22 @@ def plan(ctx: SchemeContext) -> Prescription:
         )
 
     completed = _last_session_completed(ctx)
-    weight = _advance(ctx, anchor) if completed else anchor
-
     reps = ctx.rep_min if ctx.rep_min > 0 else ctx.rep_max
-    sets = tuple(
-        SetPrescription(n, weight, reps, reps, ctx.target_rir, "normal")
-        for n in range(1, max(1, ctx.target_sets) + 1)
-    )
+    observations = previous_observations(ctx)
+    rows = []
+    for n in range(1, max(1, ctx.target_sets) + 1):
+        fact = observations[min(n-1, len(observations)-1)] if observations else None
+        target = previous_target(ctx, fact) if fact else None
+        same_dose = target is not None and target.rep_min == reps and target.rir == ctx.target_rir
+        weight = weight_at_dose(ctx, fact, fact.reps if same_dose else reps, fact.rir if same_dose else ctx.target_rir) if fact else anchor
+        if completed and same_dose and weight is not None:
+            weight = _advance(ctx, weight)
+        rows.append(SetPrescription(n, weight, reps, reps, ctx.target_rir, "normal"))
+    sets = tuple(rows)
     return Prescription(
         scheme=params.SCHEME_FIXED_INCREMENT,
         sets=sets,
         reason_code="progressed",
         reason_text=params.REASON_TEXTS["progressed"],
-        basis={"anchor_weight": anchor, "completed": bool(completed)},
+        basis={"anchor_weight": anchor, "completed": bool(completed), "coupled_history": bool(observations)},
     )

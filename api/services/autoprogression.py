@@ -206,7 +206,8 @@ async def compute_autoprogression(
             if target_effort is not None
             else ctx.target_rir
         )
-        ctx = replace(ctx, rep_min=int(target_reps), rep_max=int(target_reps), target_rir=rir)
+        ctx = replace(ctx, rep_min=int(target_reps), rep_max=int(target_reps), target_rir=rir,
+                      rep_range_source="user_override")
 
     prescription = plan_exercise(
         ctx,

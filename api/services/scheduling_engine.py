@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from api.services.models import (
-    AppUserMesocycle,
+    AppUser, AppUserMesocycle,
     Mesocycle,
     SplitBlueprint,
     SplitDaySlot,
@@ -558,37 +558,33 @@ class SchedulingEngine:
         from sqlalchemy import func
         from datetime import datetime
 
-        # 1. Узнаем, когда заканчивается текущее расписание в БД
-        max_date_stmt = select(func.max(UserCalendarDay.target_date)).where(
-            active_calendar_clause(),
-            UserCalendarDay.app_user_id == app_user_id
-        )
-        max_date = (await session.execute(max_date_stmt)).scalar()
+        # Calendar and periodization open in parallel on mobile. Serialize the
+        # existence check and insertion, including users without a block yet.
+        await session.execute(select(AppUser.id).where(AppUser.id == app_user_id).with_for_update())
 
-        if not max_date:
-            return  # Календаря нет, достраивать нечего
-
-        # Если впереди еще есть запас (больше 30 дней), экономим ресурсы и ничего не делаем
-        if (max_date - today).days >= 30:
-            return
-
-        # P0-08: если у пользователя есть активный блок, горизонт достраивается
-        # ИЗ СНИМКА БЛОКА. Старая карусельная ветка ниже остаётся для тех, у
-        # кого периодизация не настроена (блок в этом случае не создаётся).
-        from api.services.periodization.repository import ensure_active_block
-
-        from api.services.periodization.repository import get_active_block
+        # Lifecycle decisions use the caller's current local date, never the
+        # future month being viewed. Always repair a configured block, including
+        # empty calendars and holes hidden by a distant legacy tail.
+        from api.services.periodization.repository import ensure_active_block, get_active_block
         previous = await get_active_block(session, app_user_id)
         previous_id = previous.id if previous else None
         block = await ensure_active_block(session, app_user_id, today, commit=False)
         if block is not None:
             created = await SchedulingEngine.generate_block_days(
                 session, app_user_id, block,
-                from_date=max_date + timedelta(days=1),
+                from_date=max(today, block.start_date),
                 until_date=min(block.planned_end_date, today + timedelta(days=horizon_days)),
                 commit=False,
             )
             await _finish_generation(session, app_user_id, created or block.id != previous_id, True)
+            return
+
+        max_date_stmt = select(func.max(UserCalendarDay.target_date)).where(
+            active_calendar_clause(),
+            UserCalendarDay.app_user_id == app_user_id
+        )
+        max_date = (await session.execute(max_date_stmt)).scalar()
+        if max_date and (max_date - today).days >= 30:
             return
 
         # 2. Ищем стартовую точку и настройки в активном UserSplit
@@ -603,6 +599,9 @@ class SchedulingEngine:
 
         start_date = active_split.start_date.date() if isinstance(active_split.start_date,
                                                                   datetime) else active_split.start_date
+
+        if max_date is None:
+            max_date = max(start_date, today) - timedelta(days=1)
 
         # Достаем забаненные дни из JSONB
         blackout_weekdays = []

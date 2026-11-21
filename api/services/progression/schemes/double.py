@@ -19,6 +19,7 @@ from typing import Optional
 
 from api.services import equipment as equip
 from api.services.progression import params
+from api.services.progression.schemes.observations import previous_observations, previous_target, reached_previous_ceiling, requested_exact_dose_changed, weight_at_dose
 from api.services.progression.rounding import round_weight, context_step_kg
 from api.services.progression.state import working_sets
 from api.services.progression.types import (
@@ -100,7 +101,8 @@ def _uses_external_weight(ctx: SchemeContext) -> bool:
 
 def plan(ctx: SchemeContext) -> Prescription:
     sets_count = max(1, ctx.target_sets)
-    previous = _previous_reps(ctx)
+    observations = previous_observations(ctx)
+    previous = [int(s.reps) for s in observations]
     external = _uses_external_weight(ctx)
 
     anchor = _previous_weight(ctx)
@@ -146,7 +148,12 @@ def plan(ctx: SchemeContext) -> Prescription:
     # _last_prescribed_rep_max выше за подробное объяснение.
     prior_ceiling = _last_prescribed_rep_max(ctx)
     ceiling = prior_ceiling if prior_ceiling is not None else ctx.rep_max
-    ceiling_reached = all(reps >= ceiling for reps in previous)
+    ceiling_reached = all(reached_previous_ceiling(ctx, fact, ceiling) for fact in observations)
+    # A new exact picker dose must be translated before considering growth.
+    if ctx.rep_range_source == params.REP_SOURCE_USER and ctx.rep_min == ctx.rep_max and any(
+        requested_exact_dose_changed(ctx, fact) for fact in observations
+    ):
+        ceiling_reached = False
 
     if ceiling_reached and not external:
         # Свой вес без отягощения: расти дальше нечем, говорим об этом прямо.
@@ -176,16 +183,17 @@ def plan(ctx: SchemeContext) -> Prescription:
             )
         step = context_step_kg(ctx)
         new_weight = round_weight(ctx, anchor + step)
-        sets = tuple(
-            SetPrescription(n, new_weight, ctx.rep_min, ctx.rep_max, ctx.target_rir, "normal")
-            for n in range(1, sets_count + 1)
-        )
+        sets = []
+        for n in range(1, sets_count + 1):
+            fact = observations[min(n - 1, len(observations) - 1)]
+            next_weight = round_weight(ctx, float(fact.weight_kg) + step) if fact.weight_kg is not None else new_weight
+            sets.append(SetPrescription(n, next_weight, ctx.rep_min, ctx.rep_max, ctx.target_rir, "normal"))
         return Prescription(
             scheme=params.SCHEME_DOUBLE,
             sets=sets,
             reason_code="progressed",
             reason_text=params.REASON_TEXTS["progressed"],
-            basis={"anchor_weight": anchor, "advanced_by_step": step},
+            basis={"anchor_weight": anchor, "advanced_by_step": step, "coupled_history": True},
         )
 
     # Хотя бы один подход ниже потолка: вес держим, каждый подход растёт
@@ -193,7 +201,14 @@ def plan(ctx: SchemeContext) -> Prescription:
     sets = []
     for n in range(1, sets_count + 1):
         prior = previous[n - 1] if n - 1 < len(previous) else previous[-1]
-        target = min(prior + 1, ctx.rep_max)
+        target = ctx.rep_min if ctx.rep_range_source == params.REP_SOURCE_USER and ctx.rep_min == ctx.rep_max else min(prior + 1, ctx.rep_max)
+        fact = observations[min(n-1, len(observations)-1)]
+        # Ordinary double progression adds one rep at that position's load.
+        # A different range or RIR first converts that same observation.
+        historical_target = previous_target(ctx, fact)
+        dose_changed = historical_target is None or historical_target.rep_max != ctx.rep_max or historical_target.rir != ctx.target_rir
+        dose_reps = min(max(prior, ctx.rep_min), ctx.rep_max) if dose_changed else prior
+        weight = weight_at_dose(ctx, fact, dose_reps, ctx.target_rir if dose_changed else fact.rir) if external else None
         sets.append(
             SetPrescription(n, weight, target, ctx.rep_max, ctx.target_rir, "normal")
         )
@@ -203,5 +218,5 @@ def plan(ctx: SchemeContext) -> Prescription:
         sets=tuple(sets),
         reason_code="progressed",
         reason_text=params.REASON_TEXTS["progressed"],
-        basis={"anchor_weight": anchor, "previous_reps": previous},
+        basis={"anchor_weight": anchor, "previous_reps": previous, "coupled_history": True},
     )

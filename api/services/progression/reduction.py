@@ -30,7 +30,12 @@ def _with_weight(
     пользователя), и решение "округлять или нет" завязано на эту разницу
     (см. комментарий у правила 3 в apply_reduction).
     """
-    sets = tuple(replace(s, weight_kg=weight) for s in prescription.sets)
+    # A historical maximum is a ceiling on a converted/per-position target.
+    # Applying a hold must never raise a lighter row or undo a picker dose conversion.
+    coupled = prescription.basis.get("coupled_history", False)
+    sets = tuple(replace(s, weight_kg=min(s.weight_kg, weight)
+                        if coupled and s.weight_kg is not None and weight is not None else weight)
+                 for s in prescription.sets)
     return replace(
         prescription,
         sets=sets,

@@ -254,6 +254,17 @@ def _parse_shown_target(raw: Any) -> SetPrescription | None:
         return None
 
 
+def _parse_shown_reps(raw: Any) -> int | None:
+    target = _parse_shown_target(raw)
+    if target is None or target.kind == "amrap" or target.rep_max is None:
+        return None
+    execution = raw.get("execution")
+    selected = execution.get("suggested_reps") if isinstance(execution, dict) else None
+    if isinstance(selected, int) and not isinstance(selected, bool) and target.rep_min <= selected <= target.rep_max:
+        return selected
+    return None
+
+
 async def load_history(
     session: AsyncSession,
     app_user_id: int,
@@ -369,6 +380,7 @@ async def load_history(
                 set_type=s.set_type or "normal",
                 is_anomalous=bool(s.is_anomalous),
                 shown_target=_parse_shown_target(s.shown_target_snapshot),
+                shown_reps=_parse_shown_reps(s.shown_target_snapshot),
                 working_ordinal=ordinals.get(s.id),
                 # Existing client live targets use technical slots; original goals use working ordinals.
                 prescription_set_number=s.set_number if se.live_prescription else ordinals.get(s.id),

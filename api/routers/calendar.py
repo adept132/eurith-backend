@@ -13,6 +13,19 @@ from app.database import get_session
 
 router = APIRouter(prefix="/calendar", tags=["Calendar Workspace"])
 
+async def calendar_today(session: AsyncSession, app_user_id: int) -> date:
+    """Use the account's clock; a viewed date must never advance a live block."""
+    from datetime import datetime, timezone
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+    profile = (await session.execute(select(AppUserProfile).where(
+        AppUserProfile.app_user_id == app_user_id))).scalar_one_or_none()
+    try:
+        tz = ZoneInfo(getattr(profile, 'timezone', None) or 'UTC')
+    except (ZoneInfoNotFoundError, ValueError):
+        tz = timezone.utc
+    return datetime.now(tz).date()
+
+
 @router.get('/assignment-preview')
 async def preview_plan_assignment(target_date:date,
         scope:Literal['date','same_slot','all_similar_days','all_similar_type_days'],
@@ -43,7 +56,7 @@ async def get_day_context(
         current_user = Depends(get_current_app_user)
 ):
     # 1. ТИХО ПРОВЕРЯЕМ И ДОСТРАИВАЕМ ГОРИЗОНТ
-    await SchedulingEngine.ensure_horizon(session, current_user.id, local_date)
+    await SchedulingEngine.ensure_horizon(session, current_user.id, await calendar_today(session, current_user.id))
 
     # 2. Ищем контекст дня
     stmt = (
@@ -94,6 +107,7 @@ async def get_calendar_range(
         current_user = Depends(get_current_app_user)
 ):
     """Выгружает кусок реального календаря для отрисовки сетки на фронтенде."""
+    await SchedulingEngine.ensure_horizon(session, current_user.id, await calendar_today(session, current_user.id))
     stmt = (
         select(UserCalendarDay)
         .where(
@@ -131,6 +145,7 @@ async def get_day_by_id(
         session: AsyncSession = Depends(get_session),
         current_user = Depends(get_current_app_user)
 ):
+    await SchedulingEngine.ensure_horizon(session, current_user.id, await calendar_today(session, current_user.id))
     stmt = (
         select(UserCalendarDay)
         .where(
