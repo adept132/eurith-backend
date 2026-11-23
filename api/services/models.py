@@ -296,6 +296,8 @@ class AppUserProfile(Base):
     microcycle_length: Mapped[int] = mapped_column(Integer, default=7, server_default='7')
 
     timezone: Mapped[str] = mapped_column(String(50), default='UTC', server_default='UTC')
+    birth_date: Mapped[Optional[date_type]] = mapped_column(Date)
+    birth_date_revision: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
 
     # Настройки и Ограничения (Виджет 3).
     # Внутри будет лежать: {"locations": ["gym"], "prehab_flags": ["lower_back"]}
@@ -1129,6 +1131,12 @@ class UserAnthropometry(Base):
     activity_level: Mapped[Optional[str]] = mapped_column()
     # Идемпотентный ключ offline-записи (дедуп повторной отправки одного замера).
     client_uuid: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
+    # A carried snapshot value is distinct from a new shared weigh-in.
+    explicit_weight: Mapped[bool | None] = mapped_column(Boolean)
+    observation_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    measured_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    measured_timezone: Mapped[str | None] = mapped_column(String(64))
+    source_app: Mapped[str | None] = mapped_column(String(16))
 
     # Локальная дата ввода и метрики, действительно указанные пользователем.
     measured_on: Mapped[Optional[date]] = mapped_column(Date, nullable=True)

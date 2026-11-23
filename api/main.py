@@ -34,6 +34,9 @@ from api.routers.goals import router as goals_router
 from api.routers.body import router as body_router
 from api.routers.sync import router as sync_router
 from api.routers.account import router as account_router
+from api.routers.nutrition import router as nutrition_router
+from api.routers.nutrition_scanner import router as nutrition_scanner_router
+from api.routers.nutrition_shared_catalog import router as nutrition_shared_catalog_router
 from api.routers.readiness import router as readiness_router
 from api.routers.periodization import router as periodization_router
 from api.routers.notifications import router as notifications_router
@@ -140,6 +143,9 @@ app.include_router(goals_router)
 app.include_router(body_router)
 app.include_router(sync_router)
 app.include_router(account_router)
+app.include_router(nutrition_router)
+app.include_router(nutrition_scanner_router)
+app.include_router(nutrition_shared_catalog_router)
 app.include_router(readiness_router)
 app.include_router(periodization_router)
 app.include_router(notifications_router)
