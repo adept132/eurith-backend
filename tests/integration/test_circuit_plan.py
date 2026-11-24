@@ -47,7 +47,7 @@ async def test_server_fixed_flow_advances_past_skipped_round(client):
         "group_id": group, "mode": "fixed_rounds", "planned_rounds": 3, "rest_seconds": 0,
         "members": [{"member_id": str(index), "exercise_id": exercise_id} for index, exercise_id in enumerate(exercise_ids)],
     }
-    saved = await client.post("/sync/workouts", json={
+    snapshot = {
         "client_uuid": str(uuid4()), "source": "free", "status": "active",
         "started_at": datetime.now(timezone.utc).isoformat(), "circuit_blocks": [block],
         "circuit_attempts": [{
@@ -60,8 +60,17 @@ async def test_server_fixed_flow_advances_past_skipped_round(client):
              "order_index": index, "superset_group": group, "sets": []}
             for index, exercise_id in enumerate(exercise_ids)
         ],
-    })
+    }
+    saved = await client.post("/sync/workouts", json=snapshot)
     assert saved.status_code == 200, saved.text
     flow = await client.get(f"/workout-supersets/{group}")
     assert flow.status_code == 200, flow.text
     assert flow.json()["current_round_number"] == 2
+
+    snapshot["base_version"] = saved.json()["sync_version"]
+    snapshot["circuit_attempts"][0]["skipped_positions"].pop(0)
+    reopened = await client.post("/sync/workouts", json=snapshot)
+    assert reopened.status_code == 200, reopened.text
+    flow = await client.get(f"/workout-supersets/{group}")
+    assert flow.status_code == 200, flow.text
+    assert flow.json()["current_round_number"] == 1
