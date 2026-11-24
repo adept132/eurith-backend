@@ -100,6 +100,17 @@ async def _reload(db: AsyncSession, routine_id: int) -> WorkoutRoutine:
     ).scalar_one()
 
 
+def _routine_circuit_blocks(blocks, rows):
+    groups = {block.group_id for block in blocks or []}
+    if len(groups) != len(blocks or []):
+        raise HTTPException(422, detail='duplicate circuit group')
+    for block in blocks or []:
+        members = [row for row in sorted(rows, key=lambda row: row.order_index) if row.superset_group == block.group_id]
+        if [row.exercise_id for row in members] != [item.exercise_id for item in block.members]:
+            raise HTTPException(422, detail='circuit members must match routine exercises')
+    return [block.model_dump(mode='json') for block in blocks or []] or None
+
+
 async def _create_routine(
     db: AsyncSession,
     user_id: int,
@@ -119,6 +130,7 @@ async def _create_routine(
             detail={"error": "routine_client_uuid_conflict"},
         )
     routine = WorkoutRoutine(
+        circuit_blocks=_routine_circuit_blocks(payload.circuit_blocks, payload.exercises),
         app_user_id=user_id,
         client_uuid=client_uuid,
         name=payload.name,
@@ -186,6 +198,8 @@ async def update_workout_routine(
             },
         )
     fields = payload.model_fields_set
+    if "circuit_blocks" in fields:
+        routine.circuit_blocks = _routine_circuit_blocks(payload.circuit_blocks, payload.exercises or routine.exercises)
     if "name" in fields:
         routine.name = payload.name
     if "notes" in fields:
@@ -288,14 +302,25 @@ async def save_workout_as_routine(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail={"error": "routine_requires_exercises"},
         )
+    exercises = list(structure.exercises)
+    for block in workout.circuit_blocks or []:
+        order = {member['exercise_id']: index for index, member in enumerate(block['members'])}
+        indexes = [index for index, item in enumerate(exercises) if item.superset_group == block['group_id']]
+        members = sorted((exercises[index] for index in indexes), key=lambda item: order[item.exercise_id])
+        sets = block.get('planned_rounds', 1)
+        for index, item in zip(indexes, members):
+            exercises[index] = item.model_copy(update={
+                'order_index': index, 'target_sets': sets, 'set_kinds': ['normal'] * sets,
+            })
     create_payload = WorkoutRoutineCreate(
+        circuit_blocks=workout.circuit_blocks,
         client_uuid=payload.client_uuid,
         name=payload.name,
         notes=structure.notes,
         sort_order=payload.sort_order,
         exercises=[
             WorkoutRoutineExerciseWrite(**item.model_dump())
-            for item in structure.exercises
+            for item in exercises
         ],
     )
     return await _create_routine(db, current_app_user.id, create_payload)

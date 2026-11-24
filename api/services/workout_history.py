@@ -18,6 +18,7 @@ from sqlalchemy.orm import selectinload, joinedload, raiseload
 from api.services.analytics.writes import apply_field, apply_set_context, apply_session_context, json_value, fingerprint
 from api.services.analytics.state import mark_dirty
 
+from api.services.circuit_storage import apply_circuit_set, validate_circuit_session
 from api.schemas.workout_history import (
     WorkoutHistoryDraft,
     WorkoutHistoryExerciseDraft,
@@ -85,7 +86,8 @@ class WorkoutHistoryIdempotencyConflict(WorkoutHistoryError):
 
 _OPTIONAL_SET_METADATA = ("warmup_snapshot", "load_mode", "gym_profile_id", "setup_id", "load_snapshot",
     "analytics_load_snapshot", "anomaly_review", "is_max_reps", "is_anomalous",
-    "shown_target_snapshot", "superset_round", "performance_snapshot", "expected_performance_revision")
+    "shown_target_snapshot", "superset_round", "performance_snapshot", "expected_performance_revision",
+    "circuit_attempt_id", "circuit_fact")
 _OPTIONAL_EXERCISE_METADATA = ("warmup_group", "analytics_load_defaults", "tracking_defaults")
 
 
@@ -142,7 +144,7 @@ def _history_set_state(item: WorkoutHistorySetDraft) -> tuple[object, ...]:
         item.load_mode, item.gym_profile_id, item.setup_id, item.load_snapshot,
         json_value(item.analytics_load_snapshot), review_input_state(item.anomaly_review),
         item.is_max_reps, item.shown_target_snapshot, item.superset_round,
-        json_value(item.performance_snapshot),
+        json_value(item.performance_snapshot), item.circuit_attempt_id, json_value(item.circuit_fact),
     )
 
 
@@ -459,6 +461,10 @@ async def _replace_exercises(
             if target_set.performance_snapshot is None:
                 apply_set_context(target_set, source_set, target_exercise, is_new=target_set.id is None)
             _apply_set_fields(target_set, source_set)
+            try:
+                apply_circuit_set(target_set, source_set)
+            except ValueError as error:
+                raise HTTPException(422, detail=str(error)) from error
             await review_set(db, workout, target_exercise, target_set, previous_review=previous_review)
             if "warmup_snapshot" in source_set.model_fields_set:
                 try:
@@ -551,6 +557,8 @@ async def create_history_workout(
         # Manual/screenshot historical creation never reconstructs absent mass.
         await apply_session_context(db, workout, draft)
         await _replace_exercises(db, workout, draft, exercise_by_id)
+        if any(row.circuit_attempt_id or row.circuit_fact for item in draft.exercises for row in item.sets):
+            raise HTTPException(422, detail="circuit facts require an existing attempt")
         _enqueue_recalculation(
             db,
             workout.id,
@@ -612,6 +620,10 @@ async def replace_history_workout(
         )
         await apply_session_context(db, workout, draft)
         await _replace_exercises(db, workout, draft, exercise_by_id)
+        try:
+            await validate_circuit_session(db, workout)
+        except ValueError as error:
+            raise HTTPException(422, detail=str(error)) from error
         # Tombstones can suppress requested children. Invalidate accepted facts,
         # not a request which ended up making no effective change.
         if before == await fingerprint(db, workout.id):
@@ -662,7 +674,8 @@ def _draft_sets_from_exercise(
             "load_snapshot": workout_set.load_snapshot,
             **{field: getattr(workout_set, "performance_revision" if field == "expected_performance_revision" else field) for field in (
                 'analytics_load_snapshot', 'anomaly_review', 'is_max_reps', 'is_anomalous',
-                'shown_target_snapshot', 'superset_round', 'performance_snapshot', 'expected_performance_revision')},
+                'shown_target_snapshot', 'superset_round', 'performance_snapshot', 'expected_performance_revision',
+                'circuit_attempt_id', 'circuit_fact')},
         }
         for workout_set in exercise.sets
     ]

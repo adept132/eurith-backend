@@ -2,6 +2,30 @@ import random
 from api.services.exercise_selection_engine import SelectedExercise, group_supersets
 
 
+def test_four_compatible_exercises_keep_three_sets():
+    items = [sel(index, 3, muscle) for index, muscle in enumerate(
+        ("chest", "biceps", "calves", "abs"), start=1,
+    )]
+    out = group_supersets(items, random.Random(1), max_size=4)
+    groups = {row.superset_group_id for row in out}
+    assert len(groups) == 1 and None not in groups
+    assert [row.sets for row in out] == [3, 3, 3, 3]
+
+
+def test_trim_reclassifies_uneven_group():
+    from api.services.plan_duration import _normalize_groups
+
+    items = [sel(index, 3, muscle) for index, muscle in enumerate(
+        ("chest", "biceps", "calves", "abs"), start=1,
+    )]
+    for row in items:
+        row.superset_group_id = "group"
+    items[-1].sets = 2
+    result = _normalize_groups(items)
+    assert [row.superset_group_id for row in result] == ["group", "group", "group", None]
+    assert [row.sets for row in result] == [3, 3, 3, 2]
+
+
 def sel(id, tier, primary, sec=None):
     return SelectedExercise(exercise_id=id, name=f"e{id}", sets=3, order_index=id,
                             superset_group_id=None, fatigue_tier=tier,

@@ -4,6 +4,8 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass
+from collections import defaultdict
+from api.schemas.circuit import CircuitBlock
 from typing import Iterable, Literal
 
 from api.services import equipment as equip
@@ -92,15 +94,22 @@ def _blocks(exercises: list[SelectedExercise]) -> list[list[SelectedExercise]]:
 
 def estimate_duration_seconds(
     exercises: list[SelectedExercise], pool_by_id: dict[int, object], config: DurationConfig,
+    circuit_blocks: list[CircuitBlock] | None = None,
 ) -> int:
     if not exercises:
         return 0
     total = STARTUP_SECONDS
     blocks = _blocks(exercises)
     previous_rest = 0
+    definitions = {block.group_id: block for block in circuit_blocks or []}
     for block_index, block in enumerate(blocks):
         setup = sum(preparation_seconds(pool_by_id[row.exercise_id]) for row in block)
         total += setup if block_index == 0 else max(previous_rest, setup)
+        definition = definitions.get(block[0].superset_group_id)
+        if definition and definition.mode == "timed_amrap":
+            total += definition.time_limit_seconds
+            previous_rest = 0
+            continue
         if len(block) == 1:
             row = block[0]
             execution = sum(_row_execution(row, pool_by_id[row.exercise_id], config, ordinal) for ordinal in range(1,row.sets+1))
@@ -117,15 +126,15 @@ def estimate_duration_seconds(
                 _row_execution(row, pool_by_id[row.exercise_id], config, round_index+1) for row in active)
             total += max(0, len(active) - 1) * SUPERSET_SWITCH_SECONDS
             if round_index < rounds - 1:
-                total += block_rest
+                total += definition.rest_seconds if definition else block_rest
         previous_rest = block_rest
     return int(total)
 
 
-def _copy_with_sets(exercise: SelectedExercise, sets: int, group_id=None) -> SelectedExercise:
+def _copy_with_sets(exercise: SelectedExercise, sets: int) -> SelectedExercise:
     return SelectedExercise(
         exercise_id=exercise.exercise_id, name=exercise.name, sets=sets,
-        order_index=exercise.order_index, superset_group_id=group_id if group_id is not None else exercise.superset_group_id,
+        order_index=exercise.order_index, superset_group_id=exercise.superset_group_id,
         fatigue_tier=exercise.fatigue_tier, primary_muscle=exercise.primary_muscle,
         secondary_muscle=exercise.secondary_muscle,
         tracking_prescription=exercise.tracking_prescription,
@@ -134,18 +143,35 @@ def _copy_with_sets(exercise: SelectedExercise, sets: int, group_id=None) -> Sel
 
 
 def _normalize_groups(exercises: list[SelectedExercise]) -> list[SelectedExercise]:
-    counts: dict[str, int] = {}
+    groups = defaultdict(list)
     for row in exercises:
         if row.superset_group_id:
-            counts[row.superset_group_id] = counts.get(row.superset_group_id, 0) + 1
-    result = []
-    for index, row in enumerate(exercises):
-        group_size = counts.get(row.superset_group_id, 0) if row.superset_group_id else 0
-        group = row.superset_group_id if group_size in (2, 3) else None
-        copied = _copy_with_sets(row, row.sets, group_id=group)
-        copied.order_index = index
-        result.append(copied)
-    return result
+            groups[row.superset_group_id].append(row)
+    kept = {}
+    for group, rows in groups.items():
+        if len(rows) > 3:
+            by_sets = defaultdict(list)
+            for row in rows:
+                by_sets[row.sets].append(row)
+            rows = max(by_sets.values(), key=len)
+        if len(rows) > 1:
+            kept[group] = rows
+
+    ordered = []
+    emitted = set()
+    for row in exercises:
+        group = row.superset_group_id
+        if group in kept and any(member is row for member in kept[group]):
+            if group not in emitted:
+                ordered.extend(_copy_with_sets(member, member.sets) for member in kept[group])
+                emitted.add(group)
+        else:
+            copy = _copy_with_sets(row, row.sets)
+            copy.superset_group_id = None
+            ordered.append(copy)
+    for index, row in enumerate(ordered):
+        row.order_index = index
+    return ordered
 
 
 def fit_to_duration(
@@ -207,7 +233,7 @@ def fit_to_duration(
                 -row.order_index,
             ))
             current.remove(victim)
-            current = _normalize_groups(current)
+        current = _normalize_groups(current)
         reduced = True
         estimate = estimate_duration_seconds(current, pool_by_id, config)
 

@@ -34,6 +34,7 @@ from api.services.progression.engine import plan_exercise
 from api.services.progression.resolve import override_for
 from api.services.readiness import repository as readiness_repo
 from api.services.workout_superset_service import WorkoutSupersetService
+from api.services.circuit_engine import has_open_timed_circuit
 from api.services.workout_set_context import CONTEXT_KEYS, resolve_set_context
 from api.services.load_context import resolve_load_context
 from api.services.workout_lifecycle import (
@@ -105,6 +106,8 @@ async def _apply_owned_transition(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Workout not found",
         )
+    if transition is pause_workout_session and has_open_timed_circuit(workout):
+        raise HTTPException(409, detail={"error": "circuit_result_required"})
     try:
         transition(workout, datetime.now(timezone.utc))
     except InvalidWorkoutTransition as exc:
@@ -962,6 +965,10 @@ async def delete_workout_session_exercise(
             detail="Workout is not active",
         )
 
+    if session_exercise.superset_group and has_open_timed_circuit(workout, session_exercise.superset_group):
+        raise HTTPException(409, detail={"error": "circuit_result_required"})
+    if workout.circuit_blocks:
+        workout.circuit_blocks = [block for block in workout.circuit_blocks if block['group_id'] != str(session_exercise.superset_group)]
     deleted_exercise_id = session_exercise.id
 
     await record_child_deletion(db, workout, "workout_exercise", session_exercise.client_uuid, session_exercise.id)

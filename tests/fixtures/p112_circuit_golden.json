@@ -1,0 +1,159 @@
+[
+  {
+    "name": "warmup_and_drafts",
+    "planned_rounds": 3,
+    "rows": [
+      [
+        {
+          "set_number": 1,
+          "set_type": "warmup",
+          "is_completed": true
+        },
+        {
+          "set_number": 2,
+          "set_type": "normal",
+          "is_completed": false
+        }
+      ],
+      [
+        {
+          "set_number": 1,
+          "set_type": "normal",
+          "is_completed": false
+        }
+      ]
+    ],
+    "skips": [],
+    "completed": 0,
+    "current": 1
+  },
+  {
+    "name": "one_working_round_with_drop",
+    "planned_rounds": 3,
+    "rows": [
+      [
+        {
+          "set_number": 1,
+          "set_type": "normal",
+          "is_completed": true
+        },
+        {
+          "set_number": 2,
+          "set_type": "drop",
+          "parent_set_id": 1,
+          "is_completed": true
+        }
+      ],
+      [
+        {
+          "set_number": 1,
+          "set_type": "normal",
+          "is_completed": true
+        }
+      ]
+    ],
+    "skips": [],
+    "completed": 1,
+    "current": 2
+  },
+  {
+    "name": "gap_in_second_round",
+    "planned_rounds": 3,
+    "rows": [
+      [
+        {
+          "set_number": 1,
+          "superset_round": 1,
+          "set_type": "normal",
+          "is_completed": true
+        },
+        {
+          "set_number": 2,
+          "superset_round": 3,
+          "set_type": "normal",
+          "is_completed": true
+        }
+      ],
+      [
+        {
+          "set_number": 1,
+          "superset_round": 1,
+          "set_type": "normal",
+          "is_completed": true
+        },
+        {
+          "set_number": 2,
+          "superset_round": 2,
+          "set_type": "normal",
+          "is_completed": true
+        },
+        {
+          "set_number": 3,
+          "superset_round": 3,
+          "set_type": "normal",
+          "is_completed": true
+        }
+      ]
+    ],
+    "skips": [
+      {
+        "member_id": "a",
+        "round_number": 2
+      }
+    ],
+    "completed": 2,
+    "current": null
+  },
+  {
+    "name": "legacy_uneven_rounds",
+    "rows": [
+      [
+        {
+          "set_number": 1,
+          "is_completed": true
+        },
+        {
+          "set_number": 2,
+          "is_completed": true
+        }
+      ],
+      [
+        {
+          "set_number": 1,
+          "is_completed": true
+        }
+      ]
+    ],
+    "skips": [],
+    "completed": 1,
+    "current": 2
+  },
+  {
+    "name": "planned_uneven_rounds",
+    "targets": [
+      2,
+      1
+    ],
+    "rows": [
+      [
+        {
+          "set_number": 1,
+          "is_completed": true
+        },
+        {
+          "set_number": 2,
+          "is_completed": true
+        }
+      ],
+      [
+        {
+          "set_number": 1,
+          "is_completed": true
+        }
+      ]
+    ],
+    "skips": [],
+    "completed": 2,
+    "current": null
+  }
+]

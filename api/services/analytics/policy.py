@@ -32,6 +32,10 @@ def strictly_greater(a: float, b: float) -> bool:
 
 
 def eligible(raw: RawSetFact, metric: str) -> bool:
+    if raw.circuit_fact is not None:
+        from api.services.circuit_engine import circuit_tonnage
+        has_fact = raw.finished_at is not None and raw.circuit_fact['state'] == 'performed'
+        return has_fact and (metric == 'work_sets' or (metric == 'tonnage' and circuit_tonnage(raw.circuit_fact) > 0))
     if raw.performance_snapshot is not None:
         if raw.finished_at is None or raw.is_anomalous:
             return False

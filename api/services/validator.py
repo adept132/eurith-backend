@@ -85,7 +85,7 @@ class AntiSuicideValidator:
         return True
 
     @classmethod
-    def validate_workout_plan(cls, experience_level: str, exercises: List[PlanExerciseInput]) -> bool:
+    def validate_workout_plan(cls, experience_level: str, exercises: List[PlanExerciseInput], *, timed_groups=()) -> bool:
         """
         Проверяет тренировочный план на жесткие лимиты объемов и синергию в суперсетах.
         """
@@ -97,7 +97,8 @@ class AntiSuicideValidator:
 
         for ex in exercises:
             # Считаем прямой (Primary) объем на мышечную группу
-            muscle_volumes[ex.primary_muscle] = muscle_volumes.get(ex.primary_muscle, 0) + ex.target_sets
+            assigned_sets = 0 if str(ex.superset_group_id) in timed_groups else ex.target_sets
+            muscle_volumes[ex.primary_muscle] = muscle_volumes.get(ex.primary_muscle, 0) + assigned_sets
 
             # Проверяем лимит
             if muscle_volumes[ex.primary_muscle] > user_cap:
@@ -120,7 +121,8 @@ class AntiSuicideValidator:
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail="Суперсет должен содержать как минимум два упражнения."
                 )
-            if len(group_exercises) > 3:
+            if (str(group_id) not in timed_groups and len(group_exercises) > 3
+                    and len({ex.target_sets for ex in group_exercises}) > 1):
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail="Суперсет может содержать не больше трёх упражнений."

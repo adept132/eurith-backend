@@ -10,6 +10,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from sqlalchemy import delete, select
 from api.deps import get_db
+from api.services.circuit_engine import plan_circuit_blocks
+from pydantic import TypeAdapter
+from api.schemas.circuit import CircuitBlock
 from api.schemas.plan import WorkoutPlanCreate, PlanApplyRequest
 from api.services.app_user_service import get_current_app_user
 from api.services.models import Mesocycle, MesocyclePhase, WorkoutPlan, AppUserProfile, WorkoutPlanExercise, \
@@ -500,6 +503,26 @@ async def _generation_comparison(db, current_user, blueprint, days, target_date,
     )
 
 
+def _circuit_blocks(rows, definitions=None, config=None):
+    from api.services.plan_duration import rest_seconds
+    duration = DurationConfig(
+        timer_mode=config.timer_mode, fixed_rest_seconds=config.fixed_rest_seconds,
+        day_effort=config.day_effort, rest_timer_policy=config.rest_timer_policy,
+    ) if config else DurationConfig()
+    try:
+        return plan_circuit_blocks(rows, definitions, lambda row: rest_seconds(row.fatigue_tier, duration))
+    except ValueError as error:
+        raise HTTPException(422, detail=str(error)) from error
+
+
+def _timed_circuit_ids(blocks):
+    return {block.group_id for block in blocks or [] if block.mode == 'timed_amrap'}
+
+
+def _circuit_json(rows, definitions=None, config=None):
+    return [block.model_dump(mode="json") for block in _circuit_blocks(rows, definitions, config)] or None
+
+
 @router.post("/estimate-duration")
 async def estimate_manual_plan_duration(
     request: PlanDurationRequest,
@@ -527,10 +550,11 @@ async def estimate_manual_plan_duration(
         tracking_prescription=row.tracking_prescription, override_reps=row.override_reps,
     ) for row in sorted(request.exercises, key=lambda item: item.order_index)]
     config = request.config
+    blocks = _circuit_blocks(request.exercises, request.circuit_blocks, config)
     seconds = estimate_duration_seconds(selected, pool_by_id, DurationConfig(
         timer_mode=config.timer_mode, fixed_rest_seconds=config.fixed_rest_seconds,
         day_effort=config.day_effort, rest_timer_policy=config.rest_timer_policy,
-    ))
+    ), blocks)
     return {"estimated_duration_seconds": seconds, "approximate": True}
 
 
@@ -688,6 +712,8 @@ async def generate_plan(request: GeneratePlanRequest,
             resolved_accents,
             disliked_ids,
         ))
+    for day in days_out:
+        day.circuit_blocks = _circuit_blocks(day.exercises, day.circuit_blocks, request.config)
     return GeneratePlanResponse(
         days=days_out,
         inputs=inputs,
@@ -760,7 +786,9 @@ async def preview_generated_plan(
             if exercise.superset_group_id:
                 key = str(exercise.superset_group_id)
                 group_sizes[key] = group_sizes.get(key, 0) + 1
-        if any(size > request.config.max_superset_size for size in group_sizes.values()):
+        blocks = _circuit_blocks(day.exercises, day.circuit_blocks, request.config)
+        explicit = {block.group_id for block in day.circuit_blocks or []}
+        if any(size > request.config.max_superset_size for group, size in group_sizes.items() if group not in explicit):
             raise HTTPException(
                 400,
                 f"В одном суперсете может быть не больше {request.config.max_superset_size} упражнений",
@@ -775,6 +803,7 @@ async def preview_generated_plan(
                 target_sets=exercise.target_sets,
                 superset_group_id=exercise.superset_group_id,
             ) for exercise in day.exercises],
+            timed_groups=_timed_circuit_ids(blocks),
         )
         effort = effort_by_tag.get(_base_day_tag(day.day_tag).lower(), request.config.day_effort)
         estimated_seconds = estimate_duration_seconds(
@@ -786,8 +815,10 @@ async def preview_generated_plan(
                 day_effort=effort,
                 rest_timer_policy=request.config.rest_timer_policy or rest_timer_policy(profile.settings),
             ),
+            blocks,
         )
         refreshed_day = day.model_copy(update={
+            "circuit_blocks": blocks,
             "estimated_duration_seconds": estimated_seconds,
             "duration_limit_met": request.config.duration_minutes is None
                 or estimated_seconds <= request.config.duration_minutes * 60,
@@ -986,11 +1017,14 @@ async def create_workout_plan(  # <--- СДЕЛАЛИ ASYNC
         ) for ex in plan_data.exercises
     ]
 
-    AntiSuicideValidator.validate_workout_plan(experience_level, exercises_input)
+    AntiSuicideValidator.validate_workout_plan(
+        experience_level, exercises_input, timed_groups=_timed_circuit_ids(plan_data.circuit_blocks),
+    )
 
     from api.services.replacements.plan_configuration import validate_plan_configuration
     gym_id = await validate_plan_configuration(db, current_user.id, plan_data.exercises)
     new_plan = WorkoutPlan(
+        circuit_blocks=_circuit_json(plan_data.exercises, plan_data.circuit_blocks),
         gym_profile_id=gym_id,
         app_user_id=current_user.id,
         name=plan_data.name,
@@ -1093,7 +1127,9 @@ async def update_workout_plan(
             target_sets=ex.target_sets, superset_group_id=ex.superset_group_id
         ) for ex in plan_data.exercises
     ]
-    AntiSuicideValidator.validate_workout_plan(experience_level, exercises_input)
+    AntiSuicideValidator.validate_workout_plan(
+        experience_level, exercises_input, timed_groups=_timed_circuit_ids(plan_data.circuit_blocks),
+    )
 
     # Exact slot identity is required for absent-field preservation; never guess by exercise ID.
     existing = {row.id: row for row in (await db.scalars(select(WorkoutPlanExercise).where(WorkoutPlanExercise.plan_id == plan.id))).all()}
@@ -1113,6 +1149,10 @@ async def update_workout_plan(
                     setattr(incoming, field, copy.deepcopy(getattr(old, field)))
     from api.services.replacements.plan_configuration import validate_plan_configuration
     plan.gym_profile_id = await validate_plan_configuration(db, current_user.id, plan_data.exercises, plan.gym_profile_id)
+    if 'circuit_blocks' in plan_data.model_fields_set or plan.circuit_blocks is None:
+        plan.circuit_blocks = _circuit_json(plan_data.exercises, plan_data.circuit_blocks)
+    else:
+        _circuit_blocks(plan_data.exercises, TypeAdapter(list[CircuitBlock]).validate_python(plan.circuit_blocks))
     # Обновляем метаданные
     plan.name = plan_data.name
     plan.day_tag = plan_data.day_tag
@@ -1504,6 +1544,7 @@ async def apply_plan_to_calendar(
 
     # 2. Создаем новую тренировочную сессию
     new_session = WorkoutSession(
+        circuit_blocks=copy.deepcopy(plan.circuit_blocks),
         app_user_id=current_user.id,
         source="plan",
         status="active",
@@ -1544,7 +1585,10 @@ async def apply_plan_to_calendar(
     from api.services.progression.metric_repository import load_metric_history_batch
     metric_history = await load_metric_history_batch(db, current_user.id, [item.exercise_id for item in plan.exercises])
     # 3. Переносим упражнения из плана в сессию
+    circuit_definitions = {block["group_id"]: block for block in new_session.circuit_blocks or []}
     for plan_ex in plan.exercises:
+        block = circuit_definitions.get(str(plan_ex.superset_group_id))
+        timed = block is not None and block["mode"] == "timed_amrap"
         session_ex = WorkoutSessionExercise(
             workout_session_id=new_session.id,
             exercise_id=plan_ex.exercise_id,
@@ -1558,7 +1602,7 @@ async def apply_plan_to_calendar(
             # на 3 подхода, даже если план говорил, скажем, 5. Строки
             # WorkoutSessionSet ниже создаются по plan_ex.target_sets
             # правильно, разъезжались только они и предписание.
-            target_sets=plan_ex.target_sets,
+            target_sets=None if timed else plan_ex.target_sets,
             tracking_defaults=deepcopy(plan_ex.tracking_prescription),
             active_load_mode=plan_ex.load_mode,
             active_setup_id=plan_ex.setup_id,
@@ -1567,7 +1611,7 @@ async def apply_plan_to_calendar(
         await db.flush()  # Получаем ID упражнения в сессии
 
         # 4. Создаем пустые подходы в соответствии с target_sets
-        for set_num in range(1, plan_ex.target_sets + 1):
+        for set_num in range(1, (session_ex.target_sets or 0) + 1):
             new_set = WorkoutSessionSet(
                 workout_session_exercise_id=session_ex.id,
                 set_number=set_num,
@@ -1579,6 +1623,8 @@ async def apply_plan_to_calendar(
         # Resolve saved slot range/RIR before building the future assignment.
         session_ex.exercise = exercises_by_id.get(plan_ex.exercise_id)
         apply_plan_slot_range(session_ex, plan_ex)
+        if timed:
+            continue
         ctx = await progression_repo.build_context(
             db,
             session_ex,
@@ -1673,8 +1719,10 @@ async def confirm_generated_plan(request: ConfirmPlanRequest,
             [PlanExerciseInput(exercise_id=e.exercise_id, fatigue_tier=e.fatigue_tier,
                                primary_muscle=e.primary_muscle, secondary_muscle=e.secondary_muscle,
                                target_sets=e.target_sets,
-                               superset_group_id=e.superset_group_id) for e in day.exercises])
+                               superset_group_id=e.superset_group_id) for e in day.exercises],
+            timed_groups=_timed_circuit_ids(day.circuit_blocks))
         plan = WorkoutPlan(app_user_id=current_user.id,
+                           circuit_blocks=_circuit_json(day.exercises, day.circuit_blocks, request.config),
                            gym_profile_id=gym.id if gym else None,
                            gym_snapshot=copy.deepcopy(gym_snapshot),
                            name=f"{day.day_name} (сгенерировано)",

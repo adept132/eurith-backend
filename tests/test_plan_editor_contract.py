@@ -42,9 +42,17 @@ def test_singleton_superset_is_rejected():
         AntiSuicideValidator.validate_workout_plan("advanced", [_validator_row(1, uuid4())])
 
 
-def test_superset_larger_than_three_is_rejected():
+def test_four_exercise_superset_with_equal_assignments_is_allowed():
+    group_id = uuid4()
+    assert AntiSuicideValidator.validate_workout_plan(
+        "advanced", [_validator_row(index, group_id) for index in range(1, 5)],
+    )
+
+
+def test_superset_larger_than_three_with_uneven_assignments_is_rejected():
     group_id = uuid4()
     with pytest.raises(HTTPException, match="не больше трёх"):
         AntiSuicideValidator.validate_workout_plan(
-            "advanced", [_validator_row(index, group_id) for index in range(1, 5)],
+            "advanced", [_validator_row(index, group_id).model_copy(update={"target_sets": index})
+                         for index in range(1, 5)],
         )

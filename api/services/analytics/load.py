@@ -25,6 +25,11 @@ def lombardi(weight_kg: float, reps: int) -> float | None:
 
 
 def normalize_set(raw: RawSetFact, *, comparison_cache: dict | None = None) -> NormalizedSetFact:
+    if raw.circuit_fact is not None:
+        from api.services.circuit_engine import circuit_tonnage
+        return NormalizedSetFact(**{name: getattr(raw, name) for name in _RAW_FIELD_NAMES},
+            e1rm_weight_kg=None, e1rm_reps=None, tonnage_kg=circuit_tonnage(raw.circuit_fact) or None,
+            rir=raw.circuit_fact.get('rir'), comparison_key='timed_amrap', unavailable=())
     context = raw.load_context or {}
     reasons = []
     weight = None

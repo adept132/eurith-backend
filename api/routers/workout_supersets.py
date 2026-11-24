@@ -1,6 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+from api.schemas.circuit import CircuitAttempt, CircuitFact
+from pydantic import BaseModel
 
 from api.deps import get_db
 from api.schemas.supersets import (
@@ -16,9 +19,42 @@ from api.services.models import AppUser, WorkoutSessionExercise, WorkoutSession
 router = APIRouter(prefix="/workout-supersets", tags=["workout-supersets"])
 
 
+class CircuitHistoryItem(BaseModel):
+    attempt: CircuitAttempt
+    facts: list[CircuitFact]
+
+
+@router.get("/circuit-history/{exercise_id}", response_model=list[CircuitHistoryItem])
+async def circuit_history(
+    exercise_id: int,
+    session: AsyncSession = Depends(get_db),
+    app_user: AppUser = Depends(get_current_app_user),
+):
+    workouts = (await session.scalars(
+        select(WorkoutSession).where(
+            WorkoutSession.app_user_id == app_user.id,
+            WorkoutSession.status == "finished",
+            WorkoutSession.circuit_attempts.is_not(None),
+            WorkoutSession.exercises.any(WorkoutSessionExercise.exercise_id == exercise_id),
+        ).options(selectinload(WorkoutSession.exercises).selectinload(WorkoutSessionExercise.sets))
+        .order_by(WorkoutSession.finished_at.desc()).limit(50)
+    )).all()
+    result = []
+    for workout in workouts:
+        facts = [row.circuit_fact for exercise in workout.exercises for row in exercise.sets if row.circuit_fact]
+        for attempt in reversed(workout.circuit_attempts or []):
+            if (attempt["block"]["mode"] == "timed_amrap" and attempt["status"] == "saved" and
+                    any(member["exercise_id"] == exercise_id for member in attempt["block"]["members"])):
+                result.append(CircuitHistoryItem(
+                    attempt=attempt, facts=[fact for fact in facts if fact["position"]["attempt_id"] == attempt["attempt_id"]],
+                ))
+    return result
+
+
 @router.get("/{superset_group}", response_model=SupersetFlowResponse)
 async def get_superset_flow(
     superset_group: str,
+    workout_id: int | None = None,
     session: AsyncSession = Depends(get_db),
     app_user: AppUser = Depends(get_current_app_user),
 ):
@@ -26,6 +62,7 @@ async def get_superset_flow(
         session=session,
         app_user_id=app_user.id,
         superset_group=superset_group,
+        workout_id=workout_id,
     )
     return SupersetFlowResponse(**data)
 

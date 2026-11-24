@@ -7,6 +7,7 @@ from typing import Any, TypedDict
 
 @dataclass(frozen=True)
 class RawSetFact:
+    circuit_fact: dict[str, Any] | None = field(default=None, kw_only=True)
     set_uuid: str | None = field(default=None, kw_only=True)
     performance_snapshot: dict[str, Any] | None = field(default=None, kw_only=True)
     parent_set_id: int | None = field(default=None, kw_only=True)

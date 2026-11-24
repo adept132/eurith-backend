@@ -1,4 +1,5 @@
 from api.schemas.exercise_tracking import TrackingMetric
+from api.schemas.circuit import CircuitBlock
 from api.schemas.tracking_configuration import TrackingTemplateJSON
 from datetime import date
 
@@ -37,6 +38,7 @@ class PlanExerciseCreate(BaseModel):
 
 # Главная схема создания плана
 class WorkoutPlanCreate(BaseModel):
+    circuit_blocks: list[CircuitBlock] | None = None
     name: str = Field(..., max_length=255, example="Push - Adaptive - Hard")
 
     # Теги для каскадной фильтрации
@@ -80,7 +82,7 @@ class GenerateConfig(BaseModel):
     band_availability_overrides: dict[UUID, bool] = Field(default_factory=dict)
     allowed_tracking_metrics: list[TrackingMetric] = Field(default_factory=lambda: ["reps"])
     use_supersets: bool = False
-    max_superset_size: Literal[2, 3] = 2
+    max_superset_size: int = Field(default=2, ge=2)
     duration_minutes: Optional[int] = Field(default=None, ge=30, le=120)
     accent_muscle: Optional[str] = None
     accent_muscles: List[str] = Field(default_factory=list, max_length=2)
@@ -100,6 +102,7 @@ class PlanDurationConfig(BaseModel):
 
 
 class PlanDurationRequest(BaseModel):
+    circuit_blocks: list[CircuitBlock] | None = None
     exercises: list[PlanExerciseCreate] = Field(max_length=100)
     config: PlanDurationConfig = Field(default_factory=PlanDurationConfig)
 
@@ -145,6 +148,7 @@ class GeneratedExerciseOut(BaseModel):
 
 
 class GeneratedDayOut(BaseModel):
+    circuit_blocks: list[CircuitBlock] | None = None
     day_tag: str
     day_name: str
     schedule_tags: List[str] = Field(default_factory=list)
@@ -179,7 +183,7 @@ class GenerationInputSummary(BaseModel):
     accent_muscles: List[str] = Field(default_factory=list)
     repeated_days_mode: Literal["shared", "separate"] = "shared"
     use_supersets: bool = False
-    max_superset_size: Literal[2, 3] = 2
+    max_superset_size: int = Field(default=2, ge=2)
     timer_mode: Literal["smart", "fixed"] = "smart"
     fixed_rest_seconds: int = 120
     day_effort: str = "medium"

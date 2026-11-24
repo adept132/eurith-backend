@@ -1,6 +1,7 @@
 from __future__ import annotations
 from api.services.exercise_tracking.writes import apply_tracking_payload, apply_tracking_defaults, validate_tracking_defaults_owner
 from api.services.execution_state import merge_mode, merge_exercise, retire_slots
+from api.services.circuit_storage import apply_circuit_set, validate_circuit_session
 
 from api.services.analytics.writes import apply_field, apply_set_context, apply_session_context, fingerprint, json_value
 from api.services.analytics.state import mark_dirty
@@ -297,6 +298,24 @@ async def _apply_snapshot(
             )
 
     # 4. Скалярные поля (клиент-авторитетно).
+    had_circuit_attempts = bool(workout.circuit_attempts)
+    if "circuit_blocks" in payload.model_fields_set:
+        workout.circuit_blocks = [block.model_dump(mode="json") for block in payload.circuit_blocks or []]
+    if "circuit_attempts" in payload.model_fields_set:
+        previous_attempts = {item["attempt_id"]: item for item in workout.circuit_attempts or []}
+        incoming_attempts = [attempt.model_dump(mode="json") for attempt in payload.circuit_attempts or []]
+        stages = {'running': 0, 'awaiting_result': 1, 'saved': 2}
+        for attempt in incoming_attempts:
+            previous = previous_attempts.get(attempt["attempt_id"])
+            if previous and any(previous.get(key) != attempt.get(key) for key in (
+                "block", "member_bindings", "started_at", "deadline_at",
+            )):
+                raise HTTPException(422, detail="started circuit assignment is immutable")
+            if previous and (stages[attempt["status"]] < stages[previous["status"]]
+                             or (previous.get("stopped_at") and any(previous[key] != attempt[key] for key in ("stop_reason", "stopped_at")))):
+                raise HTTPException(409, detail={"error": "circuit_attempt_state_conflict"})
+        workout.circuit_attempts = incoming_attempts
+
     if payload.execution_state is not None:
         workout.execution_state = merge_mode(workout.execution_state, payload.execution_state.model_dump(mode="json"))
     workout.source = payload.source
@@ -678,6 +697,10 @@ async def _apply_snapshot(
             # уже выставленный флаг записью False поверх него.
             if set_snap.is_max_reps is not None:
                 workout_set.is_max_reps = set_snap.is_max_reps
+            try:
+                apply_circuit_set(workout_set, set_snap)
+            except ValueError as error:
+                raise HTTPException(422, detail=str(error)) from error
             workout_set.parent_set_id = None  # разрешим во втором проходе
 
             # Синк только помечает аномалию — не поднимаем HTTPException ни при
@@ -746,6 +769,12 @@ async def _apply_snapshot(
         await db.flush()
 
     await apply_session_context(db, workout, payload, is_new=is_new)
+    try:
+        await validate_circuit_session(db, workout, force=had_circuit_attempts or any(
+            row.circuit_attempt_id for exercise in payload.exercises for row in exercise.sets
+        ))
+    except ValueError as error:
+        raise HTTPException(422, detail=str(error)) from error
 
     # 5. Новая версия — её клиент сохранит и пришлёт как base_version.
     workout.sync_version = (workout.sync_version or 0) + 1

@@ -4,6 +4,7 @@ from api.schemas.exercise_tracking import TrackingSetSnapshot, TrackingProfile
 from api.schemas.execution import ExecutionModeState, ExecutionExerciseState
 
 import uuid
+from api.schemas.circuit import CircuitBlock, CircuitAttempt, CircuitFact
 from api.schemas.actual_numbers import ActualReps, ActualWeight
 from api.schemas.analytics_context import BodyMassSnapshot, WorkoutAnalyticsSnapshot, SetLoadSnapshot, AnomalyReview, AnalyticsMassIntent
 from datetime import datetime
@@ -101,6 +102,8 @@ class AutoprogressionResponse(BaseModel):
 
 
 class WorkoutSessionSetResponse(BaseModel):
+    circuit_attempt_id: str | None = None
+    circuit_fact: CircuitFact | None = None
     performance_snapshot: TrackingSetSnapshot | None = None
     performance_revision: int = 0
     analytics_load_snapshot: SetLoadSnapshot | None = None
@@ -193,6 +196,8 @@ class WorkoutChildTombstones(BaseModel):
 
 
 class WorkoutSessionDetailResponse(BaseModel):
+    circuit_blocks: list[CircuitBlock] | None = None
+    circuit_attempts: list[CircuitAttempt] | None = None
     @model_validator(mode='wrap')
     @classmethod
     def project_transferred_remainders(cls, value, handler):
