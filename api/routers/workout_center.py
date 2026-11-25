@@ -10,6 +10,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload, joinedload
 
+from api.services.circuit_engine import circuit_tonnage, has_open_timed_circuit
 from api.deps import get_db
 from api.schemas.mesocycle import UpdateSelectedMesocyclePayload, UpdateMesocyclePhasePayload, \
     UpdateMesocycleContextPayload
@@ -638,6 +639,7 @@ async def start_workout(
 
     # --- СОЗДАЕМ СЕССИЮ ---
     workout = WorkoutSession(
+        circuit_blocks=copy.deepcopy(plan_context.circuit_blocks) if plan_context else None,
         app_user_id=app_user.id,
 
         # ИСПРАВЛЕНИЕ: База ждет слово "split_day", а не "by_parameters"
@@ -731,7 +733,10 @@ async def start_workout(
         plan_exercises_by_order = {
             index: plan_ex for index, plan_ex in enumerate(plan_context.exercises, start=1)
         }
+        circuit_definitions = {block["group_id"]: block for block in workout.circuit_blocks or []}
         for ex_data in compiled_exercises:
+            block = circuit_definitions.get(str(ex_data.get("superset_group")))
+            timed = block is not None and block["mode"] == "timed_amrap"
             plan_ex = plan_exercises_by_order.get(ex_data["order_index"])
             if plan_ex is not None and plan_ex.exercise_id != ex_data["exercise_id"]:
                 plan_ex = None
@@ -744,7 +749,7 @@ async def start_workout(
                 recommended_rir=ex_data.get("recommended_rir"),
                 recommended_rep_min=ex_data.get("recommended_rep_min"),
                 recommended_rep_max=ex_data.get("recommended_rep_max"),
-                target_sets=ex_data.get("target_sets"),
+                target_sets=None if timed else block["planned_rounds"] if block else ex_data.get("target_sets"),
                 tracking_defaults=deepcopy(plan_ex.tracking_prescription) if plan_ex else None,
                 active_load_mode=plan_ex.load_mode if plan_ex else None,
                 active_setup_id=plan_ex.setup_id if plan_ex else None,
@@ -755,6 +760,8 @@ async def start_workout(
             new_ex.exercise = exercises_by_id.get(ex_data["exercise_id"])
 
             apply_plan_slot_range(new_ex, plan_ex)
+            if timed:
+                continue
             ctx = await progression_repo.build_context(
                 session,
                 new_ex,
@@ -819,6 +826,8 @@ async def finish_workout(
             detail="Active workout not found",
         )
 
+    if has_open_timed_circuit(workout):
+        raise HTTPException(409, detail={"error": "circuit_result_required"})
     finished_at = datetime.now(timezone.utc)
     finish_workout_session(workout, finished_at)
 
@@ -901,11 +910,16 @@ async def finish_workout(
         exercise_sets = [s for s in session_exercise.sets if s.is_completed and s.set_type != "warmup"]
 
         sets_count = len(exercise_sets)
-        reps_sum = sum(s.reps or 0 for s in exercise_sets)
+        reps_sum = sum(
+            int(s.circuit_fact.get("actual_value") or 0) if s.circuit_fact and s.circuit_fact["metric"] == "reps"
+            else s.reps or 0 for s in exercise_sets
+        )
 
         exercise_volume = Decimal("0")
         for s in exercise_sets:
-            if s.weight is not None and s.reps is not None:
+            if s.circuit_fact:
+                exercise_volume += Decimal(str(circuit_tonnage(s.circuit_fact)))
+            elif s.weight is not None and s.reps is not None:
                 exercise_volume += Decimal(s.weight) * Decimal(s.reps)
 
         total_sets += sets_count

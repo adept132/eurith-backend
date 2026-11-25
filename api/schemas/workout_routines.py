@@ -52,7 +52,11 @@ def _validate_contiguous(exercises: list[WorkoutRoutineExerciseWrite]) -> list[W
     return exercises
 
 
+from api.schemas.circuit import CircuitBlock
+
+
 class WorkoutRoutineCreate(BaseModel):
+    circuit_blocks: list[CircuitBlock] | None = None
     client_uuid: str | None = Field(default=None, min_length=1, max_length=64)
     name: str = Field(min_length=1, max_length=255)
     notes: str | None = Field(default=None, max_length=4000)
@@ -79,6 +83,7 @@ class WorkoutRoutineCreate(BaseModel):
 
 
 class WorkoutRoutineUpdate(BaseModel):
+    circuit_blocks: list[CircuitBlock] | None = None
     base_revision: int = Field(ge=0)
     name: str | None = Field(default=None, min_length=1, max_length=255)
     notes: str | None = Field(default=None, max_length=4000)
@@ -142,6 +147,7 @@ class WorkoutRoutineExerciseRead(BaseModel):
 
 
 class WorkoutRoutineRead(BaseModel):
+    circuit_blocks: list[CircuitBlock] | None = None
     model_config = ConfigDict(from_attributes=True)
 
     id: int

@@ -18,6 +18,7 @@ from api.services.models import (
     TrainingBlock,
     UserCalendarDay,
     VolumeWindow,
+    WorkoutPlan,
     WorkoutPlanExercise,
     WorkoutSession,
     WorkoutSessionExercise,
@@ -34,6 +35,10 @@ from api.services.volume.measure import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _timed_groups(definitions):
+    return {block['group_id'] for block in definitions or [] if block['mode'] == 'timed_amrap'}
 
 # [КОНФИГ] Уровень усилия, при котором окно считается разгрузочным.
 # Совпадает с periodization.params.DELOAD_TIER; дублируется здесь, чтобы
@@ -413,14 +418,17 @@ async def prescribed_for(
 
     plan_ids = {d.plan_id for d in days}
     rows = (await session.execute(
-        select(WorkoutPlanExercise, Exercise)
+        select(WorkoutPlanExercise, Exercise, WorkoutPlan.circuit_blocks)
+        .join(WorkoutPlan, WorkoutPlan.id == WorkoutPlanExercise.plan_id)
         .join(Exercise, WorkoutPlanExercise.exercise_id == Exercise.id)
         .where(WorkoutPlanExercise.plan_id.in_(plan_ids))
     )).all()
 
     by_plan: dict[int, list] = {}
     exercise_by_id: dict[int, Exercise] = {}
-    for plan_exercise, exercise in rows:
+    for plan_exercise, exercise, definitions in rows:
+        if str(plan_exercise.superset_group_id) in _timed_groups(definitions):
+            continue
         by_plan.setdefault(plan_exercise.plan_id, []).append(plan_exercise)
         exercise_by_id[exercise.id] = exercise
 
@@ -514,11 +522,14 @@ async def physical_set_totals(
     if days:
         plan_ids = {day.plan_id for day in days}
         rows = (await session.execute(
-            select(WorkoutPlanExercise).where(WorkoutPlanExercise.plan_id.in_(plan_ids))
-        )).scalars().all()
+            select(WorkoutPlanExercise, WorkoutPlan.circuit_blocks)
+            .join(WorkoutPlan, WorkoutPlan.id == WorkoutPlanExercise.plan_id)
+            .where(WorkoutPlanExercise.plan_id.in_(plan_ids))
+        )).all()
         by_plan: dict[int, list] = {}
-        for row in rows:
-            by_plan.setdefault(row.plan_id, []).append(row)
+        for row, definitions in rows:
+            if str(row.superset_group_id) not in _timed_groups(definitions):
+                by_plan.setdefault(row.plan_id, []).append(row)
         for day in days:
             compiled = [
                 {"exercise_id": row.exercise_id, "target_sets": row.target_sets}

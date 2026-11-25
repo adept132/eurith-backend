@@ -157,8 +157,11 @@ async def start_routine(
     from api.services.progression.metric_repository import load_metric_history_batch
     metric_history = await load_metric_history_batch(db, user.id, [item.exercise_id for item in routine.exercises])
     superset_ids: dict[str, str] = {}
+    definitions = {block['group_id']: block for block in routine.circuit_blocks or []}
     for item in routine.exercises:
         fresh_superset = None
+        block = definitions.get(item.superset_group)
+        timed = block is not None and block['mode'] == 'timed_amrap'
         if item.superset_group:
             fresh_superset = superset_ids.setdefault(
                 item.superset_group, str(uuid.uuid4())
@@ -170,7 +173,7 @@ async def start_routine(
             tracking_defaults=deepcopy(item.tracking_prescription),
             order_index=item.order_index,
             superset_group=fresh_superset,
-            target_sets=item.target_sets,
+            target_sets=None if timed else block['planned_rounds'] if block else item.target_sets,
             recommended_rep_min=item.rep_min,
             recommended_rep_max=item.rep_max,
             recommended_rir=item.target_rir,
@@ -179,6 +182,8 @@ async def start_routine(
         db.add(session_exercise)
         await db.flush()
         session_exercise.exercise = item.exercise
+        if timed:
+            continue
 
         has_routine_range = item.rep_min is not None and item.rep_max is not None
         context = await progression_repo.build_context(
@@ -201,6 +206,11 @@ async def start_routine(
             override=override_for(settings, session_exercise.exercise_id),
         )
         progression_repo.persist_prescription(session_exercise, prescription)
+
+    workout.circuit_blocks = [
+        {**deepcopy(block), 'group_id': superset_ids[group]}
+        for group, block in definitions.items() if group in superset_ids
+    ] or None
 
     if analytics_enabled():
         await capture_workout_snapshot(db, workout, explicit_mass=None)

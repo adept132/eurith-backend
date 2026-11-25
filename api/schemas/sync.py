@@ -2,6 +2,7 @@ from __future__ import annotations
 from api.schemas.execution import ExecutionModeState, ExecutionExerciseState
 
 import uuid
+from api.schemas.circuit import CircuitBlock, CircuitAttempt, CircuitFact
 from api.schemas.actual_numbers import ActualReps, ActualWeight
 from api.schemas.analytics_context import WorkoutAnalyticsSnapshot, SetLoadSnapshot, AnomalyReview, AnalyticsMassIntent
 from datetime import datetime
@@ -22,6 +23,8 @@ from api.schemas.workouts import (
 
 
 class SyncSetSnapshot(TrackingWriteRequest):
+    circuit_attempt_id: str | None = None
+    circuit_fact: CircuitFact | None = None
     analytics_load_snapshot: SetLoadSnapshot | None = None
     anomaly_review: AnomalyReview | None = None
     """Снимок одного подхода из локального стора клиента."""
@@ -151,6 +154,8 @@ class SyncExerciseSnapshot(BaseModel):
 
 
 class SyncWorkoutSnapshot(BaseModel):
+    circuit_blocks: list[CircuitBlock] | None = None
+    circuit_attempts: list[CircuitAttempt] | None = None
     replacement_operations: list[dict] = Field(default_factory=list)
 
     execution_state: ExecutionModeState | None = None

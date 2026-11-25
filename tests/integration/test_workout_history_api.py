@@ -225,6 +225,31 @@ async def test_history_list_returns_completed_owned_workouts(
 
 
 @pytest.mark.asyncio
+async def test_history_list_counts_completed_sets_without_planned_placeholders(
+    client, db: AsyncSession, test_user: AppUser, history_exercise: Exercise,
+):
+    workout = await _create_finished_workout(db, test_user.id, history_exercise.id)
+    exercise_id = await db.scalar(select(WorkoutSessionExercise.id).where(
+        WorkoutSessionExercise.workout_session_id == workout.id,
+    ))
+    db.add(WorkoutSessionSet(
+        workout_session_exercise_id=exercise_id,
+        client_uuid="unfinished-set",
+        set_number=2,
+        set_type="normal",
+        weight=80,
+        reps=8,
+        is_completed=False,
+    ))
+    await db.commit()
+
+    response = await client.get("/workouts/history")
+    assert response.status_code == 200, response.text
+    item, = response.json()["workouts"]
+    assert item["sets_count"] == 1
+
+
+@pytest.mark.asyncio
 async def test_patch_rejects_stale_revision_with_server_draft(
     client, db: AsyncSession, test_user: AppUser, history_exercise: Exercise
 ):

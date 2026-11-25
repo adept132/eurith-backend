@@ -655,6 +655,8 @@ class WorkoutSession(Base):
     replacement_operations: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True), nullable=True)
     execution_state: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
     __tablename__ = "workout_sessions"
+    circuit_blocks: Mapped[Optional[list[dict]]] = mapped_column(JSONB(none_as_null=True), nullable=True)
+    circuit_attempts: Mapped[Optional[list[dict]]] = mapped_column(JSONB(none_as_null=True), nullable=True)
     analytics_snapshot: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True), nullable=True)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     # Клиентский идемпотентный ключ для offline-синхронизации (см. /sync/workouts).
@@ -916,6 +918,8 @@ class WorkoutCarryOver(Base):
 
 class WorkoutSessionSet(Base):
     __tablename__ = "workout_session_sets"
+    circuit_attempt_id: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    circuit_fact: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True), nullable=True)
     performance_revision: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
     performance_snapshot: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True), nullable=True)
     analytics_load_snapshot: Mapped[Optional[dict]] = mapped_column(JSONB(none_as_null=True), nullable=True)
@@ -1516,6 +1520,7 @@ class ScheduledWorkout(Base):
 
 class WorkoutPlan(Base):
     __tablename__ = "workout_plans"
+    circuit_blocks: Mapped[Optional[list[dict]]] = mapped_column(JSONB(none_as_null=True), nullable=True)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     app_user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("app_users.id", ondelete="CASCADE"), nullable=False)
@@ -2010,6 +2015,7 @@ class WorkoutRoutine(Base):
     """User-managed one-workout structure, separate from WorkoutPlan."""
 
     __tablename__ = "workout_routines"
+    circuit_blocks: Mapped[Optional[list[dict]]] = mapped_column(JSONB(none_as_null=True), nullable=True)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     app_user_id: Mapped[int] = mapped_column(

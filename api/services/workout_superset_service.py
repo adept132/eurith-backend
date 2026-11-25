@@ -7,12 +7,15 @@ from decimal import Decimal
 from uuid import uuid4
 
 from fastapi import HTTPException
-from sqlalchemy import select, func, or_
+from sqlalchemy import select, func, or_, case
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from api.services.models import WorkoutSession, WorkoutSessionExercise, WorkoutSessionSet
 from api.services.analytics.state import mark_dirty
+from api.schemas.circuit import CircuitAttempt, CircuitFact
+from api.services.circuit_storage import validate_circuit_session
+from api.services.circuit_engine import circuit_tonnage, summarize_circuit, summarize_fixed_rounds
 
 
 async def _structure_rows(session, workout_ids):
@@ -52,6 +55,12 @@ async def _structure(session, owner, *, workout_id=None, session_exercise_id=Non
 async def _finish_structure(session, owner, before):
     workout_ids, rows = before
     if rows != await _structure_rows(session, workout_ids):
+        for workout_id in workout_ids:
+            workout = await session.get(WorkoutSession, workout_id)
+            try:
+                await validate_circuit_session(session, workout)
+            except ValueError as error:
+                raise HTTPException(409, detail=str(error)) from error
         await mark_dirty(session, owner)
     await session.commit()
 
@@ -82,6 +91,9 @@ class WorkoutSupersetService:
     def _volume_total(session_exercise: WorkoutSessionExercise) -> float:
         total = 0.0
         for set_item in session_exercise.sets or []:
+            if getattr(set_item, "circuit_fact", None):
+                total += circuit_tonnage(set_item.circuit_fact)
+                continue
             weight = WorkoutSupersetService._set_weight_to_float(set_item.weight)
             reps = set_item.reps or 0
             total += weight * reps
@@ -91,7 +103,16 @@ class WorkoutSupersetService:
     def _rounds_completed(exercises: list[WorkoutSessionExercise]) -> int:
         if not exercises:
             return 0
-        return min(WorkoutSupersetService._sets_count(ex) for ex in exercises)
+        return WorkoutSupersetService._round_summary(exercises).completed_rounds
+
+    @staticmethod
+    def _round_summary(exercises, definition=None, attempt=None):
+        ids = {member["exercise_id"]: member["member_id"] for member in (definition or {}).get("members", [])}
+        return summarize_fixed_rounds([
+            (ids.get(exercise.exercise_id, str(exercise.id)) if ids else str(exercise.id),
+             exercise.sets or [], getattr(exercise, "target_sets", None))
+            for exercise in exercises
+        ], (definition or {}).get("planned_rounds"), (attempt or {}).get("skipped_positions", []))
 
     @staticmethod
     def _sets_total(exercises: list[WorkoutSessionExercise]) -> int:
@@ -105,8 +126,7 @@ class WorkoutSupersetService:
     def _has_incomplete_round(exercises: list[WorkoutSessionExercise]) -> bool:
         if not exercises:
             return False
-        counts = [WorkoutSupersetService._sets_count(ex) for ex in exercises]
-        return len(set(counts)) > 1
+        return WorkoutSupersetService._round_summary(exercises).has_incomplete_round
 
     @staticmethod
     def _first_incomplete_session_exercise_id(
@@ -115,10 +135,9 @@ class WorkoutSupersetService:
         if not exercises:
             return None
 
-        rounds_completed = WorkoutSupersetService._rounds_completed(exercises)
-
+        pending = WorkoutSupersetService._round_summary(exercises).pending_members
         for exercise in sorted(exercises, key=lambda ex: ex.order_index):
-            if WorkoutSupersetService._sets_count(exercise) == rounds_completed:
+            if str(exercise.id) in pending:
                 return exercise.id
 
         return None
@@ -159,6 +178,9 @@ class WorkoutSupersetService:
             "effort_level": set_item.effort_level,
             "notes": set_item.notes,
             "is_completed": set_item.is_completed,
+            "set_type": set_item.set_type,
+            "parent_set_id": set_item.parent_set_id,
+            "superset_round": set_item.superset_round,
         }
 
     @staticmethod
@@ -252,6 +274,11 @@ class WorkoutSupersetService:
         )
 
         labels = WorkoutSupersetService._superset_label_map(session_exercises)
+        definitions, attempts = (await session.execute(
+            select(WorkoutSession.circuit_blocks, WorkoutSession.circuit_attempts).where(WorkoutSession.id == workout_id)
+        )).one()
+        circuits = {block["group_id"]: block for block in definitions or []}
+        latest_attempts = {attempt["group_id"]: attempt for attempt in attempts or []}
 
         grouped: dict[str, list[WorkoutSessionExercise]] = defaultdict(list)
         for exercise in session_exercises:
@@ -288,6 +315,15 @@ class WorkoutSupersetService:
 
             emitted_supersets.add(group)
             group_exercises = sorted(grouped[group], key=lambda ex: ex.order_index)
+            block = circuits.get(group, {})
+            attempt = latest_attempts.get(group)
+            summary = WorkoutSupersetService._round_summary(group_exercises, block, attempt)
+            timed = block.get("mode") == "timed_amrap"
+            completed = summary.completed_rounds
+            if timed:
+                facts = [CircuitFact.model_validate(row.circuit_fact)
+                         for exercise in group_exercises for row in exercise.sets if row.circuit_fact]
+                completed = summarize_circuit(CircuitAttempt.model_validate(attempt), facts).completed_rounds if attempt else 0
 
             items.append(
                 {
@@ -295,10 +331,14 @@ class WorkoutSupersetService:
                     "superset_group": group,
                     "label": labels.get(group, "A"),
                     "order_index": min(ex.order_index for ex in group_exercises),
-                    "rounds_completed": WorkoutSupersetService._rounds_completed(group_exercises),
+                    "circuit_mode": block.get("mode"),
+                    "planned_rounds": block.get("planned_rounds"),
+                    "time_limit_seconds": block.get("time_limit_seconds"),
+                    "current_round": (attempt or {}).get("current_round", 1) if timed else summary.current_round,
+                    "rounds_completed": completed,
                     "sets_total": WorkoutSupersetService._sets_total(group_exercises),
                     "volume_total": WorkoutSupersetService._volume_group_total(group_exercises),
-                    "has_incomplete_round": WorkoutSupersetService._has_incomplete_round(group_exercises),
+                    "has_incomplete_round": not timed and summary.has_incomplete_round,
                     "exercises": [
                         {
                             "session_exercise_id": ex.id,
@@ -540,7 +580,16 @@ class WorkoutSupersetService:
             session: AsyncSession,
             app_user_id: int,
             superset_group: str,
+            workout_id: int | None = None,
     ) -> dict:
+        source = select(WorkoutSession.id).where(
+            WorkoutSession.app_user_id == app_user_id,
+            WorkoutSession.exercises.any(WorkoutSessionExercise.superset_group == superset_group),
+        )
+        if workout_id is not None:
+            source = source.where(WorkoutSession.id == workout_id)
+        source = source.order_by(case((WorkoutSession.status.in_(("active", "paused")), 0), else_=1),
+                                 WorkoutSession.started_at.desc(), WorkoutSession.id.desc()).limit(1)
         stmt = (
             select(WorkoutSessionExercise)
             .join(
@@ -558,7 +607,7 @@ class WorkoutSupersetService:
             .order_by(WorkoutSessionExercise.order_index)
         )
 
-        result = await session.execute(stmt)
+        result = await session.execute(stmt.where(WorkoutSession.id == source.scalar_subquery()))
         exercises = result.scalars().all()
 
         if not exercises:
@@ -569,16 +618,23 @@ class WorkoutSupersetService:
         labels = WorkoutSupersetService._superset_label_map(exercises)
         label = labels.get(superset_group, "A")
 
-        rounds_completed = WorkoutSupersetService._rounds_completed(exercises)
-        current_round_number = rounds_completed + 1
-        has_incomplete_round = WorkoutSupersetService._has_incomplete_round(exercises)
-        first_incomplete_session_exercise_id = (
-            WorkoutSupersetService._first_incomplete_session_exercise_id(exercises)
+        workout = await session.get(WorkoutSession, workout_id)
+        block = next((item for item in workout.circuit_blocks or [] if item["group_id"] == superset_group), {})
+        attempt = next((item for item in reversed(workout.circuit_attempts or []) if item["group_id"] == superset_group), None)
+        member_ids = {member["exercise_id"]: member["member_id"] for member in block.get("members", [])}
+        def member_key(exercise):
+            return member_ids.get(exercise.exercise_id, str(exercise.id))
+
+        summary = WorkoutSupersetService._round_summary(exercises, block, attempt)
+        rounds_completed = summary.completed_rounds
+        current_round_number = summary.current_round or block.get("planned_rounds") or rounds_completed + 1
+        has_incomplete_round = summary.has_incomplete_round
+        first_incomplete_session_exercise_id = next(
+            (exercise.id for exercise in exercises if member_key(exercise) in summary.pending_members), None,
         )
 
         items = []
         for exercise in exercises:
-            sets_count = WorkoutSupersetService._sets_count(exercise)
             last_performance_sets = await WorkoutSupersetService._get_last_performance_sets(
                 session=session,
                 app_user_id=app_user_id,
@@ -598,7 +654,7 @@ class WorkoutSupersetService:
                         for set_item in exercise.sets
                     ],
                     "last_performance_sets": last_performance_sets,
-                    "is_current_round_completed": sets_count > rounds_completed,
+                    "is_current_round_completed": current_round_number in summary.performed_by_member[member_key(exercise)],
                     "recommended_rir": exercise.recommended_rir,
                     "recommended_rep_min": exercise.recommended_rep_min,
                     "recommended_rep_max": exercise.recommended_rep_max,
@@ -608,8 +664,7 @@ class WorkoutSupersetService:
 
         return {
             "workout_id": workout_id,
-            "analytics_snapshot": deepcopy(await session.scalar(select(WorkoutSession.analytics_snapshot).where(
-                WorkoutSession.id == workout_id, WorkoutSession.app_user_id == app_user_id))),
+            "analytics_snapshot": deepcopy(workout.analytics_snapshot),
             "superset_group": superset_group,
             "label": label,
             "rounds_completed": rounds_completed,

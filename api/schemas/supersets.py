@@ -7,6 +7,9 @@ from api.schemas.analytics_context import WorkoutAnalyticsSnapshot
 
 
 class SupersetWorkoutSetItem(BaseModel):
+    set_type: str | None = None
+    parent_set_id: int | None = None
+    superset_round: int | None = None
     source_workout_id: int | None = None
     source_analytics_snapshot: WorkoutAnalyticsSnapshot | None = None
     performance_snapshot: dict | None = None
@@ -47,6 +50,10 @@ class WorkoutStructureSupersetMember(BaseModel):
 
 
 class WorkoutStructureSupersetItem(BaseModel):
+    circuit_mode: Literal['fixed_rounds', 'timed_amrap'] | None = None
+    current_round: int | None = None
+    planned_rounds: int | None = None
+    time_limit_seconds: int | None = None
     type: Literal["superset"] = "superset"
     superset_group: str
     label: str

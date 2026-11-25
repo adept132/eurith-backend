@@ -129,6 +129,7 @@ async def _load_history(db, user_id, query, exercise_ids):
             gym_id=str(row['gym_profile_id']) if row['gym_profile_id'] is not None else None,
             gym_label=saved_load.get('gym_name') or (w['gym_snapshot'] or {}).get('name'),
             setup_id=str(row['setup_id']) if row['setup_id'] is not None else None,
+            circuit_fact=row.get('circuit_fact'),
             performance_snapshot=row.get('performance_snapshot'), parent_set_id=row.get('parent_set_id'),
             set_uuid=row.get('client_uuid'),
             set_type=row['set_type'], is_completed=row['is_completed'], is_anomalous=row['is_anomalous'],

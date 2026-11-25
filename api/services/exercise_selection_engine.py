@@ -393,7 +393,7 @@ def group_supersets(selected: list, rng: random.Random, max_size: int = 2) -> li
     same-muscle and tier1+tier1 supersets). Partners are then placed next to each
     other and the list is re-indexed, because the plan editor groups a superset only
     from CONSECUTIVE items sharing a superset_group_id."""
-    max_size = max(2, min(3, max_size))
+    max_size = max(2, max_size)
     eligible = [i for i, s in enumerate(selected) if s.fatigue_tier != 1]
     used: set[int] = set()
     for a in range(len(eligible)):
@@ -406,6 +406,8 @@ def group_supersets(selected: list, rng: random.Random, max_size: int = 2) -> li
             if j in used:
                 continue
             if any(_muscles_of(selected[index]) & _muscles_of(selected[j]) for index in group):
+                continue
+            if max_size > 3 and selected[i].sets != selected[j].sets:
                 continue
             group.append(j)
             if len(group) >= max_size:

@@ -31,11 +31,16 @@ def _blank_to_none(value: str | None) -> str | None:
     return normalized or None
 
 
+from api.schemas.circuit import CircuitFact
+
+
 class StrictHistoryModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
 class WorkoutHistorySetDraft(StrictHistoryModel, TrackingWriteRequest):
+    circuit_attempt_id: str | None = None
+    circuit_fact: CircuitFact | None = None
     client_uuid: ClientUuid
     parent_client_uuid: ClientUuid | None = None
     set_number: int = Field(ge=1)
