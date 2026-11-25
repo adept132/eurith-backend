@@ -70,6 +70,28 @@ async def test_legacy_snapshot_preserves_circuit_fields(client):
     assert facts[0]["circuit_fact"]["actual_value"] == 10
     assert facts[0]["weight"] is None
 
+    stopped = started + timedelta(seconds=30)
+    snapshot["status"] = "finished"
+    snapshot["finished_at"] = stopped.isoformat()
+    snapshot["base_version"] = accepted.json()["sync_version"]
+    snapshot["circuit_attempts"] = [{
+        **accepted.json()["workout"]["circuit_attempts"][0], "status": "saved",
+        "stop_reason": "manual", "stopped_at": stopped.isoformat(),
+    }]
+    row["circuit_fact"]["load"] = None
+    saved = await client.post("/sync/workouts", json=snapshot)
+    assert saved.status_code == 200, saved.text
+
+    endpoint = f"/exercises/{exercise_ids[0]}/last-performance"
+    ordinary = await client.get(endpoint)
+    assert ordinary.status_code == 200, ordinary.text
+    assert ordinary.json()["sets"][0]["weight"] is None
+    circuit = await client.get(endpoint, params={"for_circuit": True})
+    assert circuit.status_code == 200, circuit.text
+    assert circuit.json()["workout_id"] == saved.json()["workout"]["id"]
+    result = circuit.json()["sets"][0]
+    assert (result["weight"], result["reps"], result["effort_level"]) == (35.0, None, None)
+
 
 @pytest.mark.asyncio
 async def test_finds_the_last_comparable_circuit_beyond_recent_workouts(client, test_user):

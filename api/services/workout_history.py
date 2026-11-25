@@ -759,7 +759,7 @@ async def list_history_workouts(
             notes=workout.notes,
             session_rpe=workout.session_rpe,
             exercises_count=len(workout.exercises),
-            sets_count=sum(len(item.sets) for item in workout.exercises),
+            sets_count=sum(1 for item in workout.exercises for row in item.sets if row.is_completed),
         )
         for workout in workouts
     ]

@@ -1,7 +1,8 @@
 from typing import Optional, List
 from uuid import UUID
 
-from sqlalchemy import func, select, case, desc, update, exists
+from sqlalchemy import cast, func, or_, select, case, desc, update, exists
+from sqlalchemy.dialects.postgresql import JSONPATH
 from fastapi import APIRouter, Depends, Query, HTTPException, status, Request
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -318,6 +319,16 @@ def _history_set_response(row: WorkoutSessionSet, workout: WorkoutSession) -> Ex
     )
 
 
+def _last_circuit_load(row: WorkoutSessionSet) -> float | None:
+    fact = row.circuit_fact
+    if not fact or fact.get("state") != "performed":
+        return None
+    for segment in reversed(fact.get("segments") or []):
+        if (segment.get("load") or 0) > 0:
+            return float(segment["load"])
+    return float(fact["load"]) if (fact.get("load") or 0) > 0 else None
+
+
 @router.get(
     "/exercises/{exercise_id}/history",
     response_model=list[ExerciseHistoryItemResponse],
@@ -450,6 +461,7 @@ async def get_exercise_last_performance(
     gym_profile_id: UUID | None = Query(None),
     setup_id: UUID | None = Query(None),
     weight_basis: str | None = Query(None),
+    for_circuit: bool = Query(False),
     session: AsyncSession = Depends(get_db),
     app_user: AppUser = Depends(get_current_app_user),
 ):
@@ -514,6 +526,19 @@ async def get_exercise_last_performance(
         WorkoutSessionSet.is_completed.is_(True),
         WorkoutSessionSet.set_type != "warmup",
     )
+    if for_circuit:
+        fact = WorkoutSessionSet.circuit_fact
+        working_set = working_set.where(
+            WorkoutSessionSet.set_type == "normal",
+            WorkoutSessionSet.parent_set_id.is_(None),
+            or_(WorkoutSessionSet.effort_level.is_(None),
+                WorkoutSessionSet.effort_level.not_in(("warmup", "warmup_effort"))),
+            or_(WorkoutSessionSet.weight > 0,
+                (fact["state"].as_string() == "performed") & or_(
+                    fact["load"].as_float() > 0,
+                    func.jsonb_path_exists(fact, cast("$.segments[*].load ? (@ > 0)", JSONPATH)),
+                )),
+        )
     stmt = stmt.where(exists(working_set)).limit(1)
     result = await session.execute(stmt)
     workouts = result.scalars().unique().all()
@@ -541,13 +566,22 @@ async def get_exercise_last_performance(
 
     completed_sets = matching_sets or []
 
+    sets = [_history_set_response(row, workout) for row in completed_sets]
+    if for_circuit:
+        for row, data in zip(completed_sets, sets):
+            if (load := _last_circuit_load(row)) is not None:
+                # A timed position may span several weights. Use its last load as a fallback.
+                data.weight = load
+                data.reps = None
+                data.effort_level = None
+
     return ExerciseLastPerformanceResponse(
         workout_id=workout.id,
         finished_at=workout.finished_at,
         source=workout.source,
         exercise_id=session_exercise.exercise.id,
         exercise_name=session_exercise.exercise.name,
-        sets=[_history_set_response(s, workout) for s in completed_sets],
+        sets=sets,
     )
 
 @router.get("/search", response_model=list[ExerciseSearchItem])
