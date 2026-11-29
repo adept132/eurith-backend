@@ -1761,6 +1761,7 @@ class TrainingBlock(Base):
 
     entry_state: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
     exit_state: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
+    review_goal_snapshot: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()

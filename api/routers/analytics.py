@@ -11,6 +11,7 @@ from api.services.analytics.config import analytics_enabled
 from api.services.analytics.publication import coherent_read
 from api.services.analytics.compact import pack_resource
 from api.schemas.analytics_compact import AnalyticsCompactV1
+from api.schemas.block_review import BlockReview
 from api.schemas.analytics import (AnalyticsCapabilities, AnalyticsUnavailable, ExerciseAnalytics,
     MuscleAnalytics, BlockAnalytics, BlockComparison, PeriodQuery, GymQuery, CompareQuery)
 
@@ -75,3 +76,10 @@ async def compare(params: Annotated[CompareQuery, Query()], user: User, db: DB):
 async def block(block_id: PositiveID, params: Annotated[GymQuery, Query()], user: User, db: DB):
     result = await _read(db, user.id, lambda: service.block_analytics(db, user.id, block_id, params.gym_filter))
     return pack_resource(result, 'block', user.firebase_uid) if params.encoding else result
+
+
+@router.get('/blocks/{block_id}/review', response_model=BlockReview | AnalyticsUnavailable)
+async def review(block_id: PositiveID, request: Request, user: User, db: DB):
+    if request.query_params:
+        raise HTTPException(422, detail='unexpected_query_parameter')
+    return await _read(db, user.id, lambda: service.block_review(db, user.id, block_id))

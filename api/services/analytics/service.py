@@ -3,6 +3,11 @@ from collections import defaultdict
 from dataclasses import asdict
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
+from sqlalchemy import select
+from api.schemas.block_review import BlockReview
+from api.services.models import PeriodizationProposal, VolumeWindow
+from api.services.periodization import params as periodization_params
+from .block_review import completed_review
 from api.schemas.analytics import (AnalyticsScope, ExerciseAnalytics, ExercisePoint, ExerciseSummary,
     RecordBaseline, MuscleAnalytics, BlockAnalytics, BlockComparison, BlockMetadata,
     BodyContext, AdherenceContext, ComparisonDifferences, Difference, Exclusion, VolumeSummary,
@@ -222,6 +227,35 @@ def _block(facts, query):
 async def block_analytics(db, user_id: int, block_id: int, gym_id: str | None) -> BlockAnalytics:
     query = AnalyticsQuery(period='block',block_id=block_id,gym_id=gym_id)
     return _block(await load_facts(db,user_id,query,allow_unresolved_period=True),query)
+
+
+
+async def block_review(db, user_id: int, block_id: int) -> BlockReview:
+    query = AnalyticsQuery(period='block', block_id=block_id)
+    facts = await load_facts(db, user_id, query, allow_unresolved_period=True)
+    block = next(row for row in facts.blocks if row['id'] == block_id)
+    fields = _envelope(facts, query)
+    close_reason = block.get('close_reason')
+    if block['status'] != 'closed' or facts.period is None:
+        status = 'unknown_end' if block['status'] == 'closed' else 'open'
+        return BlockReview(**fields, block_id=block_id, status=status, close_reason=close_reason)
+    if not block.get('review_goal_snapshot'):
+        applied = await db.scalar(select(PeriodizationProposal.payload).where(
+            PeriodizationProposal.app_user_id == user_id, PeriodizationProposal.block_id == block_id,
+            PeriodizationProposal.kind == periodization_params.KIND_GOAL_PLAN,
+            PeriodizationProposal.status == periodization_params.STATUS_ACCEPTED,
+            PeriodizationProposal.decided_action == periodization_params.ACTION_APPLY_GOAL,
+        ).order_by(PeriodizationProposal.decided_at.desc(), PeriodizationProposal.id.desc()).limit(1))
+        if applied and applied.get('exercise_id'):
+            # P0-12 stores its Epley target, so use the exercise association only.
+            block['review_goal_snapshot'] = dict(version=1, goal_type='strength',
+                                                 exercise_id=applied['exercise_id'], source='applied_goal_plan')
+    windows = (await db.scalars(select(VolumeWindow).where(
+        VolumeWindow.app_user_id == user_id, VolumeWindow.block_id == block_id
+    ).order_by(VolumeWindow.start_date, VolumeWindow.id))).all()
+    today = fields['computed_at'].astimezone(ZoneInfo(facts.timezone)).date()
+    return BlockReview(**fields, block_id=block_id, status='complete', close_reason=close_reason,
+                       **completed_review(facts, windows, block_id, today))
 
 
 def _difference(a, b, unit, *, scope='local_load', reason='unavailable_metric'):

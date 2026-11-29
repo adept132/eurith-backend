@@ -21,6 +21,7 @@ from api.services.models import (
     Mesocycle,
     TrainingBlock,
     UserCalendarDay,
+    UserGoal,
     UserSplit,
     WorkoutSession,
     WorkoutSessionExercise,
@@ -116,6 +117,28 @@ async def _snapshot_phases_from_template(
     )
 
 
+async def _snapshot_review_goal(
+    session: AsyncSession, app_user_id: int, start_date: date, review_goal_id: int | None,
+) -> dict | None:
+    statement = select(UserGoal).where(UserGoal.app_user_id == app_user_id)
+    if review_goal_id is not None:
+        statement = statement.where(UserGoal.id == review_goal_id)
+    else:
+        statement = statement.where(UserGoal.is_primary.is_(True))
+    goal = await session.scalar(statement)
+    if goal is None or goal.is_completed:
+        return None
+    if goal.deadline is not None and goal.deadline < start_date:
+        return None
+    if goal.created_at is not None and goal.created_at.date() > start_date:
+        return None
+    metric = {'bodyweight': 'weight', 'body_fat': 'body_fat',
+              'measurement': goal.metric_key}.get(goal.goal_type)
+    return dict(version=1, goal_type=goal.goal_type, metric_key=metric,
+                exercise_id=goal.exercise_id, target_value=goal.target_value, target_reps=goal.target_reps,
+                source='primary_goal_at_block_start' if review_goal_id is None else 'assigned_goal_at_block_start')
+
+
 async def create_block(
     session: AsyncSession,
     app_user_id: int,
@@ -127,6 +150,7 @@ async def create_block(
     user_micro: Optional[AppUserMicrocycle],
     split_blueprint_id=None,
     entry_state: Optional[dict] = None,
+    review_goal_id: int | None = None,
 ) -> TrainingBlock:
     if not phases:
         # Пустые фазы дают planned_end_date раньше start_date (total_days=0,
@@ -149,6 +173,8 @@ async def create_block(
         planned_end_date=start_date + timedelta(days=total_days - 1),
         status="active",
         entry_state=entry_state,
+        review_goal_snapshot=await _snapshot_review_goal(
+            session, app_user_id, start_date, review_goal_id),
     )
     session.add(block)
     await session.flush()
