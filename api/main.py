@@ -35,6 +35,8 @@ from api.routers.body import router as body_router
 from api.routers.sync import router as sync_router
 from api.routers.account import router as account_router
 from api.routers.nutrition import router as nutrition_router
+from api.routers.nutrition_adjustments import router as nutrition_adjustments_router
+from api.routers.nutrition_guided import router as nutrition_guided_router
 from api.routers.nutrition_scanner import router as nutrition_scanner_router
 from api.routers.nutrition_shared_catalog import router as nutrition_shared_catalog_router
 from api.routers.readiness import router as readiness_router
@@ -144,6 +146,8 @@ app.include_router(body_router)
 app.include_router(sync_router)
 app.include_router(account_router)
 app.include_router(nutrition_router)
+app.include_router(nutrition_adjustments_router)
+app.include_router(nutrition_guided_router)
 app.include_router(nutrition_scanner_router)
 app.include_router(nutrition_shared_catalog_router)
 app.include_router(readiness_router)

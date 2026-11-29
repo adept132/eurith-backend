@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 from datetime import date, datetime, timezone
 from typing import Dict, List, Optional
+from uuid import uuid4
 
 from sqlalchemy import Date, cast, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -105,6 +106,10 @@ async def append_body_entry(
     gender: Optional[str] = None,
     client_uuid: Optional[str] = None,
     measured_on: Optional[date] = None,
+    *,
+    measured_at: datetime | None = None,
+    measured_timezone: str | None = None,
+    source_app: str = "eurith",
 ) -> bool:
     """Пишет снимок композиции. Вес/рост/жир — новой записью UserAnthropometry
     (недостающие поля переносим из последней записи, чтобы не терять их).
@@ -164,6 +169,11 @@ async def append_body_entry(
             client_uuid=client_uuid,
             measured_on=measured_on,
             submitted_fields=submitted_fields,
+            explicit_weight=weight is not None,
+            observation_id=uuid4() if weight is not None else None,
+            measured_at=measured_at if weight is not None else None,
+            measured_timezone=measured_timezone if weight is not None else None,
+            source_app=source_app if weight is not None else None,
         ))
 
     for key, value in (measurements or {}).items():
@@ -276,7 +286,7 @@ async def get_body_entries(session: AsyncSession, user_id: int) -> List[dict]:
         if b is None:
             continue
         b["legacy"] = b["legacy"] or a.measured_on is None or a.submitted_fields is None
-        if a.weight is not None:
+        if a.weight is not None and (a.submitted_fields is None or "weight" in a.submitted_fields):
             b["weight"] = round(float(a.weight), 1)
         if a.body_fat is not None:
             b["body_fat"] = round(float(a.body_fat), 1)

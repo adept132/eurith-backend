@@ -28,6 +28,7 @@ if not firebase_admin._apps:
 from api.deps import get_current_firebase_claims
 from api.nutrition import admission, ledger, models
 from api.routers.nutrition import router
+from api.routers.nutrition_guided import router as guided_router
 from api.routers.auth import router as auth_router
 from api.routers.body import router as body_router
 from api.services.models import AppUser, AppUserProfile, UserAnthropometry
@@ -42,6 +43,7 @@ async def clients(monkeypatch):
     monkeypatch.setenv("NUTRITION_CURSOR_SECRET", "test-only-cursor-secret-that-is-long-enough")
     app = FastAPI()
     app.include_router(router)
+    app.include_router(guided_router)
     app.include_router(auth_router)
     app.include_router(body_router)
 
@@ -791,3 +793,117 @@ async def test_pending_account_deletion_blocks_writes_and_physical_delete_cascad
                        models.NutritionSnapshotPage):
             assert await db.scalar(select(func.count()).select_from(entity).where(entity.app_user_id == owner)) == 0
         await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_guided_preview_is_read_only_and_goal_uses_confirmed_edited_targets(clients, monkeypatch):
+    a, b = clients
+    guided = PREFIX + "/guided"
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 11, 23, tzinfo=timezone.utc).astimezone(tz)
+
+    monkeypatch.setattr(admission, "datetime", Clock)
+    assert (await a.get(guided + "/context")).status_code == 403
+    await a.put(PREFIX + "/onboarding/birth-date", json={
+        "action": "enter", "expected_birth_date_revision": 0, "birth_date": "2000-02-29",
+    })
+    owner = (await a.get("/auth/me")).json()["id"]
+    async with AsyncSession(engine) as db:
+        await db.execute(update(AppUserProfile).where(AppUserProfile.app_user_id == owner).values(gender="male"))
+        db.add(UserAnthropometry(app_user_id=owner, height=180, weight=80, recorded_at=datetime(2026, 11, 20, tzinfo=timezone.utc)))
+        await db.commit()
+    context = (await a.get(guided + "/context")).json()
+    assert (context["age"], context["sex"], context["height_cm"], context["weight_kg"]) == (26, "male", "180.000", "80.000")
+    assert context["weight_date"] == "2026-11-20" and context["weight_legacy"] is True and context["goal"] is None
+    inputs = {"sex": "male", "height_cm": "180", "weight_kg": "80", "activity": "moderate", "phase": "loss",
+              "timezone": "Europe/Moscow", "applicability": "eligible"}
+    for invalid in ({"applicability": "not_suitable"}, {"applicability": "unsure"}, {"sex": None}, {"weight_kg": "44"}):
+        unavailable = await a.post(guided + "/estimate", json={**inputs, **invalid})
+        assert unavailable.status_code == 200 and unavailable.json()["available"] is False
+        assert "targets" not in unavailable.json()
+    estimate = (await a.post(guided + "/estimate", json=inputs)).json()
+    assert estimate["available"] and estimate["method"] == "mifflin_st_jeor_v1"
+    assert (estimate["resting_kcal"], estimate["estimated_tdee_kcal"]) == ("1800.000", "2790.000")
+    assert estimate["targets"] == {"kcal": "2651.000", "protein": "128.000", "fat": "73.600", "carb": "369.150"}
+    assert estimate["program"]["weekly_rate_pct"] == "-0.250"
+    female = (await a.post(guided + "/estimate", json={**inputs, "sex": "female"})).json()
+    assert female["resting_kcal"] == "1634.000"
+    admitted = await b.put(PREFIX + "/onboarding/birth-date", json={
+        "action": "enter", "expected_birth_date_revision": 0, "birth_date": "2008-11-23",
+    })
+    assert admitted.json()["access"] == "setup_required"
+    assert (await b.post(guided + "/estimate", json=inputs)).json() == {
+        "available": False, "reason": "outside_formula_population",
+    }
+    assert (await a.get(PREFIX + "/sync/status")).json()["access"] == "setup_required"
+    assert (await a.put(PREFIX + "/onboarding/diary-only")).json()["mode"] == "diary_only"
+    request = {**inputs, "expected_revision": 0, "effective_date": "2026-11-23", "method": estimate["method"],
+               "targets": {**estimate["targets"], "protein": "130", "carb": "367.15"}, "confirmed": True}
+    assert (await a.put(guided + "/targets", json={**request, "confirmed": False})).status_code == 422
+    too_low = {**request, "targets": {**request["targets"], "kcal": "1000"}}
+    assert (await a.put(guided + "/targets", json=too_low)).status_code == 422
+    response = await a.put(guided + "/targets", json=request)
+    assert response.status_code == 200
+    status = response.json()
+    assert status["mode"] == "guided" and status["goal"]["source"] == "guided"
+    assert status["goal"]["targets"]["protein"] == "130.000"
+    assert status["goal"]["program"]["safety_floor_kcal"] == "1800.000"
+    assert status["goal_history"] == [status["goal"]]
+    assert (await a.get(PREFIX + "/sync/status")).json() == status
+    assert (await a.get(guided + "/weights")).json() == {"weights": []}
+    async with AsyncSession(engine) as db:
+        observations = await db.scalar(select(func.count()).select_from(UserAnthropometry).where(UserAnthropometry.app_user_id == owner))
+        assert observations == 1
+
+
+
+@pytest.mark.asyncio
+async def test_shared_explicit_weight_is_dated_idempotent_and_owner_scoped(clients):
+    a, b = clients
+    guided = PREFIX + "/guided"
+    await enroll(a)
+    await enroll(b)
+    request = {"client_uuid": str(uuid4()), "weight_kg": "80.25", "measured_at": "2026-11-20T22:00:00Z",
+               "timezone": "Europe/Moscow"}
+    future = await a.post(guided + "/weight", json={**request, "measured_at": "2099-01-01T09:00:00Z"})
+    assert future.status_code == 422 and future.json()["detail"]["code"] == "weight_date_in_future"
+    one, two = await asyncio.gather(a.post(guided + "/weight", json=request), a.post(guided + "/weight", json=request))
+    assert one.status_code == two.status_code == 200
+    observation = one.json()
+    assert observation == two.json()
+    assert (observation["weight_kg"], observation["diary_date"], observation["time_quality"], observation["source"]) == (
+        "80.250", "2026-11-21", "measured", "nutrition",
+    )
+    assert (await a.post(guided + "/weight", json={**request, "weight_kg": "81"})).status_code == 409
+    assert (await b.get(guided + "/weights")).json() == {"weights": []}
+    eurith_body = await a.post("/body/entry", json={"height": 185, "measured_on": "2026-11-22"})
+    assert eurith_body.status_code == 200
+    assert [point["date"] for point in eurith_body.json()["history"]["weight"]] == ["2026-11-21"]
+    assert (await a.get(guided + "/weights")).json() == {"weights": [observation]}
+    assert (await a.post("/body/entry", json={"body_fat": 20, "measurements": {"waist": 85},
+                                         "measured_on": "2026-11-23"})).status_code == 200
+    assert [entry["date"] for entry in (await a.get("/body/entries")).json() if entry["weight"] is not None] == ["2026-11-21"]
+    weight_entry = {"client_uuid": str(uuid4()), "weight": 80.25, "measured_on": "2026-11-24"}
+    for _ in range(2):
+        result = await a.post("/body/entry", json=weight_entry)
+        assert result.status_code == 200
+        assert [point["date"] for point in result.json()["history"]["weight"]] == ["2026-11-21", "2026-11-24"]
+    observations = (await a.get(guided + "/weights")).json()["weights"]
+    assert len(observations) == 2 and observations[-1] == observation
+    assert (observations[0]["source"], observations[0]["time_quality"], observations[0]["diary_date"]) == (
+        "eurith", "date_only", "2026-11-24",
+    )
+    owner = (await a.get("/auth/me")).json()["id"]
+    async with AsyncSession(engine) as db:
+        db.add(UserAnthropometry(app_user_id=owner, weight=79, height=184, submitted_fields=["weight"],
+                                 measured_on=date(2026, 11, 19)))
+        db.add(UserAnthropometry(app_user_id=owner, weight=78, height=185, submitted_fields=["height"],
+                                 measured_on=date(2026, 11, 20)))
+        await db.commit()
+    dated = (await a.get(guided + "/weights")).json()["weights"]
+    assert [row["diary_date"] for row in dated] == ["2026-11-24", "2026-11-21", "2026-11-19"]
+    assert dated[-1]["id"] and dated[-1]["time_quality"] == "date_only"
+    assert (await a.get(guided + "/weights")).json()["weights"] == dated
