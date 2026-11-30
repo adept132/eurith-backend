@@ -2,7 +2,7 @@ import json
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Header, Query, Request
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -11,9 +11,12 @@ from api.nutrition.admission import confirm_birth_date, fail, load_account, setu
 from api.nutrition.ledger import apply_operation
 from api.nutrition.restore import pull, read_snapshot, start_snapshot
 from api.nutrition.schemas import (
-    BirthDateRequest, BootstrapRequest, CalendarDate, DayStatusRequest, ManualTargetsRequest, PushRequest,
+    BirthDateRequest, BootstrapRequest, CalendarDate, DayStatusRequest, ManualTargetsRequest,
+    PhysicalGoalLinkRequest, PhysicalGoalRevisionRequest, PushRequest,
 )
-from api.nutrition.settings import account_status, set_day_status, set_manual_targets
+from api.nutrition.settings import (
+    account_status, require_physical_goal_review, set_day_status, set_manual_targets, set_physical_goal_link,
+)
 from api.services.app_user_service import get_current_app_user
 from api.services.models import AppUser
 
@@ -21,11 +24,35 @@ from api.services.models import AppUser
 router = APIRouter(prefix="/nutrition/v1", tags=["nutrition"])
 CurrentUser = Annotated[AppUser, Depends(get_current_app_user)]
 Database = Annotated[AsyncSession, Depends(get_db)]
+NutritionEpoch = Annotated[UUID | None, Header(alias="X-Nutrition-Epoch")]
 
 
 @router.get("/sync/status")
 async def sync_status(user: CurrentUser, db: Database):
     return await account_status(db, await load_account(db, user.id))
+
+
+@router.put("/physical-goal/link")
+async def link_physical_goal(body: PhysicalGoalLinkRequest, user: CurrentUser, db: Database,
+                             epoch: NutritionEpoch = None):
+    account = await load_account(db, user.id, write=True)
+    account.verify_epoch(epoch)
+    await set_physical_goal_link(db, account, body.linked, body.expected_revision)
+    result = await account_status(db, account)
+    await db.commit()
+    return result
+
+
+@router.put("/physical-goal/keep")
+async def keep_physical_goal_targets(body: PhysicalGoalRevisionRequest, user: CurrentUser, db: Database,
+                                     epoch: NutritionEpoch = None):
+    account = await load_account(db, user.id, write=True)
+    account.verify_epoch(epoch)
+    await require_physical_goal_review(db, account, body.expected_revision)
+    account.profile.physical_goal_reviewed_revision = body.expected_revision
+    result = await account_status(db, account)
+    await db.commit()
+    return result
 
 
 @router.put("/onboarding/birth-date")
@@ -47,8 +74,10 @@ async def diary_only(user: CurrentUser, db: Database):
 
 
 @router.put("/onboarding/manual-targets")
-async def manual_targets(body: ManualTargetsRequest, user: CurrentUser, db: Database):
+async def manual_targets(body: ManualTargetsRequest, user: CurrentUser, db: Database, epoch: NutritionEpoch = None):
     account = await load_account(db, user.id, write=True)
+    if body.physical_goal_revision is not None:
+        account.verify_epoch(epoch)
     await set_manual_targets(db, account, body)
     result = await account_status(db, account)
     await db.commit()

@@ -233,6 +233,22 @@ class ManualTargetsRequest(WireModel):
     expected_revision: ExpectedRevision
     effective_date: CalendarDate
     targets: ManualTargets
+    physical_goal_revision: ExpectedRevision | None = None
+    timezone: TimeZoneName = "UTC"
+
+    @field_validator("timezone")
+    @classmethod
+    def valid_zone(cls, value: str) -> str:
+        diary_zone(value)
+        return value
+
+
+class PhysicalGoalRevisionRequest(WireModel):
+    expected_revision: ExpectedRevision
+
+
+class PhysicalGoalLinkRequest(PhysicalGoalRevisionRequest):
+    linked: Annotated[bool, Field(strict=True)]
 
 
 class DeleteMealData(WireModel):

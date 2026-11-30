@@ -6,7 +6,7 @@ from api.nutrition.guided import (
     weight_observations,
 )
 from api.nutrition.settings import account_status
-from api.routers.nutrition import CurrentUser, Database
+from api.routers.nutrition import CurrentUser, Database, NutritionEpoch
 
 
 router = APIRouter(prefix="/nutrition/v1/guided", tags=["nutrition"])
@@ -23,8 +23,10 @@ async def preview(body: GuidedInputs, user: CurrentUser, db: Database):
 
 
 @router.put("/targets")
-async def targets(body: GuidedTargetsRequest, user: CurrentUser, db: Database):
+async def targets(body: GuidedTargetsRequest, user: CurrentUser, db: Database, epoch: NutritionEpoch = None):
     account = await load_account(db, user.id, write=True)
+    if body.physical_goal_revision is not None:
+        account.verify_epoch(epoch)
     await confirm_guided_targets(db, account, body)
     result = await account_status(db, account)
     await db.commit()

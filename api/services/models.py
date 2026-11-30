@@ -311,6 +311,15 @@ class AppUserProfile(Base):
     user: Mapped["AppUser"] = relationship("AppUser", back_populates="profile")
 
 
+class SharedPhysicalGoal(Base):
+    __tablename__ = "shared_physical_goals"
+    __table_args__ = (CheckConstraint("revision > 0", name="ck_shared_physical_goals_revision"),)
+
+    app_user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("app_users.id", ondelete="CASCADE"), primary_key=True)
+    title: Mapped[str | None] = mapped_column(String(120))
+    revision: Mapped[int] = mapped_column(Integer)
+
+
 class GymProfile(Base):
     """A user's saved gym and the equipment available there."""
 

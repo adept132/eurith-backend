@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -8,7 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.nutrition.models import NutritionProfile, NutritionState
 from api.nutrition.schemas import BirthDateRequest
-from api.services.models import AppUser, AppUserProfile
+from api.services.account_service import lock_active_account
+from api.services.models import AppUserProfile
 
 
 def age_on(birth_date: date, today: date) -> int:
@@ -51,6 +52,10 @@ class Account:
             fail(403, self.access)
         return age_on(self.shared.birth_date, self.today)
 
+    def verify_epoch(self, expected: UUID | None) -> None:
+        if self.require_ready().epoch != expected:
+            fail(409, "epoch_mismatch")
+
     def status(self) -> dict:
         access = self.access
         result = {"access": access, "birth_date_revision": self.shared.birth_date_revision}
@@ -64,12 +69,7 @@ class Account:
 
 async def load_account(db: AsyncSession, user_id: int, *, write: bool = False) -> Account:
     # Keep account/profile/state in one lock order, including account deletion.
-    user_query = select(AppUser).where(AppUser.id == user_id).with_for_update(read=not write)
-    user = (await db.scalars(user_query.execution_options(populate_existing=True))).one_or_none()
-    if user is None or not user.is_active:
-        fail(403, "account_unavailable")
-    if user.deletion_requested_at is not None:
-        fail(403, "account_pending_deletion")
+    await lock_active_account(db, user_id, write=write)
     profile_query = select(AppUserProfile).where(AppUserProfile.app_user_id == user_id)
     shared = (await db.scalars(profile_query.with_for_update(read=not write))).one()
     profile = await db.get(NutritionProfile, user_id, populate_existing=True)

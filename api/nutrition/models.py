@@ -21,6 +21,7 @@ class NutritionProfile(Owner, Base):
     __tablename__ = "nutrition_profiles"
     confirmed_birth_date_revision: Mapped[int | None] = mapped_column(Integer)
     mode: Mapped[str | None] = mapped_column(String(24))
+    physical_goal_reviewed_revision: Mapped[int | None] = mapped_column(Integer)
 
 
 class NutritionState(Owner, Base):

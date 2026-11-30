@@ -53,6 +53,7 @@ class GuidedInputs(WireModel):
 
 class GuidedTargetsRequest(GuidedInputs):
     expected_revision: ExpectedRevision
+    physical_goal_revision: ExpectedRevision | None = None
     effective_date: CalendarDate
     targets: ManualTargets
     method: Literal["mifflin_st_jeor_v1"]
@@ -154,7 +155,8 @@ async def confirm_guided_targets(db: AsyncSession, account: Account, body: Guide
             or abs(4 * protein + 9 * fat + 4 * carb - kcal) > kcal * Decimal("0.05")):
         fail(422, "guided_targets_outside_bounds")
     return await save_goal(db, account, expected_revision=body.expected_revision, effective_date=body.effective_date,
-                           targets=targets, source="guided", program=program)
+                           targets=targets, source="guided", program=program,
+                           physical_goal_revision=body.physical_goal_revision, timezone=body.timezone)
 
 
 def weight_payload(row: UserAnthropometry) -> dict:

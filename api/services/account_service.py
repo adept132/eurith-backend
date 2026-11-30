@@ -40,6 +40,15 @@ def purge_at(requested_at: datetime) -> datetime:
     return requested_at + DELETION_GRACE_PERIOD
 
 
+async def lock_active_account(db: AsyncSession, user_id: int, *, write: bool = False) -> None:
+    query = select(AppUser).where(AppUser.id == user_id).with_for_update(read=not write)
+    user = (await db.scalars(query.execution_options(populate_existing=True))).one_or_none()
+    if user is None or not user.is_active:
+        raise HTTPException(403, {"code": "account_unavailable"})
+    if user.deletion_requested_at is not None:
+        raise HTTPException(403, {"code": "account_pending_deletion"})
+
+
 async def lock_account(db: AsyncSession, app_user: AppUser) -> None:
     # Recheck after acquiring the purge lock. An account in the process of
     # physical deletion cannot be brought back by an overlapping cancellation.
