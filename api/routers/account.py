@@ -1,13 +1,16 @@
 """Жизненный цикл аккаунта: статус, сводка данных, удаление и его отмена."""
 from __future__ import annotations
 
+import asyncio
+import time
 from datetime import datetime
 
 from fastapi import APIRouter, Depends
+from firebase_admin import auth
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.deps import get_db
+from api.deps import firebase_auth_call, get_current_firebase_claims, get_db
 from api.services.account_service import (
     DELETION_GRACE_PERIOD,
     cancel_deletion,
@@ -95,3 +98,16 @@ async def cancel_account_deletion(
     """Передумал — заявка снимается, доступ возвращается, данные на месте."""
     await cancel_deletion(db, app_user)
     return _status(app_user)
+
+
+@router.post("/sessions/revoke", status_code=204)
+async def revoke_account_sessions(
+    claims: dict = Depends(get_current_firebase_claims),
+):
+    """Revoke all Firebase sessions shared by Eurith and Nutrition."""
+    # At whole-second precision, an immediate revoke must still advance the
+    # marker past the caller's sign-in, including a just-created account.
+    delay = claims["auth_time"] + 1 - time.time()
+    if delay > 0:
+        await asyncio.sleep(delay)
+    await firebase_auth_call(auth.revoke_refresh_tokens, claims["uid"])

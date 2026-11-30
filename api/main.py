@@ -72,24 +72,28 @@ async def lifespan(app: FastAPI):
         if os.getenv("PYTEST_CURRENT_TEST") is None
         else None
     )
+    account_purge_stop = asyncio.Event()
+    account_purge_task = (
+        asyncio.create_task(_account_purge_worker(account_purge_stop))
+        if os.getenv("PYTEST_CURRENT_TEST") is None
+        else None
+    )
     try:
         yield
     finally:
         push_stop.set()
         recalculation_stop.set()
+        account_purge_stop.set()
         if push_task is not None:
             await push_task
         if recalculation_task is not None:
             await recalculation_task
+        if account_purge_task is not None:
+            await account_purge_task
 
 
 async def _purge_expired_accounts():
-    """Дочистить аккаунты, у которых истёк grace period.
-
-    Планировщика в проекте нет, поэтому чистка привязана к старту приложения
-    (и дублируется скриптом scripts/purge_deleted_accounts.py для регулярного
-    запуска). Ошибка здесь не должна ронять старт.
-    """
+    """Дочистить аккаунты, у которых истёк grace period."""
     try:
         from api.services.account_service import purge_expired
         from app.database import SessionLocal
@@ -98,8 +102,16 @@ async def _purge_expired_accounts():
             purged = await purge_expired(session)
         if purged:
             print(f"[account] удалено аккаунтов по истечении срока: {len(purged)}")
-    except Exception as e:  # noqa: BLE001
-        print(f"[account] чистка удалённых аккаунтов не выполнена: {e}")
+    except Exception as exc:  # cleanup must not block API startup
+        print(f"[account] чистка удалённых аккаунтов не выполнена: {type(exc).__name__}")
+
+
+async def _account_purge_worker(stop: asyncio.Event, interval_seconds: float = 3600):
+    while not stop.is_set():
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=interval_seconds)
+        except TimeoutError:
+            await _purge_expired_accounts()
 
 
 async def _cleanup_pending_body_photos():

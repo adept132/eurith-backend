@@ -1,8 +1,7 @@
 """Физическое удаление аккаунтов, у которых истёк grace period.
 
-То же самое делает старт приложения (lifespan), но продакшен может не
-перезапускаться неделями — а обещание «удалим через 30 дней» надо выполнять.
-Ставится в cron/Task Scheduler раз в сутки.
+API проверяет сроки при старте и раз в час. Скрипт позволяет посмотреть
+очередь и запустить чистку вручную.
 
 Запуск:
     python -m scripts.purge_deleted_accounts            # показать, кого удалит
@@ -18,7 +17,6 @@ from sqlalchemy import select
 
 from api.services.account_service import (
     DELETION_GRACE_PERIOD,
-    delete_firebase_user,
     purge_expired,
     purge_at,
 )

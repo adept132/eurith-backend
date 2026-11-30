@@ -5,7 +5,8 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.deps import get_current_firebase_claims, get_db
+from api.core.firebase_admin import check_firebase_account
+from api.deps import firebase_auth_call, get_current_firebase_claims, get_db
 from api.services.models import AppUser, AppUserProfile
 
 
@@ -15,15 +16,9 @@ async def _ensure_app_user_profile(
 ) -> None:
     """Keep every authenticated AppUser backed by a domain profile.
 
-    Locking the parent row serializes simultaneous first requests for an old
-    account that is missing its profile. This avoids relying on a caught
-    IntegrityError, which would roll back the rest of the request transaction.
+    The caller holds the parent row lock, which serializes simultaneous first
+    requests for an old account that is missing its profile.
     """
-    await db.execute(
-        select(AppUser.id)
-        .where(AppUser.id == app_user.id)
-        .with_for_update()
-    )
     profile = (
         await db.execute(
             select(AppUserProfile).where(
@@ -44,13 +39,17 @@ async def get_or_create_app_user(
     email_verified = bool(firebase_claims.get("email_verified", False))
     display_name = firebase_claims.get("name")
 
-    result = await db.execute(
-        select(AppUser).where(AppUser.firebase_uid == firebase_uid)
-    )
+    locked_user = select(AppUser).where(AppUser.firebase_uid == firebase_uid).with_for_update()
+    result = await db.execute(locked_user)
     app_user = result.scalar_one_or_none()
 
     # 1. Сценарий: НОВЫЙ ПОЛЬЗОВАТЕЛЬ
     if app_user is None:
+        # A signed Firebase request can reach this query just after purge
+        # removes its row. Confirm existence again before provisioning it.
+        # Internal trusted claims used for provisioning have no auth_time.
+        if "auth_time" in firebase_claims:
+            await firebase_auth_call(check_firebase_account, firebase_claims)
         # На email висит уникальный индекс uq_app_users_email_lower. Тот же адрес
         # с ДРУГИМ firebase_uid означает, что в Firebase появились две учётки на
         # один email. Молча заводить второго AppUser нельзя — история разъедется.
@@ -100,9 +99,7 @@ async def get_or_create_app_user(
             # Гонка: параллельный запрос успел создать того же пользователя.
             await db.rollback()
             app_user = (
-                await db.execute(
-                    select(AppUser).where(AppUser.firebase_uid == firebase_uid)
-                )
+                await db.execute(locked_user)
             ).scalars().first()
             if app_user is None:
                 raise

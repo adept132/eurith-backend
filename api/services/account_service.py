@@ -22,6 +22,8 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timedelta, timezone
 
+from fastapi import HTTPException
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -38,12 +40,21 @@ def purge_at(requested_at: datetime) -> datetime:
     return requested_at + DELETION_GRACE_PERIOD
 
 
+async def lock_account(db: AsyncSession, app_user: AppUser) -> None:
+    # Recheck after acquiring the purge lock. An account in the process of
+    # physical deletion cannot be brought back by an overlapping cancellation.
+    current = await db.get(AppUser, app_user.id, populate_existing=True, with_for_update=True)
+    if current is None:
+        raise HTTPException(401, {"code": "account_deleted"})
+
+
 async def request_deletion(db: AsyncSession, app_user: AppUser) -> datetime:
     """Поставить аккаунт в очередь на удаление. Идемпотентно.
 
     Повторный вызов НЕ продлевает срок: иначе случайный двойной тап отодвигал бы
     удаление, а пользователь считал бы, что заявка подана давно.
     """
+    await lock_account(db, app_user)
     if app_user.deletion_requested_at is None:
         app_user.deletion_requested_at = datetime.now(timezone.utc)
         await db.commit()
@@ -53,6 +64,7 @@ async def request_deletion(db: AsyncSession, app_user: AppUser) -> datetime:
 
 async def cancel_deletion(db: AsyncSession, app_user: AppUser) -> None:
     """Отменить заявку. Работает, пока данные ещё не вычищены физически."""
+    await lock_account(db, app_user)
     if app_user.deletion_requested_at is not None:
         app_user.deletion_requested_at = None
         await db.commit()
@@ -93,7 +105,6 @@ async def purge_user(db: AsyncSession, app_user_id: int) -> dict[str, int]:
         )).scalar_one() or 0),
     }
     from api.services.body_photos import photo_store
-    from fastapi.concurrency import run_in_threadpool
 
     photos = (await db.execute(select(BodyProgressPhoto).where(
         BodyProgressPhoto.app_user_id == app_user_id,
@@ -164,54 +175,49 @@ async def purge_user(db: AsyncSession, app_user_id: int) -> dict[str, int]:
     return counts
 
 
-async def delete_firebase_user(firebase_uid: str) -> bool:
-    """Удалить учётку в Firebase. Ошибку не пробрасываем.
-
-    Данные в нашей БД уже удалены — если Firebase недоступен, повторно
-    вычищать нечего, а «висящая» учётка без строки в app_users при следующем
-    входе просто создастся заново как новый пустой пользователь.
-    """
+async def delete_firebase_user(firebase_uid: str) -> None:
+    # Importing through the application module also initializes Firebase for
+    # the standalone purge script.
+    from api.core.firebase_admin import auth
     try:
-        from firebase_admin import auth
-
-        auth.delete_user(firebase_uid)
-        return True
-    except Exception as e:  # noqa: BLE001 — намеренно широко
-        logger.warning("[account] не удалось удалить Firebase-пользователя %s: %s",
-                       firebase_uid, e)
-        return False
+        await run_in_threadpool(auth.delete_user, firebase_uid)
+    except auth.UserNotFoundError:
+        # The previous attempt may have removed Firebase access before the
+        # database transaction failed.
+        pass
 
 
 async def purge_expired(db: AsyncSession, now: datetime | None = None) -> list[int]:
     """Вычистить всех, у кого grace period истёк. Возвращает id удалённых.
 
-    Планировщика в проекте нет, поэтому вызывается на старте приложения
-    (lifespan) и вручную через scripts/purge_deleted_accounts.py.
+    Вызывается на старте сервера, ежечасно во время его работы и вручную
+    через scripts/purge_deleted_accounts.py.
     """
     moment = now or datetime.now(timezone.utc)
     cutoff = moment - DELETION_GRACE_PERIOD
 
-    rows = (
-        await db.execute(
-            select(AppUser.id, AppUser.firebase_uid).where(
-                AppUser.deletion_requested_at.is_not(None),
-                AppUser.deletion_requested_at <= cutoff,
-            )
-        )
-    ).all()
+    due = AppUser.deletion_requested_at <= cutoff
+    candidates = (await db.scalars(select(AppUser.id).where(due))).all()
 
     purged: list[int] = []
-    for user_id, firebase_uid in rows:
+    for user_id in candidates:
         try:
+            pending = (await db.execute(
+                select(AppUser.firebase_uid).where(AppUser.id == user_id, due).with_for_update()
+            )).one_or_none()
+            if pending is None:
+                continue
+            if pending.firebase_uid:
+                # Keep the pending account row until Firebase confirms loss
+                # of access. If either step fails, the next run can retry.
+                await delete_firebase_user(pending.firebase_uid)
             await purge_user(db, user_id)
         except Exception as e:  # noqa: BLE001
             # Один проблемный аккаунт не должен останавливать чистку остальных
             # и уж точно не должен ронять старт приложения.
             await db.rollback()
-            logger.error("[account] чистка пользователя %s не удалась: %s", user_id, e)
+            logger.error("[account] чистка пользователя %s не удалась: %s", user_id, type(e).__name__)
             continue
-        if firebase_uid:
-            await delete_firebase_user(firebase_uid)
         purged.append(user_id)
 
     return purged
