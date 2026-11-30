@@ -18,6 +18,8 @@ class FutureSession:
     date: date
     phase_effort_tier: str          # medium | hard | prefailure | failure | deload
     prescription_sets: int
+    target_rir: int | None = None
+    rep_range: tuple[int, int] | None = None
 
 
 @dataclass(frozen=True)

@@ -125,6 +125,7 @@ class SelectionConfig:
     seed: Optional[int] = None
     favorite_exercise_ids: set[int] = field(default_factory=set)
     disliked_exercise_ids: set[int] = field(default_factory=set)
+    priority_exercise_id: Optional[int] = None
 
 
 @dataclass
@@ -248,7 +249,7 @@ def select_exercises(session_targets, pool, allowed_equipment_keys, prehab_flags
             diversity = diversity_score(ex, used_actions, used_vectors)
             balance = -tier_counts.get(ex.fatigue_tier, 0)
             favorite = 1 if ex.id in config.favorite_exercise_ids else 0
-            key = (balance, diversity, favorite, -i)
+            key = (ex.id == config.priority_exercise_id, balance, diversity, favorite, -i)
             if best_key is None or key > best_key:
                 best_key, best_i = key, i
         if best_i is None:
@@ -276,6 +277,8 @@ def select_exercises(session_targets, pool, allowed_equipment_keys, prehab_flags
         used_vectors: set = set()
         for sets, prefer_compound in slots:
             primary, fallback = (comps, isos) if prefer_compound else (isos, comps)
+            if any(item.id == config.priority_exercise_id for item in fallback):
+                primary, fallback = fallback, primary
             ex = (pick_best(primary, used_actions, used_vectors)
                   or pick_best(fallback, used_actions, used_vectors))
             if ex is None:
@@ -313,7 +316,10 @@ def select_exercises(session_targets, pool, allowed_equipment_keys, prehab_flags
         peak = counts[dominant]
         swapped = False
         # Preserve a favorite when an equally valid non-favorite can be swapped.
-        for ci, c in sorted(enumerate(chosen), key=lambda row: row[1]["exercise_id"] in config.favorite_exercise_ids):
+        for ci, c in sorted(enumerate(chosen), key=lambda row: (
+            row[1]["exercise_id"] == config.priority_exercise_id,
+            row[1]["exercise_id"] in config.favorite_exercise_ids,
+        )):
             if c["fatigue_tier"] != dominant:
                 continue
             mk = key_for_muscle(c["primary_muscle"])

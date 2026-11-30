@@ -1,5 +1,6 @@
 """CRUD целей пользователя + вычисление статуса (прогресс/ETA/реалистичность)."""
 
+from datetime import datetime, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -8,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from api.deps import get_db
+from api.schemas.goal_scenarios import ScenarioComparisonRead, ScenarioComparisonRequest, ScenarioContextRead
 from api.schemas.goals import GoalAutopilotRead, GoalCreate, GoalResponse, GoalStatus, GoalUpdate
 from api.services.app_user_service import get_current_app_user
 from api.services.goal_service import (
@@ -222,7 +224,40 @@ async def get_goal_autopilot(
     from api.services.volume.repository import utc_today
 
     goal = await _owned_goal(db, goal_id, current_user.id)
-    return GoalAutopilotRead(**await build_context(db, current_user.id, goal, utc_today()))
+    return GoalAutopilotRead(goal_type=goal.goal_type,
+                             **await build_context(db, current_user.id, goal, utc_today()))
+
+
+@router.get("/{goal_id}/scenario-comparison", response_model=ScenarioContextRead)
+async def get_scenario_comparison(
+    goal_id: int, db: AsyncSession = Depends(get_db),
+    current_user: AppUser = Depends(get_current_app_user),
+):
+    from api.services.goal.scenario_context import load_scenario_context
+
+    goal = await _owned_goal(db, goal_id, current_user.id)
+    if goal.goal_type != "strength":
+        raise HTTPException(422, "strength_goal_required")
+    context = await load_scenario_context(db, current_user.id, goal, datetime.now(timezone.utc))
+    return context.read
+
+
+@router.post("/{goal_id}/scenario-comparison", response_model=ScenarioComparisonRead)
+async def compare_goal_scenarios(
+    goal_id: int, request: ScenarioComparisonRequest, db: AsyncSession = Depends(get_db),
+    current_user: AppUser = Depends(get_current_app_user),
+):
+    from api.services.goal.scenario_comparison import compare_scenarios
+    from api.services.goal.scenario_context import load_scenario_facts
+
+    goal = await _owned_goal(db, goal_id, current_user.id)
+    if goal.goal_type != "strength":
+        raise HTTPException(422, "strength_goal_required")
+    facts = await load_scenario_facts(db, current_user.id, goal, datetime.now(timezone.utc))
+    for key, variant in (("a", request.a), ("b", request.b)):
+        if variant.split_id not in facts.context.splits:
+            raise HTTPException(422, detail={"code": "split_not_available", "scenario": key})
+    return compare_scenarios(facts, request)
 
 
 async def _owned_goal(db: AsyncSession, goal_id: int, app_user_id: int) -> UserGoal:

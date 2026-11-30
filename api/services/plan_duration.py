@@ -177,6 +177,7 @@ def _normalize_groups(exercises: list[SelectedExercise]) -> list[SelectedExercis
 def fit_to_duration(
     exercises: list[SelectedExercise], pool_by_id: dict[int, object], duration_minutes: int | None,
     config: DurationConfig, accent_muscles: Iterable[str] = (), favorite_ids: set[int] | None = None,
+    *, priority_exercise_id: int | None = None, protected_muscles: set[str] | None = None,
 ) -> DurationResult:
     current = [_copy_with_sets(row, row.sets) for row in exercises]
     estimate = estimate_duration_seconds(current, pool_by_id, config)
@@ -186,7 +187,7 @@ def fit_to_duration(
     if estimate <= limit:
         return DurationResult(current, estimate, True, False)
 
-    accents = set(accent_muscles)
+    accents = set(accent_muscles) | (protected_muscles or set())
     favorites = favorite_ids or set()
     reduced = False
     while estimate > limit:
@@ -194,6 +195,7 @@ def fit_to_duration(
         if reducible:
             # Preserve accents and favorites longest; trim isolation before heavy compounds.
             victim = min(reducible, key=lambda row: (
+                row.exercise_id == priority_exercise_id,
                 key_for_muscle(row.primary_muscle) in accents,
                 row.exercise_id in favorites,
                 -row.fatigue_tier,
@@ -213,7 +215,8 @@ def fit_to_duration(
                 action_counts[action] = action_counts.get(action, 0) + 1
             removable = [
                 row for row in current
-                if muscle_counts.get(key_for_muscle(row.primary_muscle), 0) > 1
+                if row.exercise_id != priority_exercise_id and (
+                muscle_counts.get(key_for_muscle(row.primary_muscle), 0) > 1
                 or (
                     row.fatigue_tier == 3
                     and key_for_muscle(row.primary_muscle) not in accents
@@ -221,6 +224,7 @@ def fit_to_duration(
                     # Never remove the sole representative of a structural
                     # movement pattern just to satisfy a cosmetic time limit.
                     and action_counts.get(getattr(pool_by_id[row.exercise_id], "action", None), 0) > 1
+                )
                 )
             ]
             if not removable:

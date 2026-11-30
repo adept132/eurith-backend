@@ -543,7 +543,7 @@ class TrackingFatigueSummary:
 
 
 async def load_tracking_events(db, owner_id: int, *, now: datetime,
-                               model_version: str) -> TrackingFatigueEvents:
+                               model_version: str, recovery_only: bool = False) -> TrackingFatigueEvents:
     """Full admitted saved history supplies fixed references; no journal lookup.
 
     The query intentionally has no lower bound. References must be selected from
@@ -596,6 +596,8 @@ async def load_tracking_events(db, owner_id: int, *, now: datetime,
             recovery_impulse.systemic_au,recovery_impulse.muscle_au,tuple(muscles),'canonical',
             tuple(recovery_impulse.quality.reason_codes)+
             (('default_effort',) if snapshot.result.effort_source!='user' else ())))
+        if recovery_only:
+            continue
         # Saved capture was validated against local workout date by P1-08.
         context = ReferenceContext(row.exercise_source, row.exercise_id,
                                    snapshot.equipment_context.physical_key, model_version)

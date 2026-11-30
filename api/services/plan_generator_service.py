@@ -30,8 +30,10 @@ def build_day(day_tag: str, day_name: str, session_targets: dict, pool: list,
               policy: SelectionPolicy = SelectionPolicy(),
               timer_mode: str = "smart", fixed_rest_seconds: int = 120,
               day_effort: str = "medium",
-              rest_timer_policy: RestTimerPolicy | None = None) -> GeneratedDay:
-    configured = configured_targets(session_targets, config)
+              rest_timer_policy: RestTimerPolicy | None = None, *,
+              resolved_targets: bool = False, protected_muscles: set[str] | None = None) -> GeneratedDay:
+    configured = ({key: value for key, value in session_targets.items() if value > 0}
+                  if resolved_targets else configured_targets(session_targets, config))
     set_cap = AntiSuicideValidator.workout_set_cap(experience_level)
     capped_targets = {
         muscle: min(target, set_cap)
@@ -52,6 +54,7 @@ def build_day(day_tag: str, day_name: str, session_targets: dict, pool: list,
             seed=config.seed,
             favorite_exercise_ids=config.favorite_exercise_ids,
             disliked_exercise_ids=config.disliked_exercise_ids,
+            priority_exercise_id=config.priority_exercise_id,
         ), policy
     )
     selected_filled: dict[str, int] = {k: 0 for k in targets_int}
@@ -73,6 +76,8 @@ def build_day(day_tag: str, day_name: str, session_targets: dict, pool: list,
             [config.accent_muscle] if config.accent_muscle else []
         ),
         favorite_ids=config.favorite_exercise_ids,
+        priority_exercise_id=config.priority_exercise_id,
+        protected_muscles=protected_muscles,
     )
     exercises = duration_result.exercises
 

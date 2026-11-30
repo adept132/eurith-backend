@@ -102,6 +102,7 @@ class GoalLastApplied(BaseModel):
 
 
 class GoalAutopilotRead(BaseModel):
+    goal_type: Optional[str] = None
     available: bool = False
     # Причина, по которой автопилот молчит: показывается пользователю as is.
     unavailable_reason: Optional[str] = None

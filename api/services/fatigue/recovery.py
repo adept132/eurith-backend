@@ -15,7 +15,7 @@ class RecoveryObservation:
     systemic_au: float | None
     muscle_au: Mapping[str, float]
     muscles: tuple[str, ...]
-    source: Literal['legacy', 'canonical']
+    source: Literal['legacy', 'canonical', 'planned']
     reasons: tuple[str, ...] = ()
 
 
@@ -52,8 +52,10 @@ def legacy_observation(at, reps, effort_level, tier, muscles, p: FatigueParams):
         core.normalized_muscle_loads(internal*a_mus,muscles),tuple(muscles),'legacy',tuple(reasons))
 
 
-def estimate_recovery(observations, now: datetime, p: FatigueParams):
-    observations = sorted((o for o in observations if o.at <= now),key=lambda o:o.at)
+def estimate_recovery(observations, now: datetime, p: FatigueParams, *,
+                      projected=(), reference_at: datetime | None = None):
+    reference_at = reference_at if reference_at is not None else now
+    observations = sorted((o for o in observations if o.at <= reference_at),key=lambda o:o.at)
     recent = [o for o in observations if o.at >= now-timedelta(days=p.window_days)]
     times = sorted({o.at for o in observations})
     last = times[-1] if times else None
@@ -61,11 +63,11 @@ def estimate_recovery(observations, now: datetime, p: FatigueParams):
     for before,after in zip(times,times[1:]):
         if after-before > timedelta(days=p.window_days):
             previous,resumed = before,after
-    inactive = last is not None and now-last > timedelta(days=p.window_days)
-    returning = resumed is not None and (now.date()-resumed.date()).days < p.cold_start_days
+    inactive = last is not None and reference_at-last > timedelta(days=p.window_days)
+    returning = resumed is not None and (reference_at.date()-resumed.date()).days < p.cold_start_days
     # During return, the previous training window remains the comparison anchor.
     # Rest continues to decay the current load; it does not erase the baseline.
-    baseline_at = last if inactive else previous if returning else now
+    baseline_at = last if inactive else previous if returning else reference_at
     baseline = [o for o in observations if baseline_at is not None
         and baseline_at-timedelta(days=p.window_days) <= o.at <= baseline_at]
     sources = {o.source for o in recent+baseline}
@@ -98,6 +100,8 @@ def estimate_recovery(observations, now: datetime, p: FatigueParams):
         (now.date()-last.date()).days if inactive else
         (resumed.date()-previous.date()).days if resumed else None,
         last,resumed,len(recent),sum(o.source=='legacy' for o in recent),tuple(sorted(reasons)))
+
+    recent += [o for o in projected if now-timedelta(days=p.window_days) <= o.at < now]
 
     def band(muscle=None):
         def value(o): return o.systemic_au if muscle is None else o.muscle_au.get(muscle)

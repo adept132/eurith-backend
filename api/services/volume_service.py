@@ -4,6 +4,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.services.models import AppUserProfile, SplitBlueprint, UserSplit, SplitDaySlot, DayBlueprint
 from api.services.muscle_keys import to_system_key
 
+
+def split_cycle_targets(weights: dict[str, int], budget: int) -> dict[str, int]:
+    """Allocate an integer budget proportionally with stable remainder ties."""
+    if not weights:
+        return {}
+    total = sum(weights.values())
+    shares = {key: divmod(sets * budget, total) for key, sets in weights.items()}
+    allocation = {key: share[0] for key, share in shares.items()}
+    remainder = budget - sum(allocation.values())
+    for key in sorted(shares, key=lambda key: (-shares[key][1], key))[:remainder]:
+        allocation[key] += 1
+    return allocation
+
 class VolumeService:
     @staticmethod
     async def calculate_session_targets(

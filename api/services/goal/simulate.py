@@ -130,6 +130,26 @@ def project_sessions(
     return list(materialized) + projected
 
 
+def _with_scenario_targets(prescription, future: FutureSession):
+    if future.rep_range is None or not prescription.sets:
+        return prescription
+    lo, hi = future.rep_range
+    existing = prescription.sets
+    # Some schemes emit a fixed sequence, independently of the requested set count.
+    # Use weights from the scheme only for sets present in the scenario.
+    templates = (existing[min(index, len(existing) - 1)] for index in range(future.prescription_sets))
+    sets = tuple(
+        replace(
+            template, set_number=index + 1,
+            rep_min=lo, rep_max=hi,
+            rir=future.target_rir if future.target_rir is not None else template.rir,
+            kind="normal" if template.kind == "amrap" else template.kind,
+        )
+        for index, template in enumerate(templates)
+    )
+    return replace(prescription, sets=sets)
+
+
 def run(
     ctx: SchemeContext,
     target_e1rm: float,
@@ -212,8 +232,12 @@ def run(
             history=history,
             phase_effort_tier=future.phase_effort_tier,
             target_sets=future.prescription_sets or ctx.target_sets,
+            target_rir=future.target_rir if future.target_rir is not None else ctx.target_rir,
+            rep_min=future.rep_range[0] if future.rep_range else ctx.rep_min,
+            rep_max=future.rep_range[1] if future.rep_range else ctx.rep_max,
         )
         prescription = plan_exercise(step_ctx, override=override)
+        prescription = _with_scenario_targets(prescription, future)
         used_count += 1
 
         top = prescription.top_weight
