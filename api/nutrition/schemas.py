@@ -89,13 +89,16 @@ class FoodData(NamedData):
                                             pattern=r"^[^\x00]+$")] | None = None
     barcode: Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=64,
                                               pattern=r"^[^\x00]+$")] | None = None
-    source: Literal["label_scan", "shared_catalog", "official_menu"] | None = None
+    source: Literal["label_scan", "shared_catalog", "official_menu", "recipe"] | None = None
     menu_source: MenuSource | None = None
+    recipe_id: UUID | None = None
 
     @model_validator(mode="after")
-    def validate_menu_source(self):
+    def validate_source_details(self):
         if (self.source == "official_menu") != (self.menu_source is not None):
             raise ValueError("official menu food requires menu source")
+        if (self.source == "recipe") != (self.recipe_id is not None):
+            raise ValueError("recipe food requires recipe id")
         return self
 
     @property
@@ -161,8 +164,21 @@ def diary_zone(value: str) -> ZoneInfo:
         raise ValueError("expected an IANA time zone") from None
 
 
+class RecipeData(WireModel):
+    yield_g: Amount
+    serving_g: Amount
+    food_id: UUID
+
+    @model_validator(mode="after")
+    def validate_weights(self):
+        if not 0 < Decimal(self.serving_g) <= Decimal(self.yield_g):
+            raise ValueError("expected a positive serving no larger than the recipe yield")
+        return self
+
+
 class DishData(NamedData):
     items: list[MealLineData] = Field(min_length=1, max_length=100)
+    recipe: RecipeData | None = None
 
 
 class RoutineVariant(WireModel):
@@ -191,16 +207,19 @@ class OccurrenceData(WireModel):
     diary_date: date
     occurred_at: AwareDatetime
     variant_id: UUID | None
-    portion_factor: Amount | None
+    portion_factor: Amount | None = None
+    recipe_portion_g: Amount | None = None
     meal: MealData | None
 
     @model_validator(mode="after")
     def validate_action(self):
-        fields = (self.variant_id, self.portion_factor, self.meal)
+        fields = (self.variant_id, self.portion_factor, self.recipe_portion_g, self.meal)
         if all(field is None for field in fields):
             return self
-        if any(field is None for field in fields) or Decimal(self.portion_factor) <= 0:
-            raise ValueError("confirmation requires a variant, positive portion factor, and meal")
+        portion = self.recipe_portion_g if self.recipe_portion_g is not None else self.portion_factor
+        if (self.variant_id is None or self.meal is None or portion is None or Decimal(portion) <= 0
+                or (self.portion_factor is not None and self.recipe_portion_g is not None)):
+            raise ValueError("confirmation requires a variant, one positive portion, and meal")
         return self
 
 
@@ -269,8 +288,10 @@ class Operation(WireModel):
         if self.command == "create":
             if self.base_revision != 0:
                 raise ValueError("create requires base revision zero")
-        elif self.entity_type != "meal" or self.base_revision == 0:
-            raise ValueError("meal changes require a positive base revision")
+        elif (self.base_revision == 0 or (self.entity_type, self.command) not in {
+            ("meal", "replace"), ("meal", "delete"), ("dish", "replace"),
+        }):
+            raise ValueError("expected a supported replacement or deletion with a positive base revision")
         return self
 
 

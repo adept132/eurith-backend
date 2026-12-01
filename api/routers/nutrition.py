@@ -65,8 +65,9 @@ async def birth_date(body: BirthDateRequest, user: CurrentUser, db: Database):
 
 
 @router.put("/onboarding/diary-only")
-async def diary_only(user: CurrentUser, db: Database):
+async def diary_only(user: CurrentUser, db: Database, epoch: NutritionEpoch = None):
     account = await load_account(db, user.id, write=True)
+    account.verify_epoch(epoch, legacy_without_epoch=True)
     setup_diary(db, account)
     result = await account_status(db, account)
     await db.commit()
@@ -76,8 +77,7 @@ async def diary_only(user: CurrentUser, db: Database):
 @router.put("/onboarding/manual-targets")
 async def manual_targets(body: ManualTargetsRequest, user: CurrentUser, db: Database, epoch: NutritionEpoch = None):
     account = await load_account(db, user.id, write=True)
-    if body.physical_goal_revision is not None:
-        account.verify_epoch(epoch)
+    account.verify_epoch(epoch, legacy_without_epoch=body.physical_goal_revision is None)
     await set_manual_targets(db, account, body)
     result = await account_status(db, account)
     await db.commit()
@@ -85,8 +85,10 @@ async def manual_targets(body: ManualTargetsRequest, user: CurrentUser, db: Data
 
 
 @router.put("/diary/days/{diary_date}")
-async def diary_day(diary_date: CalendarDate, body: DayStatusRequest, user: CurrentUser, db: Database):
+async def diary_day(diary_date: CalendarDate, body: DayStatusRequest, user: CurrentUser, db: Database,
+                    epoch: NutritionEpoch = None):
     account = await load_account(db, user.id, write=True)
+    account.verify_epoch(epoch, legacy_without_epoch=True)
     result = await set_day_status(db, account, diary_date, body)
     await db.commit()
     return result
@@ -114,9 +116,9 @@ async def sync_push(request: Request, user: CurrentUser, db: Database):
     receipts = []
     for operation in body.operations:
         account = await load_account(db, user_id, write=True)
+        if account.state is not None:
+            account.verify_epoch(body.epoch)
         state = account.require_ready()
-        if state.epoch != body.epoch:
-            fail(409, "epoch_mismatch")
         receipts.append(await apply_operation(db, user_id, state, operation))
         await db.commit()
     return {"receipts": receipts}
@@ -127,14 +129,15 @@ async def sync_pull(user: CurrentUser, db: Database,
                     cursor: Annotated[str | None, Query(max_length=2048)] = None,
                     limit: Annotated[int, Query(ge=1, le=200)] = 200):
     account = await load_account(db, user.id)
-    return await pull(db, account.require_ready(), cursor, limit)
+    return await pull(db, account, cursor, limit)
 
 
 @router.post("/sync/bootstrap")
 async def sync_bootstrap(body: BootstrapRequest, user: CurrentUser, db: Database):
     account = await load_account(db, user.id, write=True)
-    if account.require_ready().epoch != body.epoch:
-        fail(409, "epoch_mismatch")
+    if account.state is not None:
+        account.verify_epoch(body.epoch)
+    account.require_ready()
     result = await start_snapshot(db, account, body.bootstrap_id)
     await db.commit()
     return result
@@ -144,4 +147,4 @@ async def sync_bootstrap(body: BootstrapRequest, user: CurrentUser, db: Database
 async def sync_bootstrap_page(snapshot_id: UUID, page_token: Annotated[str, Query(max_length=2048)],
                               user: CurrentUser, db: Database):
     account = await load_account(db, user.id)
-    return await read_snapshot(db, account.require_ready(), snapshot_id, page_token)
+    return await read_snapshot(db, account, snapshot_id, page_token)

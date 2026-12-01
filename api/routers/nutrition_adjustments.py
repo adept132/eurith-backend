@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.deps import get_db
 from api.nutrition import adjustment_service
 from api.nutrition.admission import load_account
+from api.routers.nutrition import NutritionEpoch
 from api.services.app_user_service import get_current_app_user
 from api.services.models import AppUser
 
@@ -30,8 +31,9 @@ async def adjustments(user: CurrentUser, db: Database):
 
 
 @router.put('/adjustments/decision')
-async def decision(body: DecisionRequest, user: CurrentUser, db: Database):
+async def decision(body: DecisionRequest, user: CurrentUser, db: Database, epoch: NutritionEpoch = None):
     account = await load_account(db, user.id, write=True)
+    account.verify_epoch(epoch, legacy_without_epoch=True)
     result = await adjustment_service.decide(db, account, body.kind, body.proposal_id, body.accept,
                                               adjustment_service.utc_now())
     await db.commit()

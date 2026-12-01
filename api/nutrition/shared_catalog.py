@@ -10,7 +10,8 @@ from sqlalchemy import case, func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.nutrition.models import NutritionScanAttempt
+from api.nutrition.models import NutritionScanAttempt, NutritionScanMedia
+from api.nutrition.scan_media import save_photo_fragments
 from api.nutrition.schemas import FoodData, MealLineData, decimal_text
 from api.nutrition.shared_catalog_models import SharedCatalogConfirmation, SharedCatalogProduct, SharedCatalogVariant
 
@@ -64,7 +65,7 @@ def canonical_shared_food(food: FoodData) -> dict:
 
 async def shared_food_copy(db: AsyncSession, identifier: UUID, food: FoodData) -> dict | None:
     variant = await db.get(SharedCatalogVariant, identifier)
-    if variant is None or variant.published_at is None:
+    if variant is None or variant.published_at is None and variant.review_status != "superseded":
         return None
     requested = canonical_shared_food(food)
     if "barcode" in variant.food:
@@ -177,17 +178,22 @@ async def record_confirmation(db: AsyncSession, owner: int, attempt: NutritionSc
     ))
     if variant is None:
         variant = SharedCatalogVariant(id=uuid4(), product_id=product.id, nutrient_key=nutrient_key,
-                                       food=canonical, search_text=identity_key(f"{food.brand or ''} {food.name}"))
+                                       food=canonical, search_text=identity_key(f"{food.brand or ''} {food.name}"),
+                                       basis_kind=kind, printed_energy_joules=energy_joules)
         db.add(variant)
         await db.flush()
-    elif variant.published_at is None and identity_key(variant.food["name"]) == identity_key(food.name):
+    elif (variant.published_at is None and variant.review_status != "superseded"
+          and identity_key(variant.food["name"]) == identity_key(food.name)):
         # Add only missing identity fields to the candidate.
         variant.food = {**{key: canonical[key] for key in ("barcode", "brand") if key in canonical}, **variant.food}
         variant.search_text = identity_key(f"{variant.food.get('brand', '')} {variant.food['name']}")
+    if variant.basis_kind is None:
+        variant.basis_kind = kind
+        variant.printed_energy_joules = energy_joules
 
     confirmation = insert(SharedCatalogConfirmation).values(
         app_user_id=owner, product_id=product.id, variant_id=variant.id, scan_id=attempt.scan_id,
-        attempt_id=attempt.attempt_id, jpeg_sha256=attempt.jpeg_sha256, identity=identity,
+        epoch=attempt.epoch, attempt_id=attempt.attempt_id, jpeg_sha256=attempt.jpeg_sha256, identity=identity,
     ).on_conflict_do_nothing().returning(SharedCatalogConfirmation.scan_id)
     if (await db.execute(confirmation)).scalar_one_or_none() is None:
         return
@@ -211,15 +217,22 @@ async def record_confirmation(db: AsyncSession, owner: int, attempt: NutritionSc
 async def record_label_confirmations(db: AsyncSession, owner: int, epoch: UUID,
                                      lines: list[MealLineData], canonical_lines: list[dict]):
     eligible = []
+    now = datetime.now(timezone.utc)
     for line, snapshot in zip(lines, canonical_lines, strict=True):
         evidence = line.label_confirmation
         if evidence is None or snapshot["food"].get("source") != "label_scan":
             continue
         attempt = await db.get(NutritionScanAttempt, (owner, epoch, evidence.scan_id, evidence.attempt_id))
-        if (attempt is None or attempt.status != 200 or attempt.expires_at <= datetime.now(timezone.utc)
-                or not attempt.result):
+        if attempt is None or attempt.status != 200 or attempt.expires_at <= now or not attempt.result:
             continue
         food = FoodData.model_validate(snapshot["food"])
+        media = await db.get(NutritionScanMedia, (owner, epoch, attempt.scan_id))
+        if media is None and attempt.photos_managed:
+            continue
+        if media is not None and (media.deleted_at is not None or media.expires_at <= now
+                                  or media.source_sha256 != attempt.jpeg_sha256):
+            continue
+        await save_photo_fragments(db, attempt, food.name, now)
         identity = review_identity(food, attempt.result, local_barcode=evidence.barcode_source == "ml_kit")
         energy_joules = confirmed_energy_joules(attempt.result, food, evidence.basis_kind)
         if identity is not None and energy_joules is not None:

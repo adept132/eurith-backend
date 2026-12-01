@@ -149,14 +149,14 @@ async def test_change_and_keep_preserve_numerical_targets_meals_and_concrete_eur
     assert (await a.get(STATUS)).json() == {**before, "physical_goal": ended}
     assert (await a.put(SHARED, json=body("Поддерживать форму", 3))).status_code == 200
     assert (await a.get(STATUS)).json()["physical_goal"] == {**ended, "title": "Поддерживать форму", "revision": 4}
-    data = (await a.get(PREFIX + "/sync/pull")).json()
-    assert [row["entity_id"] for row in data["events"] if row["entity_type"] == "meal"] == [meal_id]
+    data = (await a.get(PREFIX + "/export")).json()
+    assert [row["entity_id"] for row in data["documents"] if row["entity_type"] == "meal"] == [meal_id]
     async with SessionLocal() as db:
         concrete = await db.scalar(select(UserGoal).where(UserGoal.app_user_id == owner))
         assert concrete.goal_type == "bodyweight" and concrete.target_value == 72
 
 
-async def test_admission_and_epoch_are_enforced(clients):
+async def test_admission_epoch_and_reset_are_enforced(clients):
     a, b = clients
     headers = await enroll(a, numerical=False)
     assert (await a.put(SHARED, json=body("Keep fit", 0))).status_code == 200
@@ -177,6 +177,15 @@ async def test_admission_and_epoch_are_enforced(clients):
         "action": "correct", "expected_birth_date_revision": 2, "birth_date": "1995-03-05",
     })).json()["access"] == "ready"
 
+    reset = await a.post(PREFIX + "/data/reset", json={"expected_epoch": headers["X-Nutrition-Epoch"],
+                        "operation_id": str(uuid4()), "confirmed": True})
+    assert reset.status_code == 200, reset.text
+    new_headers = {"X-Nutrition-Epoch": reset.json()["epoch"]}
+    error(await a.put(LINK, json=command, headers=headers), 409, "epoch_mismatch")
+    assert (await a.get(SHARED)).json() == {"title": "Keep fit", "revision": 1}
+    assert (await a.put(MANUAL, json=BASE, headers=new_headers)).json()["physical_goal"] == {
+        "title": "Keep fit", "revision": 1, "linked": False, "review_required": False,
+    }
     assert (await b.get(SHARED)).json() == {"title": None, "revision": 0}
 
 

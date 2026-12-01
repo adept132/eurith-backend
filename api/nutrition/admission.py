@@ -52,8 +52,12 @@ class Account:
             fail(403, self.access)
         return age_on(self.shared.birth_date, self.today)
 
-    def verify_epoch(self, expected: UUID | None) -> None:
-        if self.require_ready().epoch != expected:
+    def verify_epoch(self, expected: UUID | None, *, legacy_without_epoch: bool = False) -> None:
+        self.require_adult()
+        # A legacy write cannot prove which generation it belongs to once the account has been reset.
+        if expected is None and legacy_without_epoch and (self.state is None or self.state.reset_from_epoch is None):
+            return
+        if expected is None or self.state is None or self.state.epoch != expected:
             fail(409, "epoch_mismatch")
 
     def status(self) -> dict:
@@ -62,7 +66,9 @@ class Account:
         if access == "birth_date_confirmation_required":
             result["birth_date"] = self.shared.birth_date.isoformat()
         if access == "ready":
-            result.update(mode=self.profile.mode, protocol_version=1, schema_version=1, epoch=self.state.epoch,
+            result["mode"] = self.profile.mode
+        if access in ("ready", "setup_required") and self.state is not None:
+            result.update(protocol_version=1, schema_version=1, epoch=self.state.epoch,
                           current_seq=self.state.committed_seq, minimum_available_seq=0)
         return result
 

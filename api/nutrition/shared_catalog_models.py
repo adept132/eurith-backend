@@ -1,8 +1,9 @@
 from datetime import datetime
+from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import (
-    DateTime, ForeignKey, ForeignKeyConstraint, Index, String, Text, UniqueConstraint, Uuid, text,
+    DateTime, ForeignKey, ForeignKeyConstraint, Index, Numeric, String, Text, UniqueConstraint, Uuid, text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -28,6 +29,11 @@ class SharedCatalogVariant(Base):
     food: Mapped[dict] = mapped_column(JSONB)
     search_text: Mapped[str] = mapped_column(Text)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    basis_kind: Mapped[str | None] = mapped_column(String(12))
+    printed_energy_joules: Mapped[Decimal | None] = mapped_column(Numeric(24, 10))
+    review_status: Mapped[str | None] = mapped_column(String(32))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reviewed_by: Mapped[str | None] = mapped_column(String(128))
     __table_args__ = (
         UniqueConstraint("product_id", "nutrient_key", name="uq_nutrition_shared_variant_nutrients"),
         UniqueConstraint("product_id", "id", name="uq_nutrition_shared_variant_product"),
@@ -41,6 +47,7 @@ class SharedCatalogConfirmation(Owner, Base):
     product_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
     variant_id: Mapped[UUID] = mapped_column(Uuid)
     scan_id: Mapped[UUID] = mapped_column(Uuid)
+    epoch: Mapped[UUID | None] = mapped_column(Uuid)
     attempt_id: Mapped[UUID] = mapped_column(Uuid)
     jpeg_sha256: Mapped[str] = mapped_column(String(64))
     identity: Mapped[dict] = mapped_column(JSONB)

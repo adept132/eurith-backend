@@ -82,7 +82,21 @@ def encoded(value: dict) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":")).encode("ascii")
 
 
+def store_food(db: AsyncSession, owner: int, identifier: UUID, data: FoodData) -> NutritionFood:
+    details = data.model_dump(mode="json", include={"source", "basis", "brand", "barcode", "menu_source", "recipe_id"},
+                              exclude_none=True)
+    if data.basis is not None:
+        details["basis"]["quantity"] = decimal_text(Decimal(data.basis.quantity))
+    food = NutritionFood(app_user_id=owner, id=identifier, name=data.name, revision=1, details=details or None, **{
+        key: Decimal(value) if value is not None else None for key, value in data.nutrients.model_dump().items()
+    })
+    db.add(food)
+    return food
+
+
 async def create_food(db, owner, operation, data: FoodData):
+    if data.source == "recipe":
+        return "validation_error"
     existing = await db.get(NutritionFood, {"app_user_id": owner, "id": operation.entity_id})
     if data.source in ("shared_catalog", "official_menu"):
         copy_catalog_food = restaurant_food_copy if data.source == "official_menu" else shared_food_copy
@@ -98,13 +112,7 @@ async def create_food(db, owner, operation, data: FoodData):
         data = FoodData.model_validate(copy)
     elif existing is not None:
         return "revision_conflict"
-    details = data.model_dump(mode="json", include={"source", "basis", "brand", "barcode", "menu_source"}, exclude_none=True)
-    if data.basis is not None:
-        details["basis"]["quantity"] = decimal_text(Decimal(data.basis.quantity))
-    food = NutritionFood(app_user_id=owner, id=operation.entity_id, name=data.name, revision=1, details=details or None, **{
-        key: Decimal(value) if value is not None else None for key, value in data.nutrients.model_dump().items()
-    })
-    db.add(food)
+    food = store_food(db, owner, operation.entity_id, data)
     return [document("food", food.id, 1, food_payload(food))]
 
 
@@ -138,10 +146,13 @@ async def line_snapshots(db, owner: int, lines: list[MealLineData]) -> list[dict
                 return "validation_error"
             snapshot = {"food": {"name": line.food.name, "nutrients": nutrient_payload(staple.nutrients)},
                         "source": "catalog", "catalog_fdc_id": line.catalog_fdc_id}
-        basis = snapshot["food"].get("basis", {"quantity": "100", "unit": "g"})
+        canonical_food = snapshot["food"]
+        recipe_id = str(line.food.recipe_id) if line.food.recipe_id is not None else None
+        basis = canonical_food.get("basis", {"quantity": "100", "unit": "g"})
         if (line.food.base_unit != basis["unit"] or Decimal(line.food.base_quantity) != Decimal(basis["quantity"])
-                or (line.food.source is not None and line.food.source != snapshot["food"].get("source"))
-                or (line.food.brand is not None and line.food.brand != snapshot["food"].get("brand"))):
+                or (line.food.source is not None and line.food.source != canonical_food.get("source"))
+                or (line.food.brand is not None and line.food.brand != canonical_food.get("brand"))
+                or recipe_id != canonical_food.get("recipe_id")):
             return "validation_error"
         if line.food.menu_source is not None and (line.food.menu_source.model_dump(mode="json", exclude_none=True)
                                                   != snapshot["food"].get("menu_source")):
@@ -223,18 +234,51 @@ def record_saved_item(db, owner: int, operation: Operation, payload: dict) -> di
     return saved_item_document(item)
 
 
-async def create_dish(db, owner: int, operation: Operation, data: DishData):
-    if await saved_item(db, owner, "dish", operation.entity_id) is not None:
-        return "revision_conflict"
+async def save_dish(db, owner: int, operation: Operation, data: DishData):
+    item = await saved_item(db, owner, "dish", operation.entity_id)
+    if operation.command == "create":
+        if item is not None:
+            return "revision_conflict"
+    else:
+        if item is None or item.revision != operation.base_revision:
+            return "revision_conflict"
+        if item.payload.get("recipe") is None or data.recipe is None:
+            return "validation_error"
     snapshots = await line_snapshots(db, owner, data.items)
     if isinstance(snapshots, str):
         return snapshots
+    if any(snapshot["source"] == "recipe" for snapshot in snapshots):
+        return "validation_error"
     payload = {"name": data.name, "items": [
         line_payload(line.id, line.food_id, line.food_revision,
                      Decimal(line.quantity_g) if line.quantity_g is not None else None, snapshot)
         for line, snapshot in zip(data.items, snapshots, strict=True)
     ]}
-    return [record_saved_item(db, owner, operation, payload)]
+    docs = []
+    if data.recipe is not None:
+        recipe = data.recipe
+        if await db.get(NutritionFood, {"app_user_id": owner, "id": recipe.food_id}) is not None:
+            return "revision_conflict"
+        totals = {}
+        for nutrient in KINDS:
+            values = [snapshot["actual"][nutrient] for snapshot in snapshots]
+            totals[nutrient] = None if None in values else decimal_text(sum(Decimal(value) for value in values))
+        # FoodData enforces Amount's precision and range before anything is written.
+        derived = FoodData(name=data.name, nutrients=totals, basis={"quantity": recipe.yield_g, "unit": "g"},
+                           source="recipe", recipe_id=operation.entity_id)
+        food = store_food(db, owner, recipe.food_id, derived)
+        canonical_food = food_payload(food)
+        payload["recipe"] = {"yield_g": canonical_food["basis"]["quantity"],
+                             "serving_g": decimal_text(Decimal(recipe.serving_g)),
+                             "food_id": str(food.id), "food": canonical_food}
+        docs.append(document("food", food.id, food.revision, canonical_food))
+    if item is None:
+        docs.append(record_saved_item(db, owner, operation, payload))
+    else:
+        item.revision += 1
+        item.payload = payload
+        docs.append(saved_item_document(item))
+    return docs
 
 
 async def create_routine(db, owner: int, operation: Operation, data: RoutineData):
@@ -275,12 +319,25 @@ async def create_occurrence(db, owner: int, operation: Operation, data: Occurren
         dish = await saved_item(db, owner, "dish", UUID(variant["dish_id"]))
         if dish is None:
             return "dependency_missing"
-        factor = Decimal(data.portion_factor)
-        docs = await create_meal(db, owner, operation, data.meal, dish_items=dish.payload["items"], factor=factor)
+        if data.recipe_portion_g is not None:
+            if dish.payload.get("recipe") is None or len(data.meal.lines) != 1:
+                return "validation_error"
+            line = data.meal.lines[0]
+            portion = Decimal(data.recipe_portion_g)
+            if line.food.recipe_id != dish.id or line.quantity_g is None or Decimal(line.quantity_g) != portion:
+                return "validation_error"
+            docs = await create_meal(db, owner, operation, data.meal)
+            payload["recipe_portion_g"] = decimal_text(portion)
+        else:
+            if dish.payload.get("recipe") is not None:
+                return "validation_error"
+            assert data.portion_factor is not None
+            factor = Decimal(data.portion_factor)
+            docs = await create_meal(db, owner, operation, data.meal, dish_items=dish.payload["items"], factor=factor)
+            payload["portion_factor"] = decimal_text(factor)
         if isinstance(docs, str):
             return docs
-        payload.update(status="confirmed", variant_id=str(data.variant_id), portion_factor=decimal_text(factor),
-                       meal_id=str(operation.entity_id))
+        payload.update(status="confirmed", variant_id=str(data.variant_id), meal_id=str(operation.entity_id))
     docs.append(record_saved_item(db, owner, operation, payload))
     return docs
 
@@ -339,8 +396,9 @@ async def delete_meal(db: AsyncSession, owner: int, operation: Operation, _data:
     meal.revision += 1
     docs = [meal_document(meal, []), await mark_day_partial(db, owner, meal.diary_date)]
     if occurrence is not None:
-        occurrence.payload = {**occurrence.payload, "status": "skipped", "variant_id": None,
-                              "portion_factor": None, "meal_id": None}
+        payload = {**occurrence.payload, "status": "skipped", "variant_id": None, "portion_factor": None, "meal_id": None}
+        payload.pop("recipe_portion_g", None)
+        occurrence.payload = payload
         occurrence.revision += 1
         docs.append(saved_item_document(occurrence))
     return docs
@@ -349,11 +407,15 @@ async def delete_meal(db: AsyncSession, owner: int, operation: Operation, _data:
 CREATE_HANDLERS = {
     "food": (FoodData, create_food),
     "meal": (MealData, create_meal),
-    "dish": (DishData, create_dish),
+    "dish": (DishData, save_dish),
     "routine": (RoutineData, create_routine),
     "occurrence": (OccurrenceData, create_occurrence),
 }
-MEAL_CHANGE_HANDLERS = {"replace": (MealData, replace_meal), "delete": (DeleteMealData, delete_meal)}
+CHANGE_HANDLERS = {
+    ("dish", "replace"): (DishData, save_dish),
+    ("meal", "replace"): (MealData, replace_meal),
+    ("meal", "delete"): (DeleteMealData, delete_meal),
+}
 
 
 async def apply_operation(db: AsyncSession, owner: int, state, operation: Operation) -> dict:
@@ -369,7 +431,7 @@ async def apply_operation(db: AsyncSession, owner: int, state, operation: Operat
         return receipt
     try:
         schema, handler = (CREATE_HANDLERS[operation.entity_type] if operation.command == "create"
-                           else MEAL_CHANGE_HANDLERS[operation.command])
+                           else CHANGE_HANDLERS[(operation.entity_type, operation.command)])
         data = schema.model_validate(operation.payload)
         docs = await handler(db, owner, operation, data)
     except ValidationError:

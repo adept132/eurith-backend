@@ -10,7 +10,7 @@ from uuid import UUID
 from sqlalchemy import delete, select, tuple_
 
 from api.nutrition.adjustment_models import adjustment_documents
-from api.nutrition.admission import fail
+from api.nutrition.admission import Account, fail
 from api.nutrition.ledger import day_document, document, encoded, food_payload, meal_document, saved_item_document
 from api.nutrition.models import (
     NutritionDay, NutritionEvent, NutritionFood, NutritionMeal, NutritionMealLine, NutritionSavedItem, NutritionSnapshot,
@@ -51,8 +51,11 @@ def decode(value, kind, state):
     return claims
 
 
-async def pull(db, state, cursor, limit):
-    claims = decode(cursor, "pull", state) if cursor else {"seq": 0, "idx": END_OF_SEQUENCE, "high": None}
+async def pull(db, account: Account, cursor, limit):
+    account.require_adult()
+    claims = (decode(cursor, "pull", account.state) if cursor and account.state is not None
+              else {"seq": 0, "idx": END_OF_SEQUENCE, "high": None})
+    state = account.require_ready()
     seq, index = claims["seq"], claims["idx"]
     high = claims["high"] if claims["high"] is not None else state.committed_seq
     events = list(await db.scalars(select(NutritionEvent).where(
@@ -127,8 +130,12 @@ async def start_snapshot(db, account, bootstrap_id):
     return snapshot_summary(snapshot, state)
 
 
-async def read_snapshot(db, state, snapshot_id: UUID, page_token: str):
-    claims = decode(page_token, "page", state)
+async def read_snapshot(db, account: Account, snapshot_id: UUID, page_token: str):
+    account.require_adult()
+    if account.state is None:
+        fail(403, "setup_required")
+    claims = decode(page_token, "page", account.state)
+    state = account.require_ready()
     if claims["snapshot_id"] != str(snapshot_id):
         fail(400, "invalid_cursor")
     snapshot = await db.get(NutritionSnapshot, {"app_user_id": state.app_user_id, "id": snapshot_id})

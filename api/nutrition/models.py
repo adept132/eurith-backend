@@ -3,7 +3,7 @@ from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import (
-    BigInteger, Boolean, Date, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer, Numeric, String,
+    BigInteger, Boolean, Date, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer, LargeBinary, Numeric, String,
     UniqueConstraint, Uuid, false,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -28,6 +28,8 @@ class NutritionState(Owner, Base):
     __tablename__ = "nutrition_sync_states"
     epoch: Mapped[UUID] = mapped_column(Uuid, nullable=False)
     committed_seq: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    reset_from_epoch: Mapped[UUID | None] = mapped_column(Uuid)
+    last_reset_operation_id: Mapped[UUID | None] = mapped_column(Uuid)
 
 
 class NutritionGoalRevision(Owner, Base):
@@ -144,4 +146,22 @@ class NutritionScanAttempt(Owner, Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     status: Mapped[int | None] = mapped_column(Integer)
     result: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    photos_managed: Mapped[bool] = mapped_column(Boolean, server_default=false(), default=False)
     __table_args__ = (Index("ix_nutrition_scan_attempts_expires_at", "expires_at"),)
+
+
+class NutritionScanMedia(Owner, Base):
+    __tablename__ = "nutrition_scan_media"
+    epoch: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    scan_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    source_sha256: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    saved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    name: Mapped[str | None] = mapped_column(String(160))
+    original: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    nutrition_fragment: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    identity_fragment: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    extra_identity_fragment: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    __table_args__ = (Index("ix_nutrition_scan_media_expiry", "expires_at"),)

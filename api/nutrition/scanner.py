@@ -24,6 +24,12 @@ IDENTITY_FIELDS = (
     'Keep the printed language. Omit unreadable or uncertain fields and omit the object when all fields are missing. '
     'Do not infer or translate product information.'
 )
+REGION_PROMPT = (
+    'Include a "regions" object when you can tightly locate the printed evidence. Coordinates are integers '
+    'from 0 to 1000 as [top, left, bottom, right], relative to the submitted image. '
+    'Use "nutrition" for the table including its calculation bases, and "identity" for the printed product '
+    'name, brand or barcode. Omit uncertain regions and areas that include unrelated surroundings. '
+)
 PROMPT = (
     'Read the printed nutrition declaration in the label\'s language. Keep the specified JSON keys in English. '
     'Return one JSON object with keys for the explicitly printed calculation bases: "100g", "100ml", '
@@ -36,11 +42,11 @@ PROMPT = (
     'qualifier, using a string such as "<0.5". Do not infer missing values, convert units or bases, '
     'or use a % Daily Value column. Use null for a value you cannot read. Omit a basis that is not '
     'printed. Ignore marketing claims and repeated copies of the same declaration. '
-    f'{IDENTITY_FIELDS} Return only JSON.'
+    f'{IDENTITY_FIELDS} {REGION_PROMPT} Return only JSON.'
 )
 IDENTITY_PROMPT = (
     f'Read only product identifiers visible on the food packaging. {IDENTITY_FIELDS} '
-    'Ignore the nutrition declaration. Return only JSON.'
+    f'Ignore the nutrition declaration. {REGION_PROMPT} Return only JSON.'
 )
 LABEL_AMOUNT = re.compile(r"(?P<amount>[<>≤≥~]?\s*[0-9]{1,7}(?:[.,][0-9]{1,8})?)\s*(?P<unit>[a-zа-яё]+)?\.?")
 RETAIL_BARCODE = re.compile(r"(?:[0-9]{8}|[0-9]{12,14})")
@@ -56,6 +62,22 @@ PRINTED_UNITS = {
 class ScanResponse:
     status: int
     body: dict
+    regions: tuple[tuple[str, tuple[int, int, int, int]], ...] = ()
+
+
+def photo_regions(card: dict):
+    fields = card.get("regions")
+    if not isinstance(fields, dict):
+        return ()
+    regions = []
+    for kind in ("nutrition", "identity"):
+        box = fields.get(kind)
+        if not isinstance(box, list) or len(box) != 4 or any(type(value) is not int for value in box):
+            continue
+        top, left, bottom, right = box
+        if 0 <= top < bottom <= 1000 and 0 <= left < right <= 1000:
+            regions.append((kind, (top, left, bottom, right)))
+    return tuple(regions)
 
 
 def _valid_jpeg(data: bytes) -> bool:
@@ -168,7 +190,7 @@ async def _recognize(jpeg: bytes, client: httpx.AsyncClient, key: str, deadline:
                     }},
                 ]}],
                 "reasoning": {"effort": "minimal", "exclude": True},
-                "max_tokens": 240 if identity_only else 720,
+                "max_tokens": 360 if identity_only else 900,
                 "response_format": {"type": "json_object"},
                 "provider": {"order": ["google-vertex/global"], "allow_fallbacks": False, "require_parameters": True},
             })
@@ -190,7 +212,7 @@ async def _recognize(jpeg: bytes, client: httpx.AsyncClient, key: str, deadline:
                 body["identity"] = identity
                 if not identity_only:
                     body["identity_sources"] = dict.fromkeys(identity, "nutrition_photo")
-            return ScanResponse(200, body)
+            return ScanResponse(200, body, photo_regions(card))
     except (TimeoutError, httpx.TimeoutException):
         return ScanResponse(504, {"code": "GEMINI_TIMEOUT"})
     except (httpx.HTTPError, ValueError, AttributeError, KeyError, TypeError, IndexError, RecursionError):

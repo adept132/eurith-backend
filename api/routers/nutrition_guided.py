@@ -25,8 +25,7 @@ async def preview(body: GuidedInputs, user: CurrentUser, db: Database):
 @router.put("/targets")
 async def targets(body: GuidedTargetsRequest, user: CurrentUser, db: Database, epoch: NutritionEpoch = None):
     account = await load_account(db, user.id, write=True)
-    if body.physical_goal_revision is not None:
-        account.verify_epoch(epoch)
+    account.verify_epoch(epoch, legacy_without_epoch=body.physical_goal_revision is None)
     await confirm_guided_targets(db, account, body)
     result = await account_status(db, account)
     await db.commit()

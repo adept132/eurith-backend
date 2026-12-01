@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import init_db
 from api.deps import get_db
+from api.nutrition.scan_media import scan_photo_cleanup_worker
 from api.routers.splits import router as splits_router
 from api.routers.exercises import router as exercises_router
 from api.routers.exercise_aliases import router as exercise_aliases_router
@@ -36,7 +37,9 @@ from api.routers.sync import router as sync_router
 from api.routers.account import router as account_router
 from api.routers.nutrition import router as nutrition_router
 from api.routers.nutrition_adjustments import router as nutrition_adjustments_router
+from api.routers.nutrition_export import router as nutrition_export_router
 from api.routers.nutrition_guided import router as nutrition_guided_router
+from api.routers.nutrition_reset import router as nutrition_reset_router
 from api.routers.nutrition_scanner import router as nutrition_scanner_router
 from api.routers.nutrition_shared_catalog import router as nutrition_shared_catalog_router
 from api.routers.readiness import router as readiness_router
@@ -72,6 +75,12 @@ async def lifespan(app: FastAPI):
         if os.getenv("PYTEST_CURRENT_TEST") is None
         else None
     )
+    photo_cleanup_stop = asyncio.Event()
+    photo_cleanup_task = (
+        asyncio.create_task(scan_photo_cleanup_worker(photo_cleanup_stop))
+        if os.getenv("PYTEST_CURRENT_TEST") is None
+        else None
+    )
     account_purge_stop = asyncio.Event()
     account_purge_task = (
         asyncio.create_task(_account_purge_worker(account_purge_stop))
@@ -83,11 +92,14 @@ async def lifespan(app: FastAPI):
     finally:
         push_stop.set()
         recalculation_stop.set()
+        photo_cleanup_stop.set()
         account_purge_stop.set()
         if push_task is not None:
             await push_task
         if recalculation_task is not None:
             await recalculation_task
+        if photo_cleanup_task is not None:
+            await photo_cleanup_task
         if account_purge_task is not None:
             await account_purge_task
 
@@ -159,7 +171,9 @@ app.include_router(sync_router)
 app.include_router(account_router)
 app.include_router(nutrition_router)
 app.include_router(nutrition_adjustments_router)
+app.include_router(nutrition_export_router)
 app.include_router(nutrition_guided_router)
+app.include_router(nutrition_reset_router)
 app.include_router(nutrition_scanner_router)
 app.include_router(nutrition_shared_catalog_router)
 app.include_router(readiness_router)

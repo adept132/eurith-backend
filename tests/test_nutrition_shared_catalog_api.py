@@ -1,6 +1,7 @@
 import asyncio
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from io import BytesIO
 import os
 from urllib.parse import urlparse
@@ -26,9 +27,10 @@ if not firebase_admin._apps:
 
 from api.deps import get_current_firebase_claims
 from api.main import app
-from api.nutrition.models import NutritionScanAttempt
+from api.nutrition.models import NutritionScanAttempt, NutritionScanMedia
 from api.nutrition.restaurant_models import RestaurantVariant
-from api.nutrition.scanner import ScanResponse
+from api.nutrition.scan_media import photo_fragments, purge_expired_photos
+from api.nutrition.scanner import ScanResponse, photo_regions
 from api.nutrition.shared_catalog import valid_barcode
 from api.nutrition.shared_catalog_models import SharedCatalogConfirmation, SharedCatalogProduct, SharedCatalogVariant
 from api.routers import nutrition_scanner
@@ -93,7 +95,8 @@ async def scan(client, account, index, *, scan_id=None):
     scan_id = scan_id or str(uuid4())
     attempt_id = str(uuid4())
     response = await client.post(f"{PREFIX}/label-scans/{scan_id}/attempts/{attempt_id}",
-                                 headers={**account[0], "Content-Type": "image/jpeg"}, content=photo(index))
+                                 headers={**account[0], "Content-Type": "image/jpeg", "X-Nutrition-Scan-Policy": "1"},
+                                 content=photo(index))
     assert response.status_code == 200, response.text
     return {"scan_id": scan_id, "attempt_id": attempt_id, "basis_kind": "100g"}
 
@@ -136,6 +139,150 @@ async def search(client, account, query):
     response = await client.get(PREFIX + "/catalog/search", headers=account[0], params={"q": query})
     assert response.status_code == 200, response.text
     return response.json()["items"]
+
+
+@pytest.mark.asyncio
+async def test_scan_photo_deletion_preserves_the_confirmed_diary_and_publication(client, monkeypatch):
+    accounts = [await enroll(client) for _ in range(6)]
+    identity = {"name": f"Trail cereal {uuid4().hex}", "brand": "QA Pantry"}
+    result = label(identity=identity)
+
+    async def provider(_jpeg, _key):
+        return ScanResponse(result.status, result.body, regions=(("nutrition", (100, 80, 850, 920)),))
+
+    monkeypatch.setattr(nutrition_scanner, "call_provider", provider)
+    food = {**identity, "source": "label_scan", "basis": {"quantity": "100", "unit": "g"},
+            "nutrients": NUTRIENTS}
+    first_scan = await scan(client, accounts[0], 30)
+    path = PREFIX + "/label-scan-photos"
+    headers, epoch = accounts[0]
+    listing = await client.get(path, headers=headers)
+    assert listing.status_code == 200
+    item, = listing.json()["items"]
+    assert item["scan_id"] == first_scan["scan_id"] and not item["saved"]
+    assert datetime.fromisoformat(item["expires_at"]) - datetime.fromisoformat(item["created_at"]) == timedelta(hours=24)
+    first_ops = operations(food, first_scan, quantity="75")
+    await push(client, accounts[0], *first_ops)
+    saved, = (await client.get(path, headers=headers)).json()["items"]
+    assert saved["saved"] and saved["name"] == food["name"]
+    model = NutritionScanMedia
+    expiry = datetime.fromisoformat(saved["expires_at"])
+    async with SessionLocal() as db:
+        raw, fragment, saved_at = (await db.execute(select(model.original, model.nutrition_fragment, model.saved_at)
+                                                  .where(model.scan_id == UUID(first_scan["scan_id"])))).one()
+        assert raw is None and expiry - saved_at == timedelta(days=30)
+        with Image.open(BytesIO(fragment)) as image:
+            assert image.width < 24 and image.height < 24 and not image.getexif()
+    before = (await client.get(PREFIX + "/sync/pull", headers=headers)).json()
+    deletion = path + "/" + first_scan["scan_id"]
+    foreign, foreign_epoch = accounts[5]
+    assert (await client.delete(deletion, headers={**foreign, "X-Nutrition-Epoch": foreign_epoch})).status_code == 204
+    assert (await client.get(path, headers=headers)).json()["items"] == [saved]
+
+    for _ in range(2):
+        assert (await client.delete(deletion, headers={**headers, "X-Nutrition-Epoch": epoch})).status_code == 204
+    assert (await client.get(path, headers=headers)).json()["items"] == []
+    async with SessionLocal() as db:
+        assert (await db.execute(select(model.original, model.nutrition_fragment, model.identity_fragment,
+                                        model.extra_identity_fragment).where(
+            model.scan_id == UUID(first_scan["scan_id"])))).one() == (None, None, None, None)
+    assert (await client.get(PREFIX + "/sync/pull", headers=headers)).json() == before
+    for index, account in enumerate(accounts[1:5], 31):
+        assert await search(client, accounts[5], food["name"]) == []
+        await push(client, account, *operations(food, await scan(client, account, index)))
+    published, = await search(client, accounts[5], food["name"])
+    assert published["food"]["nutrients"] == {key: str(Decimal(value).quantize(Decimal('.001')))
+                                              for key, value in NUTRIENTS.items()}
+
+
+@pytest.mark.asyncio
+async def test_photo_expiry_cleanup_leaves_no_abandoned_image(client, monkeypatch):
+    account = await enroll(client)
+
+    async def provider(_jpeg, _key):
+        return label()
+
+    monkeypatch.setattr(nutrition_scanner, "call_provider", provider)
+    abandoned = await scan(client, account, 47)
+    path = PREFIX + "/label-scan-photos"
+    item, = (await client.get(path, headers=account[0])).json()["items"]
+    deadline = datetime.fromisoformat(item["expires_at"])
+    query = select(NutritionScanMedia.original).where(NutritionScanMedia.scan_id == UUID(abandoned["scan_id"]))
+    async with SessionLocal() as db:
+        assert await db.scalar(query)
+        await purge_expired_photos(db, deadline - timedelta(microseconds=1))
+        assert await db.scalar(query)
+        await purge_expired_photos(db, deadline)
+        assert (await db.execute(query)).first() is None
+        await db.rollback()
+
+
+@pytest.mark.asyncio
+async def test_client_without_the_new_photo_disclosure_still_scans_without_retention(client, monkeypatch):
+    account = await enroll(client)
+
+    async def provider(_jpeg, _key):
+        return label()
+
+    monkeypatch.setattr(nutrition_scanner, "call_provider", provider)
+    response = await client.post(f"{PREFIX}/label-scans/{uuid4()}/attempts/{uuid4()}",
+                                 headers={**account[0], "Content-Type": "image/jpeg"}, content=photo(58))
+    assert response.status_code == 200 and response.json()["bases"]
+    assert (await client.get(PREFIX + "/label-scan-photos", headers=account[0])).json()["items"] == []
+
+
+def test_only_valid_tight_model_regions_become_fragments():
+    assert photo_regions({"regions": {"identity": [True, 0, 400, 900],
+                                      "nutrition": [0, 0, 1001, 1000]}}) == ()
+    assert photo_fragments(photo(48), (("nutrition", (0, 0, 1000, 1000)),)) == {}
+    paired = photo_fragments(photo(48), (("nutrition", (0, 0, 650, 1000)), ("identity", (650, 0, 1000, 1000))))
+    assert set(paired) == {"nutrition_fragment"}
+
+
+@pytest.mark.asyncio
+async def test_photo_removed_between_upload_and_recognition_is_not_restored(client, monkeypatch):
+    account = await enroll(client)
+    started, proceed = asyncio.Event(), asyncio.Event()
+    identity = {"brand": "QA Pantry", "name": f"Deleted cereal {uuid4().hex}"}
+
+    async def provider(_jpeg, _key):
+        started.set()
+        await proceed.wait()
+        original = label(identity=identity)
+        return ScanResponse(200, original.body, regions=(("nutrition", (100, 100, 900, 900)),))
+
+    monkeypatch.setattr(nutrition_scanner, "call_provider", provider)
+    scan_id = str(uuid4())
+    running = asyncio.create_task(scan(client, account, 49, scan_id=scan_id))
+    headers, epoch = account
+    try:
+        await asyncio.wait_for(started.wait(), 5)
+        response = await client.delete(PREFIX + f"/label-scan-photos/{scan_id}",
+                                       headers={**headers, "X-Nutrition-Epoch": epoch})
+        assert response.status_code == 204
+    finally:
+        proceed.set()
+        evidence = await asyncio.wait_for(running, 5)
+    await push(client, account, *operations({**identity, "source": "label_scan", "nutrients": NUTRIENTS}, evidence))
+    assert (await client.get(PREFIX + "/label-scan-photos", headers=headers)).json()["items"] == []
+    async with SessionLocal() as db:
+        image = await db.scalar(select(NutritionScanMedia.nutrition_fragment).where(
+            NutritionScanMedia.scan_id == UUID(scan_id),
+        ))
+        assert image is None
+        assert await db.scalar(select(SharedCatalogConfirmation).where(
+            SharedCatalogConfirmation.scan_id == UUID(scan_id),
+        )) is None
+        now = datetime.now(timezone.utc)
+        await db.execute(update(NutritionScanMedia).where(NutritionScanMedia.scan_id == UUID(scan_id))
+                         .values(expires_at=now))
+        await purge_expired_photos(db, now)
+        await db.commit()
+    await push(client, account, *operations({**identity, "source": "label_scan", "nutrients": NUTRIENTS}, evidence))
+    async with SessionLocal() as db:
+        assert await db.scalar(select(SharedCatalogConfirmation).where(
+            SharedCatalogConfirmation.scan_id == UUID(scan_id),
+        )) is None
 
 
 @pytest.mark.asyncio
@@ -254,7 +401,12 @@ async def test_five_independent_scans_publish_and_sixth_account_records_copy(cli
     first_ops = operations(food, first_evidence, quantity="41")
     await push(client, accounts[0], *first_ops)
     await push(client, accounts[0], *first_ops, expected="already_applied")
-    reused_scan = await scan(client, accounts[0], 8, scan_id=first_evidence["scan_id"])
+    different_jpeg = await client.post(
+        f"{PREFIX}/label-scans/{first_evidence['scan_id']}/attempts/{uuid4()}",
+        headers={**accounts[0][0], "Content-Type": "image/jpeg", "X-Nutrition-Scan-Policy": "1"}, content=photo(8),
+    )
+    assert different_jpeg.status_code == 409 and different_jpeg.json()["detail"]["code"] == "SCAN_PHOTO_CONFLICT"
+    reused_scan = await scan(client, accounts[0], 1, scan_id=first_evidence["scan_id"])
     unrelated = {**food, "name": "Other " + uuid4().hex, "barcode": sample_barcode()}
     await push(client, accounts[0], *operations(unrelated, reused_scan))
     async with SessionLocal() as session:

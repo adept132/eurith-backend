@@ -907,3 +907,177 @@ async def test_shared_explicit_weight_is_dated_idempotent_and_owner_scoped(clien
     assert [row["diary_date"] for row in dated] == ["2026-11-24", "2026-11-21", "2026-11-19"]
     assert dated[-1]["id"] and dated[-1]["time_quality"] == "date_only"
     assert (await a.get(guided + "/weights")).json()["weights"] == dated
+
+
+def recipe_operation(*items):
+    return operation("dish", {"name": "Oat pudding", "items": list(items), "recipe": {
+        "yield_g": "320", "serving_g": "80", "food_id": str(uuid4()),
+    }})
+
+
+async def apply_for_status(client, epoch, item):
+    response = await push(client, epoch, item)
+    assert response.status_code == 200
+    return response.json()["receipts"][0]["status"]
+
+
+@pytest.mark.asyncio
+async def test_recipe_syncs_atomically_and_old_meals_keep_their_food_revision(clients):
+    client, other = clients
+    epoch, other_epoch = await enroll(client), await enroll(other)
+    oats, milk = food_operation(), food_operation()
+    milk["payload"].update(name="Milk", nutrients={"kcal": "25", "protein": None, "fat": "2", "carb": "5"},
+                           basis={"quantity": "100", "unit": "ml"})
+    oat_line = meal_operation(oats)["payload"]["lines"][0]
+    milk_line = meal_operation(milk)["payload"]["lines"][0]
+    del milk_line["quantity_g"]
+    milk_line["quantity"] = "101.011"
+    recipe = recipe_operation(oat_line, milk_line)
+
+    result = await push(client, epoch, oats, milk, recipe)
+    assert [receipt["status"] for receipt in result.json()["receipts"]] == ["applied"] * 3
+    assert await apply_for_status(client, epoch, recipe) == "already_applied"
+    events = (await client.get(PREFIX + "/sync/pull")).json()["events"]
+    food_doc, recipe_doc = events[-2:]
+    assert [(doc["entity_type"], doc["seq"], doc["transaction_event_count"]) for doc in events[-2:]] == [
+        ("food", 3, 2), ("dish", 3, 2),
+    ]
+    food = {"entity_id": food_doc["entity_id"], "payload": food_doc["payload"]}
+    assert recipe_doc["payload"]["items"][1]["actual"]["kcal"] == "25.253"
+    assert recipe_doc["payload"]["recipe"] == {
+        "yield_g": "320.000", "serving_g": "80.000", "food_id": recipe["payload"]["recipe"]["food_id"],
+        "food": {
+            "name": "Oat pudding", "nutrients": {"kcal": "325.253", "protein": None, "fat": "9.520", "carb": "42.551"},
+            "basis": {"quantity": "320.000", "unit": "g"}, "source": "recipe", "recipe_id": recipe["entity_id"],
+        },
+    }
+    assert food["payload"] == recipe_doc["payload"]["recipe"]["food"]
+
+    old_meal = meal_operation(food)
+    old_meal["payload"]["lines"][0]["quantity_g"] = "80"
+    assert await apply_for_status(other, other_epoch, old_meal) == "dependency_missing"
+    assert await apply_for_status(client, epoch, old_meal) == "applied"
+    offline_meal = meal_operation(food)
+    offline_meal["payload"]["lines"][0]["quantity_g"] = "160"
+
+    revision = meal_change(recipe, "replace", deepcopy(recipe["payload"]))
+    revision["entity_type"] = "dish"
+    revision["payload"].update(name="Porridge")
+    revision["payload"]["recipe"].update(yield_g="250", food_id=str(uuid4()))
+    reuse_food = deepcopy(revision)
+    reuse_food["payload"]["recipe"]["food_id"] = food["entity_id"]
+    assert await apply_for_status(client, epoch, reuse_food) == "revision_conflict"
+    assert await apply_for_status(client, epoch, revision) == "applied"
+    stale = deepcopy(revision)
+    stale["operation_id"] = str(uuid4())
+    stale["payload"]["recipe"]["food_id"] = str(uuid4())
+    assert await apply_for_status(client, epoch, stale) == "revision_conflict"
+    assert await apply_for_status(client, epoch, offline_meal) == "applied"
+    edit = meal_change(old_meal, "replace", deepcopy(old_meal["payload"]))
+    edit["payload"]["lines"][0]["quantity_g"] = "40"
+    assert await apply_for_status(client, epoch, edit) == "applied"
+
+    snapshot = (await client.post(PREFIX + "/sync/bootstrap", json={"epoch": epoch, "bootstrap_id": str(uuid4())})).json()
+    page = await client.get(PREFIX + "/sync/bootstrap/" + snapshot["snapshot_id"],
+                            params={"page_token": snapshot["page_token"]})
+    docs = {(doc["entity_type"], doc["entity_id"]): doc for doc in page.json()["documents"]}
+    assert docs[("dish", recipe["entity_id"])]["revision"] == 2
+    assert docs[("dish", recipe["entity_id"])]["payload"]["recipe"]["food"]["name"] == "Porridge"
+    assert docs[("food", food["entity_id"])]["payload"] == food["payload"]
+    assert ("food", stale["payload"]["recipe"]["food_id"]) not in docs
+    for meal, kcal in ((old_meal, "40.657"), (offline_meal, "162.627")):
+        line = docs[("meal", meal["entity_id"])]["payload"]["lines"][0]
+        assert line["food"] == food["payload"]
+        assert line["actual"]["kcal"] == kcal
+
+
+@pytest.mark.asyncio
+async def test_recipe_rejects_invalid_input_and_nested_recipe_food(clients):
+    client, _ = clients
+    epoch = await enroll(client)
+    ingredient = food_operation()
+    recipe = recipe_operation(meal_operation(ingredient)["payload"]["lines"][0])
+    assert await apply_for_status(client, epoch, recipe) == "dependency_missing"
+    assert await apply_for_status(client, epoch, ingredient) == "applied"
+
+    for invalid in ({"yield_g": "0"}, {"serving_g": "0"}, {"serving_g": "321"},
+                    {"yield_g": 320}, {"food_id": "invalid"}):
+        candidate = deepcopy(recipe)
+        candidate["payload"]["recipe"].update(invalid)
+        assert await apply_for_status(client, epoch, candidate) == "validation_error"
+
+    huge = food_operation()
+    huge["payload"]["nutrients"]["kcal"] = "500000"
+    assert await apply_for_status(client, epoch, huge) == "applied"
+    large_line = meal_operation(huge)["payload"]["lines"][0]
+    overflow = recipe_operation(large_line, {**large_line, "id": str(uuid4())})
+    assert await apply_for_status(client, epoch, overflow) == "validation_error"
+
+    assert await apply_for_status(client, epoch, recipe) == "applied"
+    events = (await client.get(PREFIX + "/sync/pull")).json()["events"]
+    assert [event["entity_type"] for event in events] == ["food", "food", "food", "dish"]
+    food_doc = events[-2]
+    assert await apply_for_status(client, epoch, operation("food", food_doc["payload"])) == "validation_error"
+    assert await apply_for_status(client, epoch, operation("food", {
+        **ingredient["payload"], "recipe_id": recipe["entity_id"],
+    })) == "validation_error"
+    line = meal_operation(food_doc)["payload"]["lines"][0]
+    nested = recipe_operation(line)
+    assert await apply_for_status(client, epoch, nested) == "validation_error"
+    line["food"] = {key: value for key, value in line["food"].items() if key not in ("source", "recipe_id")}
+    assert await apply_for_status(client, epoch, nested) == "validation_error"
+
+
+@pytest.mark.asyncio
+async def test_recipe_routine_confirms_grams_of_its_selected_recipe_and_clears_them_on_skip(clients):
+    client, _ = clients
+    epoch = await enroll(client)
+    ingredient = food_operation()
+    item = meal_operation(ingredient)["payload"]["lines"][0]
+    recipes = [recipe_operation(item), recipe_operation(item)]
+    routine = operation("routine", {"name": "Sunday dinner", "timezone": "Europe/Moscow", "category": "dinner",
+                                    "days": [7], "variants": [{"id": str(uuid4()), "dish_id": recipe["entity_id"]}
+                                                              for recipe in recipes]})
+    routine["entity_id"] = "5ef5ee1b-1e80-4826-bb41-437fdeadbeef"
+    result = await push(client, epoch, ingredient, *recipes, routine)
+    assert [receipt["status"] for receipt in result.json()["receipts"]] == ["applied"] * 4
+    events = (await client.get(PREFIX + "/sync/pull")).json()["events"]
+    first_food, selected_food = events[1], events[3]
+
+    revised = {**recipes[1], "operation_id": str(uuid4()), "command": "replace", "base_revision": 1,
+               "payload": deepcopy(recipes[1]["payload"])}
+    revised["payload"]["recipe"]["food_id"] = str(uuid4())
+    assert await apply_for_status(client, epoch, revised) == "applied"
+
+    valid = routine_occurrence(selected_food, routine)
+    valid["payload"].update(portion_factor=None, recipe_portion_g="50.501")
+    for invalid_fields in ({"portion_factor": "0.5"}, {"recipe_portion_g": "50"}, {"recipe_portion_g": "0"},
+                           {"recipe_portion_g": None, "portion_factor": "0.5"}):
+        invalid = deepcopy(valid)
+        invalid["payload"].update(invalid_fields)
+        assert await apply_for_status(client, epoch, invalid) == "validation_error"
+    wrong_recipe = routine_occurrence(first_food, routine)
+    wrong_recipe["payload"].update(portion_factor=None, recipe_portion_g="50.501")
+    assert await apply_for_status(client, epoch, wrong_recipe) == "validation_error"
+    several_lines = deepcopy(valid)
+    line = several_lines["payload"]["meal"]["lines"][0]
+    several_lines["payload"]["meal"]["lines"].append({**line, "id": str(uuid4())})
+    assert await apply_for_status(client, epoch, several_lines) == "validation_error"
+
+    assert await apply_for_status(client, epoch, valid) == "applied"
+    assert await apply_for_status(client, epoch, valid) == "already_applied"
+    events = (await client.get(PREFIX + "/sync/pull")).json()["events"]
+    assert len(events) == 11
+    meal, day, occurrence = events[-3:]
+    assert [event["entity_type"] for event in (meal, day, occurrence)] == ["meal", "day", "occurrence"]
+    line = meal["payload"]["lines"][0]
+    assert line["food_id"] == selected_food["entity_id"]
+    assert line["quantity_g"] == "50.501"
+    assert line["actual"]["kcal"] == "47.345"
+    assert occurrence["payload"]["recipe_portion_g"] == "50.501"
+    assert occurrence["payload"]["portion_factor"] is None
+
+    assert await apply_for_status(client, epoch, meal_change(valid, "delete")) == "applied"
+    skipped = (await client.get(PREFIX + "/sync/pull")).json()["events"][-1]
+    assert skipped["payload"]["status"] == "skipped"
+    assert "recipe_portion_g" not in skipped["payload"]
