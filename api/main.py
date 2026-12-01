@@ -42,6 +42,7 @@ from api.routers.nutrition_guided import router as nutrition_guided_router
 from api.routers.nutrition_reset import router as nutrition_reset_router
 from api.routers.nutrition_scanner import router as nutrition_scanner_router
 from api.routers.nutrition_shared_catalog import router as nutrition_shared_catalog_router
+from api.routers.nutrition_training_review import router as nutrition_training_review_router
 from api.routers.readiness import router as readiness_router
 from api.routers.periodization import router as periodization_router
 from api.routers.notifications import router as notifications_router
@@ -176,6 +177,7 @@ app.include_router(nutrition_guided_router)
 app.include_router(nutrition_reset_router)
 app.include_router(nutrition_scanner_router)
 app.include_router(nutrition_shared_catalog_router)
+app.include_router(nutrition_training_review_router)
 app.include_router(readiness_router)
 app.include_router(periodization_router)
 app.include_router(notifications_router)

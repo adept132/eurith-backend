@@ -22,6 +22,8 @@ class NutritionProfile(Owner, Base):
     confirmed_birth_date_revision: Mapped[int | None] = mapped_column(Integer)
     mode: Mapped[str | None] = mapped_column(String(24))
     physical_goal_reviewed_revision: Mapped[int | None] = mapped_column(Integer)
+    training_review_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    training_review_revision: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
 class NutritionState(Owner, Base):

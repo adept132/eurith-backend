@@ -50,6 +50,8 @@ async def reset_nutrition(body: ResetRequest, user: CurrentUser, db: Database, r
     # Keep the account's confirmation of the shared birth date and only the latest reset retry identifiers.
     account.profile.mode = None
     account.profile.physical_goal_reviewed_revision = None
+    account.profile.training_review_enabled = False
+    account.profile.training_review_revision = 0
     state.reset_from_epoch = state.epoch
     state.last_reset_operation_id = body.operation_id
     state.epoch = uuid4()

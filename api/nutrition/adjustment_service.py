@@ -25,7 +25,7 @@ def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def _decimal(raw) -> Decimal | None:
+def known_decimal(raw) -> Decimal | None:
     try:
         parsed = Decimal(str(raw))
     except InvalidOperation:
@@ -42,16 +42,26 @@ def _program_zone(goal: NutritionGoalRevision) -> ZoneInfo | None:
     return None
 
 
-def _active_on(goals: list[NutritionGoalRevision], day: date) -> NutritionGoalRevision | None:
+def active_goal_on(goals: list[NutritionGoalRevision], day: date) -> NutritionGoalRevision | None:
     return next((goal for goal in goals if goal.effective_date <= day), None)
+
+
+def applicable_weekly_targets(decision: NutritionAdjustmentDecision, goals: list[NutritionGoalRevision]):
+    if decision.kind != 'weekly' or not decision.accepted:
+        return
+    for row in decision.proposal['targets']:
+        day = date.fromisoformat(row['date'])
+        goal = active_goal_on(goals, day)
+        if goal is not None and goal.revision == decision.goal_revision:
+            yield day, row
 
 
 def _plan(goal: NutritionGoalRevision) -> Plan | None:
     program = goal.program
     if not program or program.get('applicability') != 'eligible' or _program_zone(goal) is None:
         return None
-    rate = _decimal(program.get('weekly_rate_pct'))
-    floor = _decimal(program.get('safety_floor_kcal'))
+    rate = known_decimal(program.get('weekly_rate_pct'))
+    floor = known_decimal(program.get('safety_floor_kcal'))
     phase = program.get('phase')
     if rate is None or floor is None or phase not in ('maintain', 'loss', 'gain'):
         return None
@@ -72,7 +82,7 @@ async def _known_diary(db: AsyncSession, owner: int, first: date, today: date) -
     incomplete = set()
     for day, snapshot in rows:
         actual = snapshot.get('actual')
-        kcal = _decimal(actual.get('kcal') if isinstance(actual, dict) else None)
+        kcal = known_decimal(actual.get('kcal') if isinstance(actual, dict) else None)
         if kcal is None or kcal < 0:
             incomplete.add(day)
         else:
@@ -93,7 +103,7 @@ async def _weight_evidence(db: AsyncSession, owner: int, start: date, today: dat
         encoded = row['measured_at']
         measured = datetime.fromisoformat(encoded) if isinstance(encoded, str) else encoded
         day = date.fromisoformat(row['diary_date']) if row['time_quality'] == 'date_only' else measured.astimezone(zone).date()
-        value = _decimal(row['weight_kg'])
+        value = known_decimal(row['weight_kg'])
         if not start <= day < today or day in weights or value is None or value <= 0:
             continue
         weights[day] = value
@@ -151,13 +161,7 @@ async def evaluate(db: AsyncSession, account: Account, now: datetime) -> Evaluat
     allocations = []
     historical = {}
     for decision in decision_rows:
-        if decision.kind != 'weekly' or not decision.accepted:
-            continue
-        for row in decision.proposal['targets']:
-            day = date.fromisoformat(row['date'])
-            goal = _active_on(goals, day)
-            if goal is None or goal.revision != decision.goal_revision:
-                continue
+        for day, row in applicable_weekly_targets(decision, goals):
             if decision is weekly:
                 allocations.append(row)
             elif decision.scope_date < week and historical_start <= day < today:
