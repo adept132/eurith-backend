@@ -1,10 +1,14 @@
 import asyncio
 from base64 import b64encode
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
+from hashlib import sha256
 from io import BytesIO
 import json
+import logging
+from pathlib import Path
 import re
+from time import time
 
 import httpx
 from fastapi import Request
@@ -14,6 +18,8 @@ from starlette.concurrency import run_in_threadpool
 from api.nutrition.admission import fail
 
 
+logger = logging.getLogger(__name__)
+SCAN_PROBE_FILE = Path("/tmp/eurith-nutrition-scan-probe.json")
 IMAGE_LIMIT = 4 * 1024 * 1024
 SIDE_LIMIT = 1800
 PROVIDER_DEADLINE = 20
@@ -56,6 +62,7 @@ PRINTED_UNITS = {
     "kcal": {"kcal", "ккал"},
     "kj": {"kj", "кдж"},
 }
+PROBE_AMOUNT = re.compile(r"[<>≤≥~]?\s*[0-9]{1,7}(?:[.,][0-9]{1,8})?\s*(?:kcal|kj|ккал|кдж|грамм(?:ов|а)?|grams?|мг|mg|мл|ml|г|g|%)?\.?", re.I)
 
 
 @dataclass(frozen=True)
@@ -63,6 +70,7 @@ class ScanResponse:
     status: int
     body: dict
     regions: tuple[tuple[str, tuple[int, int, int, int]], ...] = ()
+    reported_nutrition: dict | None = field(default=None, compare=False, repr=False)
 
 
 def photo_regions(card: dict):
@@ -142,6 +150,54 @@ def _bases(card: dict) -> list[dict]:
     return bases
 
 
+def _basis_shape(card) -> dict:
+    if not isinstance(card, dict):
+        return {}
+    return {
+        kind: tuple(field for field in ("kcal", "kj", "protein", "fat", "carb") if values.get(field) is not None)
+        for kind in ("100g", "100ml", "serving") if isinstance((values := card.get(kind)), dict)
+    }
+
+
+def _reported_values(card) -> dict:
+    if not isinstance(card, dict):
+        return {}
+    bases = {}
+    for kind in ("100g", "100ml", "serving"):
+        fields = card.get(kind)
+        if not isinstance(fields, dict):
+            continue
+        values = {}
+        for key in ("kcal", "kj", "protein", "fat", "carb", "serving_quantity", "serving_unit"):
+            if key not in fields:
+                continue
+            value = fields[key]
+            if value is None:
+                values[key] = None
+            elif key == "serving_unit" and type(value) is str and value in ("g", "ml"):
+                values[key] = value
+            elif type(value) in (str, Decimal, int) and PROBE_AMOUNT.fullmatch(str(value).strip()):
+                values[key] = str(value).strip()
+            else:
+                values[key] = "<unsupported value>"
+        bases[kind] = values
+    return bases
+
+
+def log_scan_probe(user_id, scan_id, attempt_id, result: ScanResponse) -> None:
+    try:
+        target = json.loads(SCAN_PROBE_FILE.read_text(encoding="utf-8"))
+        if target["user_id"] != user_id or time() >= target["expires_at"]:
+            return
+    except (OSError, ValueError, KeyError, TypeError):
+        return
+    logging.getLogger("uvicorn.error").info("NUTRITION_SCAN_PROBE %s", json.dumps({
+        "scan_id": str(scan_id), "attempt_id": str(attempt_id), "status": result.status,
+        "gemini": result.reported_nutrition, "fastapi": result.body.get("bases", []),
+        "error": result.body.get("code"),
+    }, ensure_ascii=False))
+
+
 def _identity(card: dict) -> dict[str, str]:
     fields = card.get("identity")
     if not isinstance(fields, dict):
@@ -207,12 +263,23 @@ async def _recognize(jpeg: bytes, client: httpx.AsyncClient, key: str, deadline:
             card = json.loads(choice["message"]["content"], parse_float=Decimal)
             if not isinstance(card, dict):
                 raise ValueError("Invalid nutrition result")
-            body = {} if identity_only else {"bases": _bases(card)}
+            body = {}
+            reported_nutrition = None
+            if not identity_only:
+                bases = _bases(card)
+                nutrition = card.get("nutrition")
+                if not bases and isinstance(nutrition, dict):
+                    bases = _bases(nutrition)
+                body["bases"] = bases
+                reported_nutrition = {"root": _reported_values(card), "nutrition": _reported_values(nutrition)}
+                if not bases:
+                    logger.info("Nutrition scan produced no bases: image=%s root=%s nested=%s",
+                                sha256(jpeg).hexdigest()[:16], _basis_shape(card), _basis_shape(nutrition))
             if identity := _identity(card):
                 body["identity"] = identity
                 if not identity_only:
                     body["identity_sources"] = dict.fromkeys(identity, "nutrition_photo")
-            return ScanResponse(200, body, photo_regions(card))
+            return ScanResponse(200, body, photo_regions(card), reported_nutrition)
     except (TimeoutError, httpx.TimeoutException):
         return ScanResponse(504, {"code": "GEMINI_TIMEOUT"})
     except (httpx.HTTPError, ValueError, AttributeError, KeyError, TypeError, IndexError, RecursionError):

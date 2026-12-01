@@ -16,7 +16,7 @@ from api.deps import get_db
 from api.nutrition.admission import fail, load_account
 from api.nutrition.models import NutritionScanAttempt
 from api.nutrition.scan_media import delete_photos, list_photos, photo_fragments, register_photo, storage_photo, store_fragments
-from api.nutrition.scanner import PROVIDER_DEADLINE, ScanResponse, read_jpeg, recognize, recognize_identity
+from api.nutrition.scanner import PROVIDER_DEADLINE, ScanResponse, log_scan_probe, read_jpeg, recognize, recognize_identity
 from api.routers.nutrition import NutritionEpoch
 from api.services.app_user_service import get_current_app_user
 from api.services.models import AppUser
@@ -111,6 +111,7 @@ async def submit_scan(scan_id: UUID, attempt_id: UUID, request: Request, user: C
     saved.status, saved.result = result.status, result.body
     await store_fragments(db, user_id, epoch, scan_id, datetime.now(timezone.utc), fragments)
     await db.commit()
+    log_scan_probe(user_id, scan_id, attempt_id, result)
     return response(result)
 
 

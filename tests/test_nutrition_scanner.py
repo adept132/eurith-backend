@@ -6,6 +6,7 @@ import httpx
 from PIL import Image
 import pytest
 
+from api.nutrition import scanner
 from api.nutrition.scanner import ScanResponse, read_jpeg, recognize
 
 
@@ -62,6 +63,46 @@ async def test_original_photo_returns_identity_alongside_nutrients(jpeg):
 
 
 @pytest.mark.asyncio
+async def test_nutrition_object_preserves_label_bases(jpeg):
+    values = model_output({
+        "nutrition": {"100g": {"kcal": "329", "protein": "7,2", "fat": "8,5", "carb": "56"}},
+        "identity": {"name": "Test product"},
+    })
+    async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _: values)) as client:
+        result = await recognize(jpeg, client, "fixture-key")
+    assert result.body["bases"] == [
+        {"kind": "100g", "quantity": "100", "unit": "g", "energy": {"value": "329", "unit": "kcal"},
+         "protein": "7.2", "fat": "8.5", "carb": "56"},
+    ]
+    assert result.body["identity"] == {"name": "Test product"}
+
+
+@pytest.mark.asyncio
+async def test_diagnostic_compares_raw_and_parsed_values_only_for_armed_owner(jpeg, tmp_path, monkeypatch, caplog):
+    marker = tmp_path / "probe.json"
+    marker.write_text(json.dumps({"user_id": 44, "expires_at": 1100}))
+    monkeypatch.setattr(scanner, "SCAN_PROBE_FILE", marker)
+    monkeypatch.setattr(scanner, "time", lambda: 1000)
+    values = model_output({
+        "100g": {"kcal": "360 ккал", "protein": "6г", "fat": "4,5 г", "carb": "74 мг"},
+        "identity": {"name": "UNLOGGED PRODUCT"},
+    })
+    async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _: values)) as client:
+        result = await recognize(jpeg, client, "fixture-key")
+    with caplog.at_level("INFO", logger="uvicorn.error"):
+        scanner.log_scan_probe(45, "skipped", "other", result)
+        scanner.log_scan_probe(44, "selected", "current", result)
+        monkeypatch.setattr(scanner, "time", lambda: 1200)
+        scanner.log_scan_probe(44, "expired", "past", result)
+    line, = [record.getMessage() for record in caplog.records if record.getMessage().startswith("NUTRITION_SCAN_PROBE ")]
+    event = json.loads(line.split(" ", 1)[1])
+    assert event["scan_id"] == "selected" and event["attempt_id"] == "current"
+    assert event["gemini"]["root"]["100g"]["carb"] == "74 мг"
+    assert event["fastapi"][0]["carb"] is None
+    assert "UNLOGGED PRODUCT" not in line and "gemini" not in result.body
+
+
+@pytest.mark.asyncio
 async def test_second_photo_ignores_nutrients_and_unusable_identity(jpeg):
     from api.nutrition.scanner import recognize_identity
 
@@ -75,7 +116,7 @@ async def test_second_photo_ignores_nutrients_and_unusable_identity(jpeg):
 
 
 @pytest.mark.asyncio
-async def test_provider_timeout_and_conservative_failure(jpeg):
+async def test_provider_timeout_and_conservative_failure(jpeg, caplog):
     async def slow(_):
         await asyncio.sleep(1)
 
@@ -89,10 +130,13 @@ async def test_provider_timeout_and_conservative_failure(jpeg):
         assert await recognize(jpeg, client, "fixture-key") == ScanResponse(429, {
             "code": "GEMINI_RATE_LIMITED", "retry_after": "3",
         })
-    async with httpx.AsyncClient(transport=httpx.MockTransport(
-        lambda _: model_output({"100g": {"fat": "0 or 1"}}),
-    )) as client:
-        assert await recognize(jpeg, client, "fixture-key") == ScanResponse(200, {"bases": []})
+    with caplog.at_level("INFO", logger="api.nutrition.scanner"):
+        async with httpx.AsyncClient(transport=httpx.MockTransport(
+            lambda _: model_output({"100g": {"fat": "0 or 1"}}),
+        )) as client:
+            assert await recognize(jpeg, client, "fixture-key") == ScanResponse(200, {"bases": []})
+    assert "root={'100g': ('fat',)} nested={}" in caplog.text
+    assert "0 or 1" not in caplog.text
 
 
 @pytest.mark.asyncio
