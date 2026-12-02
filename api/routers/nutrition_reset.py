@@ -12,6 +12,7 @@ from api.nutrition.models import (
 )
 from api.nutrition.schemas import WireModel
 from api.nutrition.settings import account_status
+from api.nutrition.shared_catalog_models import SharedCatalogReport
 from api.routers.nutrition import CurrentUser, Database
 
 
@@ -44,7 +45,7 @@ async def reset_nutrition(body: ResetRequest, user: CurrentUser, db: Database, r
     # Meals and snapshots cascade to their detail tables. Catalog confirmations are independent of scan drafts.
     for model in (NutritionMeal, NutritionFood, NutritionDay, NutritionSavedItem, NutritionGoalRevision,
                   NutritionAdjustmentDecision, NutritionScanAttempt, NutritionScanMedia, NutritionReceipt,
-                  NutritionEvent, NutritionSnapshot):
+                  NutritionEvent, NutritionSnapshot, SharedCatalogReport):
         await db.execute(delete(model).where(model.app_user_id == user_id))
 
     # Keep the account's confirmation of the shared birth date and only the latest reset retry identifiers.

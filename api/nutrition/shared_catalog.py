@@ -240,11 +240,15 @@ async def record_label_confirmations(db: AsyncSession, owner: int, epoch: UUID,
     if eligible:
         # A meal may contain several products. One transaction lock orders identity resolution and publication
         # across users, including when a barcode is first added to an existing product found by name.
-        await db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('nutrition_shared_catalog', 0))"))
+        await lock_shared_catalog(db)
         now = datetime.now(timezone.utc)
         for attempt, kind, food, identity, energy_joules in eligible:
             if attempt.expires_at > now:
                 await record_confirmation(db, owner, attempt, kind, food, identity, energy_joules)
+
+
+async def lock_shared_catalog(db: AsyncSession):
+    await db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('nutrition_shared_catalog', 0))"))
 
 
 async def search_shared_catalog(db: AsyncSession, value: str) -> list[dict]:
@@ -266,3 +270,15 @@ async def search_shared_catalog(db: AsyncSession, value: str) -> list[dict]:
         published = published.where(searchable.contains(query, autoescape=True)).order_by(sort)
     variants = await db.scalars(published.order_by(SharedCatalogVariant.search_text, SharedCatalogVariant.id).limit(20))
     return [{"id": str(variant.id), "food": variant.food} for variant in variants]
+
+
+async def superseded_catalog_ids(db: AsyncSession, current_ids: list[UUID]) -> list[str]:
+    if not current_ids:
+        return []
+    variant = SharedCatalogVariant
+    families = select(variant.product_id).where(variant.id.in_(current_ids))
+    ids = await db.scalars(select(variant.id).where(
+        variant.product_id.in_(families), variant.review_status == "superseded",
+        variant.id.not_in(current_ids),
+    ))
+    return [str(identifier) for identifier in ids]

@@ -59,3 +59,13 @@ class SharedCatalogConfirmation(Owner, Base):
         UniqueConstraint("product_id", "jpeg_sha256", name="uq_nutrition_shared_confirmation_jpeg"),
         Index("ix_nutrition_shared_confirmation_variant", "variant_id"),
     )
+
+
+class SharedCatalogReport(Owner, Base):
+    __tablename__ = "nutrition_shared_catalog_reports"
+    variant_id: Mapped[UUID] = mapped_column(ForeignKey("nutrition_shared_catalog_variants.id", ondelete="CASCADE"),
+                                            primary_key=True)
+    reason: Mapped[str] = mapped_column(String(16))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"))
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    __table_args__ = (Index("ix_nutrition_catalog_reports_variant", "variant_id"),)

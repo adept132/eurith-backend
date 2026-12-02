@@ -2,19 +2,23 @@ from datetime import datetime, timezone
 from typing import Literal
 from uuid import NAMESPACE_URL, UUID, uuid5
 
-from sqlalchemy import and_, func, or_, select, text
+from sqlalchemy import and_, func, or_, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.nutrition.admission import fail
 from api.nutrition.models import NutritionScanMedia, NutritionState
 from api.nutrition.schemas import WireModel
-from api.nutrition.shared_catalog import REQUIRED_CONFIRMATIONS
-from api.nutrition.shared_catalog_models import SharedCatalogConfirmation, SharedCatalogProduct, SharedCatalogVariant
+from api.nutrition.shared_catalog import REQUIRED_CONFIRMATIONS, lock_shared_catalog
+from api.nutrition.shared_catalog_models import (
+    SharedCatalogConfirmation, SharedCatalogProduct, SharedCatalogReport, SharedCatalogVariant,
+)
 from api.services.models import AppUser
 
 
 QueueStatus = Literal["pending", "reviewed", "all"]
 FragmentKind = Literal["nutrition", "identity", "extra_identity"]
+ReportReason = Literal["nutrition", "basis", "identity", "other"]
 FRAGMENTS = {
     "nutrition": NutritionScanMedia.nutrition_fragment,
     "identity": NutritionScanMedia.identity_fragment,
@@ -26,6 +30,51 @@ KEPT_BELOW_THRESHOLD = "keep_published_below_threshold"
 class ReviewDecision(WireModel):
     action: Literal["keep_published", "make_current"]
     expected_published_variant_id: UUID | None
+
+
+class ReportRequest(WireModel):
+    reason: ReportReason
+
+
+async def report_variant(db: AsyncSession, owner: int, variant_id: UUID, reason: ReportReason):
+    await lock_shared_catalog(db)
+    if await db.get(SharedCatalogReport, (owner, variant_id)) is not None:
+        return
+    variant = await db.get(SharedCatalogVariant, variant_id)
+    if variant is None:
+        fail(404, "catalog_variant_not_found")
+    if variant.published_at is None:
+        fail(409, "catalog_version_changed")
+    await db.execute(insert(SharedCatalogReport).values(
+        app_user_id=owner, variant_id=variant_id, reason=reason,
+    ).on_conflict_do_nothing())
+
+
+async def close_variant_reports(db: AsyncSession, variant_id: UUID):
+    await db.execute(update(SharedCatalogReport).where(
+        SharedCatalogReport.variant_id == variant_id, SharedCatalogReport.resolved_at.is_(None),
+    ).values(resolved_at=func.now()))
+
+
+async def dismiss_reports(db: AsyncSession, variant_id: UUID):
+    await lock_shared_catalog(db)
+    variant = await db.get(SharedCatalogVariant, variant_id)
+    if variant is None:
+        fail(404, "catalog_variant_not_found")
+    if variant.published_at is None:
+        fail(409, "review_publication_changed")
+    await close_variant_reports(db, variant_id)
+
+
+async def open_report_counts(db: AsyncSession, ids: list[UUID]) -> dict[UUID, list[dict]]:
+    report = SharedCatalogReport
+    rows = await db.execute(select(report.variant_id, report.reason, func.count()).where(
+        report.variant_id.in_(ids), report.resolved_at.is_(None),
+    ).group_by(report.variant_id, report.reason).order_by(report.reason))
+    counts = {}
+    for variant_id, reason, total in rows:
+        counts.setdefault(variant_id, []).append({"reason": reason, "count": total})
+    return counts
 
 
 def counted_variants():
@@ -44,7 +93,7 @@ def dispute_is_pending(variant: SharedCatalogVariant, count: int) -> bool:
     )
 
 
-def product_payload(variants, barcode: str | None) -> dict:
+def product_payload(variants, barcode: str | None, reports: dict[UUID, list[dict]]) -> dict:
     first, _ = variants[0]
     published = next((variant for variant, _ in variants if variant.published_at is not None), None)
     items = []
@@ -61,6 +110,7 @@ def product_payload(variants, barcode: str | None) -> dict:
             "nutrients": food["nutrients"], "confirmation_count": count,
             "review_state": state, "decision": variant.review_status,
             "reviewed_at": variant.reviewed_at, "published_at": variant.published_at,
+            "reports": reports.get(variant.id, []),
         })
     return {"product_id": str(first.product_id), "barcode": barcode,
             "published_variant_id": str(published.id) if published is not None else None, "variants": items}
@@ -71,15 +121,25 @@ async def review_queue(db: AsyncSession, status: QueueStatus, limit: int, after:
     # Page on products, so all variants of a disputed product appear together.
     disputed = variants.with_only_columns(SharedCatalogVariant.product_id).group_by(
         SharedCatalogVariant.product_id,
-    ).having(func.count() > 1)
+    )
+    multiple = func.count() > 1
+    report = SharedCatalogReport
+    report_ids = select(report.variant_id)
+    variant_id = SharedCatalogVariant.id
     pending = and_(SharedCatalogVariant.published_at.is_(None), or_(
         SharedCatalogVariant.review_status.is_(None),
         and_(SharedCatalogVariant.review_status == KEPT_BELOW_THRESHOLD, votes >= REQUIRED_CONFIRMATIONS),
     ))
     if status == "pending":
-        disputed = disputed.having(func.bool_or(pending))
+        disputed = disputed.having(or_(and_(multiple, func.bool_or(pending)),
+            func.bool_or(variant_id.in_(report_ids.where(report.resolved_at.is_(None))))))
     elif status == "reviewed":
-        disputed = disputed.having(func.bool_or(and_(SharedCatalogVariant.reviewed_at.is_not(None), ~pending)))
+        disputed = disputed.having(or_(
+            and_(multiple, func.bool_or(and_(SharedCatalogVariant.reviewed_at.is_not(None), ~pending))),
+            func.bool_or(variant_id.in_(report_ids.where(report.resolved_at.is_not(None)))),
+        ))
+    else:
+        disputed = disputed.having(or_(multiple, func.bool_or(variant_id.in_(report_ids))))
     if after is not None:
         disputed = disputed.where(SharedCatalogVariant.product_id > after)
     page = disputed.order_by(SharedCatalogVariant.product_id).limit(limit + 1).cte()
@@ -90,13 +150,15 @@ async def review_queue(db: AsyncSession, status: QueueStatus, limit: int, after:
     for variant, count, barcode in rows:
         pairs, _ = products.setdefault(variant.product_id, ([], barcode))
         pairs.append((variant, count))
-    entries = [product_payload(pairs, barcode) for pairs, barcode in list(products.values())[:limit]]
+    visible = list(products.values())[:limit]
+    reports = await open_report_counts(db, [variant.id for pairs, _ in visible for variant, _ in pairs])
+    entries = [product_payload(pairs, barcode, reports) for pairs, barcode in visible]
     return {"items": entries, "next_after": entries[-1]["product_id"] if len(products) > limit else None}
 
 
 async def resolve_variant(db: AsyncSession, variant_id: UUID, reviewer: str, decision: ReviewDecision) -> dict:
     # The same lock is held when scans establish product identity, count votes and publish.
-    await db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('nutrition_shared_catalog', 0))"))
+    await lock_shared_catalog(db)
     variant = await db.get(SharedCatalogVariant, variant_id)
     if variant is None:
         fail(404, "review_variant_not_found")
@@ -128,6 +190,7 @@ async def resolve_variant(db: AsyncSession, variant_id: UUID, reviewer: str, dec
         if current is not None:
             current.published_at = None
             current.review_status, current.reviewed_at, current.reviewed_by = "superseded", now, reviewer
+            await close_variant_reports(db, current.id)
             await db.flush()
             barcode = current.food.get("barcode")
             if barcode is not None and barcode == product.barcode and variant.food.get("barcode") is None:
@@ -135,7 +198,8 @@ async def resolve_variant(db: AsyncSession, variant_id: UUID, reviewer: str, dec
         variant.published_at = now
         variant.review_status = "made_current"
     variant.reviewed_at, variant.reviewed_by = now, reviewer
-    return {"product": product_payload(pairs, product.barcode)}
+    reports = await open_report_counts(db, [item.id for item, _ in pairs])
+    return {"product": product_payload(pairs, product.barcode, reports)}
 
 
 def active_fragment_rows(statement, variant_id: UUID):

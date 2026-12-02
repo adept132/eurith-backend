@@ -2,28 +2,35 @@ import os
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Header, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.deps import get_current_firebase_claims, get_db
 from api.nutrition.admission import fail, load_account
 from api.nutrition.catalog_review import (
-    FragmentKind, QueueStatus, ReviewDecision, list_fragments, read_fragment, resolve_variant, review_queue,
+    FragmentKind, QueueStatus, ReportRequest, ReviewDecision, dismiss_reports, list_fragments, read_fragment,
+    report_variant, resolve_variant, review_queue,
 )
 from api.nutrition.restaurant_catalog import search_restaurants
-from api.nutrition.shared_catalog import search_shared_catalog
+from api.nutrition.shared_catalog import search_shared_catalog, superseded_catalog_ids
 from api.services.app_user_service import get_current_app_user
 from api.services.models import AppUser
 
 
 router = APIRouter(prefix="/nutrition/v1", tags=["nutrition"])
 Database = Annotated[AsyncSession, Depends(get_db)]
+CurrentUser = Annotated[AppUser, Depends(get_current_app_user)]
+NutritionEpoch = Annotated[UUID | None, Header(alias="X-Nutrition-Epoch")]
+
+
+def may_review_catalog(uid: object) -> bool:
+    allowed = {value.strip() for value in os.getenv("NUTRITION_CATALOG_REVIEWER_UIDS", "").split(",") if value.strip()}
+    return isinstance(uid, str) and uid in allowed
 
 
 def catalog_reviewer(claims: Annotated[dict, Depends(get_current_firebase_claims)]) -> str:
     uid = claims.get("uid")
-    allowed = {value.strip() for value in os.getenv("NUTRITION_CATALOG_REVIEWER_UIDS", "").split(",") if value.strip()}
-    if not isinstance(uid, str) or uid not in allowed:
+    if not may_review_catalog(uid):
         fail(403, "catalog_review_forbidden")
     return uid
 
@@ -36,7 +43,27 @@ async def search_catalog(q: Annotated[str, Query(max_length=320, pattern=r"^[^\x
                          user: Annotated[AppUser, Depends(get_current_app_user)],
                          db: Annotated[AsyncSession, Depends(get_db)]):
     (await load_account(db, user.id)).require_ready()
-    return {"items": await search_shared_catalog(db, q), "restaurant_items": await search_restaurants(db, q)}
+    items = await search_shared_catalog(db, q)
+    superseded = await superseded_catalog_ids(db, [UUID(item["id"]) for item in items])
+    return {"items": items, "restaurant_items": await search_restaurants(db, q),
+            **({"superseded_ids": superseded} if superseded else {})}
+
+
+@router.post("/catalog/variants/{variant_id}/reports", status_code=204)
+async def post_report(variant_id: UUID, body: ReportRequest, user: CurrentUser, db: Database,
+                      epoch: NutritionEpoch = None):
+    account = await load_account(db, user.id, write=True)
+    account.verify_epoch(epoch)
+    account.require_ready()
+    await report_variant(db, user.id, variant_id, body.reason)
+    await db.commit()
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+
+@router.get("/catalog/review/access")
+async def get_review_access(response: Response, claims: Annotated[dict, Depends(get_current_firebase_claims)]):
+    response.headers["Cache-Control"] = "no-store"
+    return {"allowed": may_review_catalog(claims.get("uid"))}
 
 
 @router.get("/catalog/review")
@@ -54,6 +81,13 @@ async def post_review_decision(variant_id: UUID, body: ReviewDecision, response:
     await db.commit()
     response.headers["Cache-Control"] = "no-store"
     return result
+
+
+@router.post("/catalog/review/variants/{variant_id}/dismiss-reports", status_code=204)
+async def post_dismiss_reports(variant_id: UUID, _reviewer: CatalogReviewer, db: Database):
+    await dismiss_reports(db, variant_id)
+    await db.commit()
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/catalog/review/variants/{variant_id}/fragments")

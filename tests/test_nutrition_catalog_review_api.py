@@ -28,6 +28,7 @@ from api.nutrition.models import NutritionFood, NutritionState
 from api.nutrition.shared_catalog import search_shared_catalog
 from api.nutrition.shared_catalog_models import SharedCatalogConfirmation, SharedCatalogProduct, SharedCatalogVariant
 from api.routers.nutrition_shared_catalog import router
+from api.routers import nutrition
 from api.services.models import AppUser
 from app.database import SessionLocal, engine
 
@@ -43,10 +44,11 @@ async def staff_client(monkeypatch):
     async def verified_claims(request: Request):
         if not (uid := request.headers.get("x-test-uid")):
             raise HTTPException(401)
-        return {"uid": uid, "email": "catalog-reviewer@example.test", "email_verified": True}
+        return {"uid": uid, "email": f"{uid}@example.test", "email_verified": True}
 
     app = FastAPI()
     app.include_router(router)
+    app.include_router(nutrition.router)
     app.dependency_overrides[get_current_firebase_claims] = verified_claims
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         yield client
@@ -126,6 +128,59 @@ async def test_review_access_defaults_to_deny_and_requires_exact_firebase_uid(st
         assert response.status_code == 403
     monkeypatch.delenv("NUTRITION_CATALOG_REVIEWER_UIDS")
     assert (await staff_client.get(PREFIX, headers=REVIEWER)).status_code == 403
+
+
+async def enroll_reader(client, headers, catalog):
+    root = "/nutrition/v1/onboarding"
+    response = await client.put(root + "/birth-date", headers=headers, json={
+        "action": "enter", "expected_birth_date_revision": 0, "birth_date": "1994-04-04",
+    })
+    assert response.status_code == 200
+    response = await client.put(root + "/diary-only", headers=headers)
+    assert response.status_code == 200
+    async with SessionLocal() as db:
+        catalog.owners.append(await db.scalar(select(AppUser.id).where(AppUser.firebase_uid == headers["x-test-uid"])))
+    return {**headers, "X-Nutrition-Epoch": response.json()["epoch"]}
+
+
+@pytest.mark.asyncio
+async def test_report_idempotency_queue_and_switch(staff_client, catalog):
+    identifier, (published, alternative) = await catalog.product((5, 5))
+    reader = await enroll_reader(staff_client, {"x-test-uid": "reporter-" + uuid4().hex}, catalog)
+    report_path = f"/nutrition/v1/catalog/variants/{published.id}/reports"
+    for _ in range(2):
+        response = await staff_client.post(report_path, headers=reader, json={"reason": "nutrition"})
+        assert response.status_code == 204, response.text
+    assert (await staff_client.get(PREFIX + "/access", headers=reader)).json() == {"allowed": False}
+    assert (await staff_client.get(PREFIX + "/access", headers=REVIEWER)).json() == {"allowed": True}
+    assert (await staff_client.get(PREFIX, headers=reader)).status_code == 403
+    pending = await staff_client.get(PREFIX, headers=REVIEWER)
+    entry = product_entry(pending, identifier)
+    assert entry["variants"][0]["reports"] == [{"reason": "nutrition", "count": 1}]
+    assert reader["x-test-uid"] not in pending.text
+    assert (await decision(staff_client, alternative, "make_current", published)).status_code == 200
+    assert product_entry(await staff_client.get(PREFIX, headers=REVIEWER), identifier) is None
+    response = await staff_client.get("/nutrition/v1/catalog/search", params={"q": published.food["name"]}, headers=reader)
+    assert [row["id"] for row in response.json()["items"]] == [str(alternative.id)]
+    assert response.json()["superseded_ids"] == [str(published.id)]
+    assert (await staff_client.post(report_path, headers=reader, json={"reason": "nutrition"})).status_code == 204
+    assert product_entry(await staff_client.get(PREFIX, headers=REVIEWER), identifier) is None
+
+
+@pytest.mark.asyncio
+async def test_report_without_alternative_can_be_closed_without_changing_card(staff_client, catalog):
+    identifier, (published,) = await catalog.product((5,))
+    reader = await enroll_reader(staff_client, {"x-test-uid": "reporter-" + uuid4().hex}, catalog)
+    path = f"/nutrition/v1/catalog/variants/{published.id}/reports"
+    assert (await staff_client.post(path, headers=reader, json={"reason": "other"})).status_code == 204
+    pending = await staff_client.get(PREFIX, headers=REVIEWER)
+    assert product_entry(pending, identifier)["published_variant_id"] == str(published.id)
+    path = f"{PREFIX}/variants/{published.id}/dismiss-reports"
+    assert (await staff_client.post(path, headers=reader)).status_code == 403
+    assert (await staff_client.post(path, headers=REVIEWER)).status_code == 204
+    assert product_entry(await staff_client.get(PREFIX, headers=REVIEWER), identifier) is None
+    assert product_entry(await staff_client.get(PREFIX, headers=REVIEWER, params={"status": "reviewed"}),
+                         identifier)["published_variant_id"] == str(published.id)
 
 
 @pytest.mark.asyncio
