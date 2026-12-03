@@ -8,6 +8,7 @@ from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from api.services.models import Base
+from api.services.social import models as social_models  # noqa: F401
 from api.nutrition import adjustment_models  # noqa: F401  Registers adjustment decisions.
 from api.nutrition import models as nutrition_models  # noqa: F401  Registers Nutrition metadata.
 from api.nutrition import shared_catalog_models  # noqa: F401  Registers the shared catalog metadata.

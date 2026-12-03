@@ -24,6 +24,9 @@ from api.routers.plan_replacement import router as plan_replacement_router
 from api.routers.progress import router as progress_router
 from api.routers.analytics import router as analytics_router
 from api.routers.profile import router as profile_router
+from api.routers.social import router as social_router
+from api.routers.social_links import router as social_links_router
+from api.routers import social_friends, social_groups  # noqa: F401
 from api.routers.workout_supersets import router as workout_supersets_router
 from api.routers.mesocycles import router as mesocycles_router
 from api.routers.microcycles import router as microcycles_router
@@ -162,6 +165,8 @@ app.include_router(progress_router)
 app.include_router(analytics_router)
 app.include_router(exercises_router)
 app.include_router(profile_router)
+app.include_router(social_router)
+app.include_router(social_links_router)
 app.include_router(calendar_router)
 app.include_router(workout_supersets_router)
 app.include_router(data_io_router)

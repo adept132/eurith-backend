@@ -177,6 +177,9 @@ async def purge_user(db: AsyncSession, app_user_id: int) -> dict[str, int]:
 
     # Всё остальное (профиль, замеры, цели, сплиты, планы, надгробия синка,
     # кастомные упражнения) уносит каскад — эти FK в живой БД есть и корректны.
+    from api.services.social.profiles import delete_social_profile
+
+    await delete_social_profile(db, app_user_id)
     await db.execute(delete(AppUser).where(AppUser.id == app_user_id))
     await db.commit()
 
