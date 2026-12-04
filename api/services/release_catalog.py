@@ -52,7 +52,7 @@ async def _installed_direct_is_withdrawn(
     ).scalars().first() is not None
 
 
-async def _compatible_ota(
+async def latest_compatible_ota(
     session: AsyncSession,
     platform: str,
     channel: str,
@@ -118,7 +118,7 @@ async def latest_instruction(session: AsyncSession, query: Any) -> LatestResult:
             release=direct,
         )
 
-    ota = await _compatible_ota(
+    ota = await latest_compatible_ota(
         session, platform, channel, current_version_code, runtime_version
     )
     if ota is not None:

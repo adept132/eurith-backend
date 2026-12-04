@@ -39,12 +39,25 @@ def parse_command(argv=None) -> EasCatalogRegistration:
         min_supported_version_code=arguments.min_supported_version_code)
 
 
-async def run(command: EasCatalogRegistration):
+def parse_batch(path: Path) -> list[EasCatalogRegistration]:
+    with path.open("rb") as source:
+        raw = source.read(1_048_577)
+    if len(raw) > 1_048_576:
+        raise ValueError("catalog batch exceeds one MiB")
+    values = json.loads(raw)
+    if not isinstance(values, list) or not 1 <= len(values) <= 20:
+        raise ValueError("catalog batch must contain one to twenty records")
+    return [EasCatalogRegistration.model_validate(value) for value in values]
+
+
+async def run(commands: list[EasCatalogRegistration]):
     from app.database import SessionLocal, engine
     from api.services.release_catalog_admin import register_eas_releases
     try:
         async with SessionLocal() as session, session.begin():
-            rows = await register_eas_releases(session, command)
+            rows = []
+            for command in commands:
+                rows.extend(await register_eas_releases(session, command))
             summary = [{"id": str(row.id), "version_code": row.version_code,
                 "channel": row.channel, "runtime_version": row.runtime_version,
                 "eas_update_group_id": row.eas_update_group_id,
@@ -56,12 +69,16 @@ async def run(command: EasCatalogRegistration):
 
 if __name__ == "__main__":
     try:
-        command = parse_command()
+        commands = (
+            parse_batch(Path(sys.argv[2]))
+            if len(sys.argv) == 3 and sys.argv[1] == "--batch-file"
+            else [parse_command()]
+        )
         if hasattr(os, "geteuid") and os.geteuid() != 0:
             raise ValueError("admin registration requires root inside the API container")
         if not os.environ.get("DATABASE_URL", "").startswith("postgresql+asyncpg://"):
             raise ValueError("set the deployment DATABASE_URL explicitly")
-        asyncio.run(run(command))
+        asyncio.run(run(commands))
     except (ValueError, ValidationError) as error:
         print(f"Registration rejected: {error}", file=sys.stderr)
         raise SystemExit(2)

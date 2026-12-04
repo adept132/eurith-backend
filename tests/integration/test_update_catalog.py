@@ -103,6 +103,31 @@ async def test_native_priority_and_minimum_version_gate(client, db, query, store
     assert body["release"]["download_url"].endswith(f"/app-releases/{native.id}/download")
 
 
+async def test_background_hotfix_discovery_ignores_newer_apk(
+    client, db, query, stored_release, release_factory
+):
+    update_id = str(uuid4())
+    stored_release.eas_update_id = update_id
+    native = release_factory(delivery_method="direct_apk", version_code=31,
+        artifact_storage_key="android/sha256/" + "d" * 64 + ".apk",
+        artifact_sha256="d" * 64, artifact_size_bytes=100, eas_update_group_id=None)
+    db.add(native)
+    await db.commit()
+
+    standard = await client.get("/app-releases/android/latest", params=query)
+    assert standard.json()["release"]["id"] == str(native.id)
+    hotfix = await client.get("/app-releases/android/hotfix", params=query)
+    assert hotfix.status_code == 200
+    assert hotfix.headers["Cache-Control"] == "no-store"
+    assert hotfix.json() == {"update_id": update_id}
+
+    for mismatch in ({"runtime_version": "different"}, {"current_version_code": 28},
+                     {"channel": "production-play"}):
+        response = await client.get("/app-releases/android/hotfix", params={**query, **mismatch})
+        assert response.status_code == 200
+        assert response.json() == {"update_id": None}
+
+
 async def test_withdrawn_installed_native_makes_replacement_mandatory(client, db, query, stored_release, release_factory):
     installed = release_factory(delivery_method="direct_apk", status="withdrawn",
         withdrawn_at=datetime.now(timezone.utc), withdrawal_reason="withdrawn",

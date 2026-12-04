@@ -135,6 +135,10 @@ class LatestReleaseResponse(BaseModel):
     release: PublicRelease | None
 
 
+class AndroidHotfixResponse(BaseModel):
+    update_id: UUID | None = None
+
+
 class EasCatalogRegistration(BaseModel):
     """An explicit admin command; never accepted by a public HTTP endpoint."""
     model_config = ConfigDict(extra="forbid")

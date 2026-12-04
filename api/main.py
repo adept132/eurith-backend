@@ -52,6 +52,7 @@ from api.routers.notifications import router as notifications_router
 from api.routers.reports import router as reports_router
 from api.routers.gym_profiles import router as gym_profiles_router
 from api.routers.releases import router as releases_router
+from api.routers.internal_releases import router as internal_releases_router, webhook_router
 from api.routers.warmups import router as warmups_router
 from api.routers.bands import router as bands_router
 from api.routers.carry_over import router as carry_over_router
@@ -189,6 +190,8 @@ app.include_router(notifications_router)
 app.include_router(reports_router)
 app.include_router(gym_profiles_router)
 app.include_router(releases_router)
+app.include_router(internal_releases_router, include_in_schema=False)
+app.include_router(webhook_router, include_in_schema=False)
 app.include_router(updates_router)
 app.include_router(warmups_router)
 app.include_router(bands_router)

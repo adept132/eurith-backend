@@ -6,6 +6,7 @@ SOURCE_DIR="${SOURCE_DIR:-${APP_DIR}/backend}"
 HEALTH_URL="${HEALTH_URL:-https://api.eurith.app/health}"
 BACKUP_DIR="${APP_DIR}/backups"
 BODY_PHOTO_HOST_DIR="${BODY_PHOTO_HOST_DIR:-${APP_DIR}/private/body-photos}"
+DEPLOY_SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 umask 077
 
 if [[ $# -ne 1 ]]; then
@@ -47,6 +48,8 @@ if [[ "$NEW_COMMIT" == "$OLD_COMMIT" ]]; then
   echo "Сервер уже использует ${NEW_COMMIT}."
   exit 0
 fi
+
+bash "$DEPLOY_SCRIPT_DIR/verify-android-qa.sh" "$OLD_COMMIT" "$NEW_COMMIT"
 
 echo "[2/7] Создаю резервную копию PostgreSQL"
 cd "$APP_DIR"
